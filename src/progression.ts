@@ -1,4 +1,12 @@
-import { buildings, Effect, Requirements, upgrades, balance } from "./content";
+import {
+  equipment,
+  lines,
+  buildings,
+  Effect,
+  Requirements,
+  upgrades,
+  balance,
+} from "./content";
 import { Game } from "./state";
 import { spend } from "./economy";
 export function bonus(s: Game, type: Effect) {
@@ -8,7 +16,7 @@ export function bonus(s: Game, type: Effect) {
   );
 }
 export const capacity = (s: Game) =>
-  Math.min(balance.maxPack, balance.pack + bonus(s, "carry"));
+  Math.min(balance.maxPack, item(s, "pack").capacity! + bonus(s, "carry"));
 export const beds = (s: Game) =>
   s.sites.reduce((n, t) => {
     const b = buildings[t.id];
@@ -18,15 +26,37 @@ export const beds = (s: Game) =>
       (t.level > 1 && b.upgrade.effect === "beds" ? b.upgrade.value : 0)
     );
   }, 0);
+export const tier = (s: Game, slot: string) =>
+  Math.max(0, lines[slot].indexOf(s.gear[slot]));
+export const item = (s: Game, slot: string) =>
+  equipment[lines[slot][tier(s, slot)]];
+export const seconds = (s: Game, slot: string) =>
+  item(s, slot).seconds! /
+  (1 + Math.min(balance.maxGather, bonus(s, "gather")));
+function has(s: Game, id: string) {
+  return (
+    s.owned.includes(id) ||
+    Object.keys(lines).some((slot) =>
+      lines[slot].slice(0, tier(s, slot) + 1).includes(id),
+    ) ||
+    s.sites.some((t) => id === t.id || (t.level > 1 && id === t.id + "+"))
+  );
+}
 export const unlocked = (s: Game, r: Requirements) =>
   s.deliveries >= (r.deliveries ?? 0) &&
   s.expeditions >= (r.expeditions ?? 0) &&
   s.effort >= (r.effort || 0) &&
-  (r.needs || []).every(
-    (id) =>
-      s.owned.includes(id) ||
-      s.sites.some((t) => id === t.id || (t.level > 1 && id === t.id + "+")),
-  );
+  (!r.any || r.any.some((id) => has(s, id))) &&
+  (r.needs || []).every((id) => has(s, id));
+export function craft(s: Game, slot: string, id: string) {
+  const line = lines[slot];
+  if (!Array.isArray(line) || !id || line[tier(s, slot) + 1] !== id)
+    return false;
+  const next = equipment[id];
+  if (!unlocked(s, next) || !spend(s, next.price)) return false;
+  s.gear[slot] = id;
+  return true;
+}
 export function buy(s: Game, id: string) {
   const r = upgrades[id];
   if (!r || s.owned.includes(id) || !unlocked(s, r) || !spend(s, r.price))

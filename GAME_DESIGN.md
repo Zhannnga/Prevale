@@ -26,8 +26,14 @@ The protagonist and workers draw from the same finite sources. Workers seek anot
 
 ## Personal and economic progression
 
-Offer frequent small decisions between larger milestones. Aim for useful skills in the opening 5–10 minutes, equipment and construction choices over 10–30 minutes, and possible limited help around 30–60 minutes. These are playtest targets. Eligibility follows gameplay achievements, and the player still pays for recruitment.
+Offer frequent small decisions between larger milestones. Aim for useful skills in the opening 5–10 minutes, first equipment within several minutes and larger construction choices over 10–30 minutes, and possible limited help around 30–60 minutes. These are playtest targets. Eligibility follows gameplay achievements, and the player still pays for recruitment.
 
 Keep several spending paths viable. Use fixed difficulty-adjusted prices, diminishing skill gains, bounded personal output and complementary infrastructure. Preserve the value of earlier investments. Additional capabilities can depend on actual deliveries and completed exploration. Only show discovered choices and their effects.
 
 Professions develop separately. Rooms, workstations, trip size, work rate and nearby resources limit output. Improve workers through voluntary purchases without scheduling or upkeep chores. Test varied play styles and recovery from poor purchases before making claims about total playtime.
+
+## Early equipment and production
+
+Keep crafting separate from permanent skills. Each resource uses its own tool line. Backpacks improve independently. Show the equipped item and only its accessible successor with effective stats and material costs. Early crafts should change play within minutes. Retain continuous gathering and synchronize tool actions and feedback with actual harvests.
+
+Compare worker deliveries against equipped personal output over equal play windows including travel, unloading, recovery and rest. Aim for roughly 30–50% for one new specialist. Storehouses expand automatic stock limits. Manual deliveries remain possible at the limit. Keep further economic growth tied to settlement and exploration milestones.

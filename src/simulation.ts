@@ -5,12 +5,13 @@ import { Game } from "./state";
 import { quantity, resource, take, recover } from "./ecology";
 import { travel } from "./exploration";
 import { add, amount } from "./economy";
-import { bonus, capacity } from "./progression";
+import { bonus, capacity, seconds, item } from "./progression";
 import { automate } from "./workers";
 export class Simulation {
   changed = new Set<string>();
   target?: Point;
   path: Point[] = [];
+  impact?: Point & { type: string };
   work = 0;
   moving = false;
   private blocked = false;
@@ -108,17 +109,15 @@ export class Simulation {
         this.stop();
         return;
       }
-      if (
-        (this.work += dt * (1 + Math.min(b.maxGather, bonus(s, "gather")))) >=
-        b.work
-      ) {
-        const id = resource(s, this.target),
-          n = take(
-            s,
-            this.target,
-            Math.min(room, b.maxYield, 1 + bonus(s, "yield")),
-          );
+      const id = resource(s, this.target);
+      if ((this.work += (dt * b.work) / seconds(s, id)) >= b.work) {
+        const n = take(
+          s,
+          this.target,
+          Math.min(room, b.maxYield, item(s, id).yield ?? 1),
+        );
         if (n) {
+          this.impact = { ...this.target, type: id };
           this.changed.add(key(this.target));
           add(s.bag, id, n);
           s.effort++;

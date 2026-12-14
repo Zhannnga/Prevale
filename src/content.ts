@@ -10,15 +10,17 @@ export const balance = {
   workerSpeed: 1.55,
   pack: 10,
   work: 2.2,
-  workerWork: 8,
+  workerWork: 2.55,
+  workerRest: 1.6,
+  workerStorage: 240,
   trainedRate: 0.35,
   extraLoad: 3,
-  maxPack: 24,
+  maxPack: 32,
   maxYield: 2,
   maxGather: 0.2,
   maxStride: 0.18,
   stationSlots: [1, 3],
-  load: 4,
+  load: 6,
   search: 10,
   autosave: 15000,
 };
@@ -48,18 +50,12 @@ export const characters: Registry<{ color: number }> = {
 export const factions: Registry<unknown> = {},
   encounters: Registry<unknown> = {};
 export type Effect =
-  | "gather"
-  | "stride"
-  | "yield"
-  | "carry"
-  | "pace"
-  | "training"
-  | "beds"
-  | "range";
+  "gather" | "stride" | "carry" | "pace" | "training" | "beds" | "range";
 export type Requirements = {
   needs?: string[];
   effort?: number;
   deliveries?: number;
+  any?: string[];
   expeditions?: number;
 };
 type Recipe = Requirements & {
@@ -71,7 +67,7 @@ type Recipe = Requirements & {
 type Upgrade = Recipe & {
   effect: Effect;
   value: number;
-  group: "Skills" | "Equipment" | "Settlement";
+  group: "Skills" | "Settlement";
 };
 export const skills: Registry<Upgrade> = {
   rhythm: {
@@ -126,28 +122,79 @@ export const skills: Registry<Upgrade> = {
     description: "Carry two more goods.",
   },
 };
-export const equipment: Registry<Upgrade> = {
-  tools: {
-    name: "Iron tools",
-    group: "Equipment",
-    needs: ["shed"],
-    price: { wood: 96, stone: 84 },
-    effect: "yield",
-    value: 1,
-    description: "Gather two units per stroke.",
+export type Item = Requirements & {
+  name: string;
+  price: Goods;
+  seconds?: number;
+  yield?: number;
+  capacity?: number;
+};
+export const equipment: Registry<Item> = {
+  stoneAxe: { name: "Flint axe", price: {}, seconds: balance.work },
+  broadAxe: {
+    name: "Bronze axe",
+    price: { wood: 38, stone: 25 },
+    seconds: 1.45,
   },
+  ironAxe: {
+    name: "Iron axe",
+    needs: ["shed"],
+    price: { wood: 75, stone: 68 },
+    seconds: 2,
+    yield: 2,
+  },
+  stonePick: { name: "Stone pick", price: {}, seconds: balance.work },
+  bronzePick: {
+    name: "Bronze pick",
+    price: { wood: 34, stone: 30 },
+    seconds: 1.45,
+  },
+  ironPick: {
+    name: "Iron pick",
+    needs: ["shed"],
+    price: { wood: 90, stone: 56 },
+    seconds: 2,
+    yield: 2,
+  },
+  hook: { name: "Flint hook", price: {}, seconds: balance.work },
+  sickle: {
+    name: "Bronze sickle",
+    price: { food: 32, wood: 24 },
+    seconds: 1.4,
+  },
+  ironSickle: {
+    name: "Iron sickle",
+    needs: ["shed"],
+    price: { food: 84, stone: 58 },
+    seconds: 2,
+    yield: 2,
+  },
+  pouch: { name: "Cloth bag", price: {}, capacity: balance.pack },
+  basket: { name: "Wicker pack", price: { wood: 45, food: 27 }, capacity: 16 },
   satchel: {
     name: "Leather pack",
-    group: "Equipment",
     price: { food: 75, wood: 70 },
-    effect: "carry",
-    value: 10,
-    description: "Carry ten extra goods.",
+    capacity: 22,
+  },
+  frame: {
+    name: "Framed pack",
+    needs: ["shed+"],
+    deliveries: 40,
+    expeditions: 1,
+    price: { wood: 140, food: 110, stone: 80 },
+    capacity: 28,
   },
 };
+export const lines: Registry<string[]> = {
+  wood: ["stoneAxe", "broadAxe", "ironAxe"],
+  stone: ["stonePick", "bronzePick", "ironPick"],
+  food: ["hook", "sickle", "ironSickle"],
+  pack: ["pouch", "basket", "satchel", "frame"],
+};
+export const finishes = [0x89847b, 0xd58b3d, 0xbdd3e0, 0xe3bd70];
 export const upgrades: Registry<Upgrade> = {
   ...skills,
-  ...equipment,
+
   paths: {
     name: "Trail craft",
     group: "Settlement",
@@ -172,6 +219,7 @@ export const buildings: Registry<
   Recipe & {
     model: string;
     radius: number;
+    storage?: number[];
     beds: number;
     upgrade: Requirements & {
       price: Goods;
@@ -199,22 +247,24 @@ export const buildings: Registry<
   shed: {
     name: "Storehouse",
     model: "shed",
-    price: { wood: 55, stone: 24 },
+    storage: [200, 480],
+    price: { wood: 84, stone: 42 },
     radius: 1,
     beds: 0,
-    description: "Unload close to your gathering grounds to shorten trips.",
+    description:
+      "Unload nearby and add 200 automatic storage spaces per resource.",
     upgrade: {
-      price: { wood: 80, stone: 70 },
+      price: { wood: 110, stone: 80 },
       effect: "range",
-      value: 2,
-      text: "Expand the unloading radius by two tiles.",
+      value: 2.5,
+      text: "Expand unloading by 2.5 tiles and add 280 automatic spaces per resource.",
     },
   },
   hall: {
     name: "Guild hall",
     model: "hall",
     needs: ["home+", "shed"],
-    effort: 680,
+    effort: 760,
     price: { wood: 220, stone: 130, food: 100 },
     radius: 1.5,
     beds: 0,
@@ -242,7 +292,7 @@ export const workers: Registry<
 > = {
   forester: {
     name: "Forester",
-    price: { wood: 240, food: 255, stone: 145 },
+    price: { wood: 275, food: 275, stone: 160 },
     resource: "wood",
     station: "hall",
     character: "hand",
@@ -257,7 +307,7 @@ export const workers: Registry<
     deliveries: 60,
     expeditions: 1,
     kit: { wood: 140, stone: 100, food: 90 },
-    workFactor: 1.15,
+    workFactor: 1.02,
     price: { wood: 380, food: 310, stone: 210 },
     resource: "stone",
     station: "hall",
@@ -289,7 +339,8 @@ export const harvest = {
   retry: 2,
 };
 export const survey = {
-  needs: ["tools", "satchel", "home+"],
+  needs: ["basket", "home+"],
+  any: ["ironAxe", "ironPick", "ironSickle"],
   effort: 590,
   price: { food: 145, stone: 90, wood: 125 },
   supplies: { food: 14, wood: 6 },

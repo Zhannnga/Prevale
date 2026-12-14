@@ -5,7 +5,7 @@ import { Saves, decode } from "../src/persistence";
 import { Simulation } from "../src/simulation";
 import { build, improve, valid } from "../src/construction";
 import { automate, hire, source, train } from "../src/workers";
-import { buy, capacity, beds, unlocked } from "../src/progression";
+import { craft, buy, capacity, beds, unlocked } from "../src/progression";
 import { amount, price } from "../src/economy";
 import { balance, buildings, workers } from "../src/content";
 import { tile, key, point, distance } from "../src/world";
@@ -91,7 +91,7 @@ test("transactions, discovery, terrain and occupancy", () => {
   assert(water);
   assert(!build(g, "shed", water));
   const q = place(g, "shed");
-  assert.equal(g.stock.wood, 4945);
+  assert.equal(g.stock.wood, 4916);
   assert(!build(g, "shed", q));
   assert(improve(g, 1));
   assert(!improve(g, 1));
@@ -99,14 +99,15 @@ test("transactions, discovery, terrain and occupancy", () => {
 test("milestones, paid hiring, visible travel, deliveries, training and worker reload", () => {
   const s = rich();
   assert(!buy(s, "paths"));
-  assert(buy(s, "satchel"));
-  assert.equal(capacity(s), 20);
+  assert(craft(s, "pack", "basket"));
+  assert.equal(capacity(s), 16);
   assert(!buy(s, "satchel"));
   assert(!hire(s, "forester", 0));
   assert(!buy(s, "training"));
   place(s, "shed");
   assert(improve(s, 0));
-  assert(buy(s, "tools"));
+  assert(craft(s, "wood", "broadAxe"));
+  assert(craft(s, "wood", "ironAxe"));
   s.effort = buildings.hall.effort! - 1;
   assert(!unlocked(s, buildings.hall));
   s.effort++;
@@ -123,6 +124,7 @@ test("milestones, paid hiring, visible travel, deliveries, training and worker r
   assert(s.stock.food < original);
   assert(!hire(s, "forester", 2));
   assert.equal(beds(s), 1);
+  s.stock.wood = 210;
   const start = { ...s.hands[0] };
   automate(s, 0.1);
   assert(distance(start, s.hands[0]) > 0);
@@ -139,6 +141,7 @@ test("milestones, paid hiring, visible travel, deliveries, training and worker r
   next.deliveries = 90;
   next.expeditions = 2;
   assert(buy(next, "training"));
+  next.stock.wood = 500;
   assert(improve(next, 2));
   assert.equal(beds(next), 3);
 });
@@ -153,7 +156,9 @@ test("migration, retired content, future version protection", () => {
     hands: [{ base: 1, id: "forester" }],
   };
   const g = decode(JSON.stringify(v));
-  assert.deepEqual(g.owned, ["tools"]);
+  assert.equal(g.gear.wood, "ironAxe");
+  assert.equal(g.gear.stone, "ironPick");
+  assert.equal(g.gear.food, "ironSickle");
   assert.equal(g.sites.length, 1);
   assert.equal(g.hands.length, 0);
   assert.throws(() => decode(JSON.stringify({ ...v, version: 99 })));
@@ -177,8 +182,9 @@ test("frontier is closed until a paid expedition surveys it and returns", () => 
   assert(!recruit(s));
   s.effort = survey.effort;
   place(s, "shed");
-  buy(s, "tools");
-  buy(s, "satchel");
+  craft(s, "wood", "broadAxe");
+  craft(s, "wood", "ironAxe");
+  craft(s, "pack", "basket");
   improve(s, 0);
   assert(!send(s, dest));
   assert(recruit(s));
@@ -246,8 +252,8 @@ test("empty starting region recovers after spending everything, only during play
     }
   }
   function buyAfterSaving(s: Game) {
-    s.stock = { wood: 70, food: 75, stone: 0 };
-    assert(buy(s, "satchel"));
+    s.stock = { wood: 45, food: 27, stone: 0 };
+    assert(craft(s, "pack", "basket"));
     assert.equal(amount(s.stock), 0);
   }
 });
@@ -256,6 +262,7 @@ test("a worker and the player cannot collect the same last unit", () => {
   s.sites.push({ id: "hall", level: 1, x: -4, z: -2 });
   improve(s, 0);
   assert(hire(s, "forester", 1));
+  s.stock.wood = 0;
   const h = s.hands[0],
     p = h.target!,
     sim = new Simulation(s);

@@ -92,8 +92,21 @@ try {
   await click("buy:stride");
   await click("buy:stride2");
   await click("gear");
-  await click("buy:tools");
+  assert((await p.locator(".gear-row").count()) === 4);
+  await p.screenshot({ path: "/private/tmp/ka-workshop.png" });
+  await click("craft:wood:broadAxe");
+  await click("craft:wood:ironAxe");
+  await click("craft:pack:basket");
+  await click("craft:food:sickle");
+  await click("craft:stone:bronzePick");
   await click("close");
+  await p.keyboard.press("e");
+  await p.waitForFunction(
+    () => document.querySelector("aside").innerText.includes("food"),
+    null,
+    { timeout: 6000 },
+  );
+  await p.screenshot({ path: "/private/tmp/ka-gather.png" });
   await click("pause");
   await click("settings");
   await click("fps");
@@ -116,18 +129,23 @@ try {
     return {
       frames,
       ms: performance.now() - start,
-      save: JSON.parse(localStorage["kingdom.world.1"]).owned,
+      save: JSON.parse(localStorage["kingdom.world.1"]).gear,
     };
   });
   console.log(metrics);
-  assert(metrics.frames > 0 && metrics.save.includes("tools"));
+  assert(
+    metrics.frames > 0 &&
+      metrics.save.wood === "ironAxe" &&
+      metrics.save.pack === "basket",
+  );
   await click("pause");
   await click("exit");
   await p.evaluate(() => {
     const g = JSON.parse(localStorage["kingdom.world.1"]);
+    g.hero = { x: 0, z: 2 };
     g.effort = 2000;
     g.sites[0].level = 2;
-    g.owned.push("satchel");
+    g.stock = { wood: 500, stone: 500, food: 500 };
     localStorage["kingdom.world.1"] = JSON.stringify(g);
   });
   await click("load:1");

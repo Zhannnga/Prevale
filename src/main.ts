@@ -7,7 +7,7 @@ import { build, improve, valid } from "./construction";
 import { amount } from "./economy";
 import { Input } from "./input";
 import { Saves } from "./persistence";
-import { buy, capacity } from "./progression";
+import { buy, capacity, craft } from "./progression";
 import { View } from "./render";
 import { Simulation } from "./simulation";
 import { create, Game } from "./state";
@@ -276,24 +276,29 @@ main.onclick = (e) => {
   if (id === "hire" && !source(s, arg, +n))
     return notify("No suitable resource nearby");
   const success =
-    id === "outfit"
-      ? outfit(s, +arg)
-      : id === "scout"
-        ? recruit(s)
-        : id === "equip"
-          ? equip(s)
-          : id === "buy"
-            ? buy(s, arg)
-            : id === "improve"
-              ? improve(s, +arg)
-              : id === "hire"
-                ? hire(s, arg, +n)
-                : id === "train"
-                  ? train(s, +arg)
-                  : false;
+    id === "craft"
+      ? craft(s, arg, n)
+      : id === "outfit"
+        ? outfit(s, +arg)
+        : id === "scout"
+          ? recruit(s)
+          : id === "equip"
+            ? equip(s)
+            : id === "buy"
+              ? buy(s, arg)
+              : id === "improve"
+                ? improve(s, +arg)
+                : id === "hire"
+                  ? hire(s, arg, +n)
+                  : id === "train"
+                    ? train(s, +arg)
+                    : false;
   if (success) {
+    const scroll = main.querySelector(".drawer")?.scrollTop ?? 0;
     show(page);
-    notify("Completed");
+    const panel = main.querySelector(".drawer");
+    if (panel) panel.scrollTop = scroll;
+    notify(id === "craft" ? "Crafted and equipped" : "Completed");
     save();
   } else notify("Check stored goods and capacity");
 };
@@ -326,7 +331,7 @@ function frame(now: number) {
     const status = sim.s.trip?.returning;
     sim.tick(dt, input.direction(dt));
     if (page === "crew" && status !== sim.s.trip?.returning) show(page);
-    input.updateCamera(dt,sim.s.hero);
+    input.updateCamera(dt, sim.s.hero);
     if (now - ui > 100) {
       update();
       ui = now;

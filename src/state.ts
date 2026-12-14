@@ -9,6 +9,7 @@ export type Hand = Point & {
   load: number;
   work: number;
   kit: boolean;
+  rest: number;
   target?: Point;
 };
 export function create(seed: number, difficulty = "standard") {
@@ -33,6 +34,7 @@ export function create(seed: number, difficulty = "standard") {
     expeditions: 0,
     sites: [{ x: 0, z: 0, id: "home", level: 1 }] as Site[],
     hands: [] as Hand[],
+    gear: {} as Record<string, string>,
     owned: [] as string[],
   };
 }

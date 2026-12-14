@@ -386,3 +386,46 @@ body:has(canvas:hover),
 canvas {
   overscroll-behavior: none;
 }
+.gear-row {
+  border-top: 1px solid #d9bc82;
+  padding: 12px 0;
+}
+.gear-row .item {
+  float: left;
+  width: 49px;
+  height: 49px;
+  margin-right: 10px;
+  background: #f2d69c;
+  border: 1px solid #bb9558;
+  border-radius: 8px;
+}
+.gear-row .wearing {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: #654d34;
+}
+.wearing strong {
+  display: block;
+  color: var(--ink);
+  font: bold 16px Georgia;
+}
+.wearing small {
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.gear-row .entry {
+  border: 0;
+  padding: 12px 0 0;
+}
+.gear-row .entry p {
+  font-size: 13px;
+  margin: 4px 0 12px;
+}
+.gear-row .entry small {
+  clear: both;
+}
+.gear-row .primary {
+  margin: 7px 0 0;
+}

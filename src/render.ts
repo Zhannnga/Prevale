@@ -1,5 +1,6 @@
 import * as T from "three";
-import { actor, Batch, blades, dispose } from "./art";
+import { tier } from "./progression";
+import { packModel, toolModel, actor, Batch, blades, dispose } from "./art";
 import {
   balance as b,
   buildings,
@@ -15,6 +16,12 @@ import { Simulation } from "./simulation";
 import { valid } from "./construction";
 const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
 export class View {
+  private chips = new T.InstancedMesh(
+    new T.BoxGeometry(),
+    new T.MeshBasicMaterial(),
+    12,
+  );
+  private burst = -Infinity;
   renderer = new T.WebGLRenderer({
     canvas: document.querySelector("canvas")!,
     antialias: true,
@@ -82,6 +89,9 @@ export class View {
   sim?: Simulation;
   quality = true;
   constructor() {
+    this.scene.add(this.chips);
+    this.chips.frustumCulled = false;
+    this.chips.visible = false;
     this.scene.background = new T.Color(0x87bac1);
     this.scene.add(
       new T.HemisphereLight(0xfffaff, 0xe0deb6, 1.74),
@@ -119,6 +129,7 @@ export class View {
     this.renderer.setSize(innerWidth, innerHeight);
   }
   reset(sim?: Simulation) {
+    this.burst = -Infinity;
     this.sim = sim;
     this.seen = -1;
     this.center = sim ? { ...sim.s.hero } : { x: -3, z: 1.5 };
@@ -377,6 +388,45 @@ export class View {
         dispose(g);
         this.chunks.delete(id);
       }
+    const hit = this.sim?.impact;
+    if (hit && this.sim) {
+      this.burst = time;
+      this.sim.impact = undefined;
+      this.chips.position.set(hit.x, hit.type === "wood" ? 0.78 : 0.45, hit.z);
+      this.chips.scale.set(1, hit.type === "wood" ? 1.25 : 1, 1);
+      this.chips.userData.type = hit.type;
+      const tint = new T.Color(resources[hit.type].color);
+      for (let i = 0; i < this.chips.count; i++)
+        this.chips.setColorAt(
+          i,
+          tint.clone().lerp(new T.Color(0xffefac), (i % 3) * 0.29),
+        );
+      this.chips.instanceColor!.needsUpdate = true;
+    }
+    const age = time - this.burst;
+    this.chips.visible = age < 0.52;
+    if (this.chips.visible) {
+      const obj = new T.Object3D(),
+        size = 0.09 * (1 - age / 0.52);
+      for (let i = 0; i < this.chips.count; i++) {
+        const angle = i * 2.4,
+          radius = 0.17 + age * (0.9 + (i % 4) * 0.35);
+        obj.position.set(
+          Math.cos(angle) * radius,
+          age * (2 + (i % 4) * 0.4 - 6 * age),
+          Math.sin(angle) * radius,
+        );
+        obj.rotation.set(angle, age * 7, angle + age * 10);
+        obj.scale.set(
+          size,
+          this.chips.userData.type === "wood" ? size * 2 : size,
+          size,
+        );
+        obj.updateMatrix();
+        this.chips.setMatrixAt(i, obj.matrix);
+      }
+      this.chips.instanceMatrix.needsUpdate = true;
+    }
     this.marker.visible = !!s;
     this.ring.visible = !!this.sim?.target;
     if (this.sim?.target)
@@ -422,26 +472,48 @@ export class View {
           moving ? Math.abs(Math.sin(time * 10)) * 0.11 : 0,
           p.z,
         );
-        g.rotation.x = work ? 0.13 + 0.13 * Math.sin(time * 9) : 0;
+
         const focus = i ? s.hands[i - 1].target : this.sim!.target;
         if (work && focus)
           g.rotation.y = Math.atan2(focus.x - p.x, focus.z - p.z);
         const tool = g.getObjectByName("tool")!,
           cargo = g.getObjectByName("cargo")!;
-        tool.visible = !!work;
-        tool.scale.setScalar(!i && s.owned.includes("tools") ? 1.24 : 1);
-        cargo.scale.setScalar(
-          (i ? s.hands[i - 1].kit : s.owned.includes("satchel")) ? 1.22 : 1,
-        );
-        g.getObjectByName("cargo")!.visible = i
+        const slot = i
+          ? workers[s.hands[i - 1].id].resource
+          : focus
+            ? resource(s, focus)
+            : "";
+        const rank = i ? s.hands[i - 1].level : slot ? tier(s, slot) : 0;
+        const pack = i ? (s.hands[i - 1].kit ? 3 : 0) : tier(s, "pack");
+        if (cargo.userData.rank !== pack) {
+          if (cargo.children.length) dispose(cargo.children[0] as T.Group);
+          cargo.add(packModel(pack));
+          cargo.userData.rank = pack;
+        }
+        cargo.visible = i
           ? s.hands[i - 1].load > 0
-          : Object.keys(s.bag).length > 0;
+          : pack > 0 || Object.keys(s.bag).length > 0;
+        tool.visible = !!work && !!slot;
+        if (tool.visible && tool.userData.model !== slot + rank) {
+          if (tool.children.length) dispose(tool.children[0] as T.Group);
+          tool.add(toolModel(slot, rank));
+          tool.userData.model = slot + rank;
+        }
+        const phase =
+          work /
+          (i ? b.workerWork * workers[s.hands[i - 1].id].workFactor : b.work);
+        const swing = Math.sin(phase * Math.PI) ** 2;
+        g.rotation.x = work ? 0.19 * (1 - swing) : 0;
+        g.rotation.z =
+          work && slot === "food" ? Math.sin(phase * 2 * Math.PI) * 0.24 : 0;
         g.children
           .slice(1, 3)
           .forEach(
             (arm, j) =>
               (arm.rotation.x = work
-                ? -1.25 + Math.sin(time * 9) * 0.8
+                ? j
+                  ? -0.08 - swing * (1.45 + rank * 0.15)
+                  : -0.48 - swing * 0.55
                 : moving
                   ? Math.sin(time * 10) * (j ? 1 : -1) * 0.62
                   : 0),

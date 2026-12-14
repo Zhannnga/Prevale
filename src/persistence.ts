@@ -1,5 +1,6 @@
 import {
   buildings,
+  lines,
   difficulties,
   resources,
   upgrades,
@@ -28,8 +29,23 @@ export function decode(raw: string): Game {
     for (const h of data.hands) h.kit = false;
     data.version = 4;
   }
+  if (data.version === 4) {
+    data.gear = {};
+    if (data.owned.includes("tools"))
+      Object.assign(data.gear, {
+        wood: "ironAxe",
+        stone: "ironPick",
+        food: "ironSickle",
+      });
+    if (data.owned.includes("satchel")) data.gear.pack = "satchel";
+    for (const h of data.hands) h.rest = 0;
+    data.version = 5;
+  }
+  for (const slot of Object.keys(data.gear ?? {}))
+    if (!lines[slot]?.includes(data.gear[slot])) delete data.gear[slot];
   if (
-    data.version !== 4 ||
+    data.version !== 5 ||
+    !data.gear ||
     !Number.isSafeInteger(data.deliveries) ||
     !Number.isSafeInteger(data.expeditions) ||
     !Number.isFinite(data.seed) ||
@@ -80,7 +96,7 @@ export class Saves {
   save(i: number, s: Game) {
     this.store.setItem(
       this.key(i),
-      JSON.stringify({ ...s, version: 4, seen: [...s.seen] }),
+      JSON.stringify({ ...s, version: 5, seen: [...s.seen] }),
     );
   }
   remove(i: number) {

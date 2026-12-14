@@ -1,3 +1,4 @@
+import { finishes } from "./content";
 import * as T from "three";
 const shapes = {
   box: new T.BoxGeometry(),
@@ -292,22 +293,62 @@ export function actor(color: number) {
     arm.box(0xffba76, 0, -0.27, 0, 0.12, 0.13, 0.13);
     const m = arm.finish();
     if (a === 1) {
-      const tool = new Batch();
-      tool.box(brown, 0, -0.28, 0.14, 0.055, 0.055, 0.58);
-      tool.box(0xc3d1db, 0, -0.29, 0.39, 0.075, 0.22, 0.14);
-      const held = tool.finish();
-      held.name = "tool";
-      m.add(held);
+      const socket = new T.Group();
+      socket.name = "tool";
+      socket.position.set(0, -0.28, 0);
+      m.add(socket);
     }
     m.position.set(0.224 * a, 0.59, 0);
     g.add(m);
   }
-  const pack = new Batch();
-  pack.box(0xde983a, 0, 0.51, -0.29, 0.41, 0.39, 0.26);
-  pack.box(brown, 0, 0.55, -0.29, 0.43, 0.065, 0.27);
-  const cargo = pack.finish();
+  const cargo = new T.Group();
   cargo.name = "cargo";
   g.add(cargo);
+  return g;
+}
+export function packModel(level: number) {
+  const b = new Batch(),
+    color = [0xb39868, 0xd8a04e, 0x954522, 0x663a25][level];
+  b.box(color, 0, 0.48, -0.27, 0.35, 0.32, 0.21);
+  b.box(brown, 0, 0.54, -0.27, 0.37, 0.045, 0.235);
+  if (level === 1)
+    for (const y of [0.38, 0.44, 0.5, 0.6])
+      b.box(0xf5c36b, 0, y, -0.27, 0.37, 0.025, 0.23);
+  if (level >= 2)
+    for (const sign of [-1, 1]) {
+      b.box(color, 0.208 * sign, 0.43, -0.26, 0.103, 0.19, 0.19);
+      b.box(0xf1b540, 0.107 * sign, 0.52, -0.389, 0.047, 0.062, 0.025);
+      if (level === 3) b.box(brown, 0.17 * sign, 0.48, -0.4, 0.04, 0.55, 0.04);
+    }
+  return b.finish();
+}
+export function toolModel(slot: string, level: number) {
+  const b = new Batch(),
+    metal = finishes[level];
+  b.box(brown, 0, 0, 0.18, 0.055, 0.055, 0.64);
+  if (level) b.box(metal, 0, 0, 0.08, 0.074, 0.074, 0.1);
+  if (slot === "wood") {
+    b.box(metal, 0, -0.06, 0.45, 0.096, 0.24, 0.14);
+    b.box(
+      level === 2 ? 0xf6f2db : metal,
+      0,
+      -0.19,
+      0.45,
+      0.08,
+      0.075,
+      level === 2 ? 0.27 : 0.19,
+    );
+  } else if (slot === "stone") {
+    b.box(metal, 0, 0, 0.45, 0.087, 0.43, 0.09);
+    for (const sign of [-1, 1])
+      b.box(metal, 0, 0.26 * sign, 0.403, 0.07, 0.17, 0.064);
+  } else {
+    b.box(metal, 0, -0.11, 0.46, 0.07, 0.27, 0.08);
+    b.box(metal, 0, -0.23, 0.38, 0.06, 0.07, 0.2);
+    b.box(metal, 0, -0.18, 0.28, 0.05, 0.13, 0.05);
+  }
+  const g = b.finish();
+  g.scale.setScalar(0.9 + level * 0.12);
   return g;
 }
 export function dispose(g: T.Group) {

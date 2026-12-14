@@ -8,8 +8,9 @@ import {
   upgrades,
   workers,
 } from "./content";
+import { workshop } from "./workshop";
 import { amount, price } from "./economy";
-import { loadLimit, roomAt } from "./workers";
+import { storageLimit, loadLimit, roomAt } from "./workers";
 import { beds, capacity, unlocked, bonus } from "./progression";
 import { Game } from "./state";
 import { slots, Saves } from "./persistence";
@@ -170,13 +171,14 @@ export function drawer(s: Game, page: string) {
         : page === "gear"
           ? "Equipment"
           : "Settlement";
-    title = page === "site" ? "Improvements" : group;
+    title =
+      page === "site" ? "Improvements" : page === "gear" ? "Workshop" : group;
     if (page !== "site") {
       body =
         '<nav class="choices">' +
         [
           ["upgrade", "Skills"],
-          ["gear", "Equipment"],
+          ["gear", "Workshop"],
           ["settlement", "Settlement"],
         ]
           .map(([id, name]) =>
@@ -193,27 +195,25 @@ export function drawer(s: Game, page: string) {
           "% · Pack " +
           capacity(s) +
           "</p>";
-      body += Object.entries(upgrades)
-        .filter(
-          ([id, u]) =>
-            u.group === group && (s.owned.includes(id) || unlocked(s, u)),
-        )
-        .map(([id, u]) => {
-          const owned = s.owned.includes(id);
-          const parent = u.needs?.find((k) => upgrades[k]?.group === group);
-          return entry(
-            (parent ? "↳ " : "") + u.name + (owned ? " ✓" : ""),
-            u.description,
-            owned ? undefined : u.price,
-            "buy:" + id,
-            group === "Skills"
-              ? "Learn"
-              : group === "Equipment"
-                ? "Equip"
-                : "Upgrade",
-          );
-        })
-        .join("");
+      if (page === "gear") body += workshop(s, entry);
+      else
+        body += Object.entries(upgrades)
+          .filter(
+            ([id, u]) =>
+              u.group === group && (s.owned.includes(id) || unlocked(s, u)),
+          )
+          .map(([id, u]) => {
+            const owned = s.owned.includes(id);
+            const parent = u.needs?.find((k) => upgrades[k]?.group === group);
+            return entry(
+              (parent ? "↳ " : "") + u.name + (owned ? " ✓" : ""),
+              u.description,
+              owned ? undefined : u.price,
+              "buy:" + id,
+              group === "Skills" ? "Learn" : "Upgrade",
+            );
+          })
+          .join("");
     }
     if (page === "settlement" || page === "site") {
       body += s.sites
@@ -239,6 +239,11 @@ export function drawer(s: Game, page: string) {
     title = "Workers · " + s.hands.length + "/" + beds(s);
     if (!s.sites.some((t) => t.id === "hall"))
       body = "<p>Recruitment requires a workplace and available rooms.</p>";
+    if (s.hands.length || s.sites.some((t) => t.id === "hall"))
+      body +=
+        "<p>Workers pause at " +
+        storageLimit(s) +
+        " stored goods per resource. You can still unload by hand.</p>";
     if (s.scout || unlocked(s, survey)) {
       if (!s.scout)
         body += entry(

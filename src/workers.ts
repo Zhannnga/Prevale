@@ -1,4 +1,4 @@
-import { balance as b, harvest, Point, workers } from "./content";
+import { balance as b, buildings, harvest, Point, workers } from "./content";
 import { take, resource, quantity } from "./ecology";
 import { route, follow } from "./navigation";
 import { Hand, Game } from "./state";
@@ -55,6 +55,7 @@ export function hire(s: Game, id: string, base: number) {
     base,
     level: 1,
     kit: false,
+    rest: 0,
     work: 0,
     load: 0,
     target,
@@ -72,10 +73,26 @@ const routes = new WeakMap<
   { sites: number; path: Point[]; returning: boolean }
 >();
 const retry = new WeakMap<Hand, number>();
+export const storageLimit = (s: Game) =>
+  s.sites.reduce(
+    (sum, t) => sum + (buildings[t.id].storage?.[t.level - 1] ?? 0),
+    b.workerStorage,
+  );
 export function automate(s: Game, dt: number, changed = new Set<string>()) {
+  if (!s.hands.length) return;
+  const limit = storageLimit(s);
   for (const h of s.hands) {
+    if (h.rest > 0) {
+      h.rest = Math.max(0, h.rest - dt);
+      continue;
+    }
     const id = workers[h.id].resource,
       home = s.sites[h.base];
+    const room = limit - s.stock[id];
+    if (room <= 0) {
+      h.work = 0;
+      continue;
+    }
     if (h.target && (!quantity(s, h.target) || resource(s, h.target) !== id)) {
       h.target = undefined;
       h.work = 0;
@@ -94,7 +111,7 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
       }
       retry.delete(h);
     }
-    const full = h.load >= loadLimit(h) || !h.target;
+    const full = h.load >= Math.min(room, loadLimit(h)) || !h.target;
     let plan = routes.get(h);
     if (!plan || plan.sites !== s.sites.length || plan.returning !== full) {
       const path = route(
@@ -116,9 +133,11 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
     if (follow(h, plan.path, dt * b.workerSpeed * (1 + bonus(s, "pace"))))
       continue;
     if (full) {
-      add(s.stock, id, h.load);
-      s.deliveries += h.load;
-      h.load = 0;
+      const delivered = Math.min(room, h.load);
+      add(s.stock, id, delivered);
+      s.deliveries += delivered;
+      h.load -= delivered;
+      h.rest = b.workerRest;
       h.target = source(s, h.id, h.base);
     } else if (
       (h.work +=

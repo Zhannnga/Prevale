@@ -1,3 +1,4 @@
+import { amount } from "../src/economy";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { create, Game } from "../src/state";
@@ -5,13 +6,22 @@ import { Simulation } from "../src/simulation";
 import { build, improve } from "../src/construction";
 import {
   balance,
+  equipment,
+  lines,
   buildings,
   workers,
   upgrades,
   skills,
   Goods,
 } from "../src/content";
-import { buy, capacity, bonus, unlocked } from "../src/progression";
+import {
+  craft,
+  item,
+  buy,
+  capacity,
+  bonus,
+  unlocked,
+} from "../src/progression";
 import { resource, quantity } from "../src/ecology";
 import { point, distance } from "../src/world";
 import { hire, train, outfit, loadLimit } from "../src/workers";
@@ -65,7 +75,7 @@ function play(seed: number, plan: string[], mistakes: boolean) {
     const cost =
       id === "home"
         ? buildings.home.upgrade.price
-        : (buildings[id]?.price ?? upgrades[id].price);
+        : (buildings[id]?.price ?? equipment[id]?.price ?? upgrades[id].price);
     afford(cost);
     if (id === "hall") {
       while (!unlocked(s, buildings.hall) && time < 6000)
@@ -76,10 +86,24 @@ function play(seed: number, plan: string[], mistakes: boolean) {
         ? improve(s, 0)
         : buildings[id]
           ? build(s, id, { x: id === "shed" ? 4 : -4, z: -2 })
-          : buy(s, id),
+          : equipment[id]
+            ? craft(
+                s,
+                Object.keys(lines).find((k) => lines[k].includes(id))!,
+                id,
+              )
+            : buy(s, id),
       id,
     );
-    first ||= time;
+    if (!first) {
+      first = time;
+      const competing = Object.values(lines).filter((line) =>
+        Object.entries(equipment[line[1]].price).some(
+          ([k, n]) => s.stock[k] < n,
+        ),
+      );
+      assert(competing.length >= 2);
+    }
   }
   const base = s.sites.findIndex((t) => t.id === "hall");
   assert(!s.hands.length);
@@ -97,22 +121,23 @@ function play(seed: number, plan: string[], mistakes: boolean) {
 }
 test("equipment, infrastructure and mixed spending remain viable", () => {
   const results = [
-    play(52, ["rhythm", "shed", "tools", "satchel", "home", "hall"], false),
-    play(12, ["packing", "shed", "home", "hall"], false),
     play(
-      99,
+      52,
       [
-        "stride",
-        "packing",
-        "stride2",
-        "satchel",
+        "broadAxe",
+        "basket",
+        "bronzePick",
+        "sickle",
         "shed",
-        "tools",
+        "ironAxe",
+        "ironPick",
         "home",
         "hall",
       ],
-      true,
+      false,
     ),
+    play(12, ["shed", "basket", "broadAxe", "home", "hall"], false),
+    play(99, ["sickle", "packing", "basket", "shed", "home", "hall"], true),
   ];
   for (const r of results) {
     console.log(
@@ -122,7 +147,7 @@ test("equipment, infrastructure and mixed spending remain viable", () => {
       r.production,
     );
     assert(
-      r.first >= 180 &&
+      r.first >= 100 &&
         r.first < 600 &&
         r.hire > 1800 &&
         r.hire < 5400 &&
@@ -145,8 +170,10 @@ test("personal specialization stays bounded and cannot replace workers or survey
     assert(buy(s, id));
     assert(!buy(s, id));
   }
-  assert(buy(s, "satchel"));
-  assert.equal(capacity(s), balance.maxPack);
+  assert(craft(s, "pack", "basket"));
+  assert(craft(s, "pack", "satchel"));
+  assert(!craft(s, "pack", "frame"));
+  assert.equal(capacity(s), 26);
   assert(bonus(s, "gather") <= balance.maxGather);
   assert(!buy(s, "training"));
   assert(!hire(s, "mason", 0));
@@ -162,6 +189,7 @@ test("personal specialization stays bounded and cannot replace workers or survey
   assert(outfit(s, 0));
   assert(!outfit(s, 0));
   assert.equal(loadLimit(s.hands[0]), balance.load + balance.extraLoad);
+  s.stock.wood = 0;
   const sim = new Simulation(s);
   for (let i = 0; i < 9000; i++) sim.tick(0.1, idle);
   assert(
@@ -169,13 +197,14 @@ test("personal specialization stays bounded and cannot replace workers or survey
       s.deliveries <= (900 * (1 + balance.trainedRate)) / balance.workerWork,
   );
   assert(!improve(s, 2));
+  s.stock.wood = 2000;
   s.expeditions = 2;
   assert(improve(s, 2));
   assert(!hire(s, "mason", 2));
   assert(improve(s, 1));
   assert(hire(s, "mason", 2));
   const saved = { ...s, seen: [...s.seen] };
-  assert.deepEqual(decode(JSON.stringify({ ...saved, version: 4 })), s);
+  assert.deepEqual(decode(JSON.stringify({ ...saved, version: 5 })), s);
   const legacy = decode(
     JSON.stringify({
       ...saved,
@@ -187,4 +216,106 @@ test("personal specialization stays bounded and cannot replace workers or survey
   assert(!legacy.hands[0].kit);
   assert.equal(legacy.hands[0].level, 2);
   assert.deepEqual(legacy.owned, s.owned);
+});
+
+test("workshop is sequential, independent, and honors old purchases", () => {
+  const s = funded();
+  assert(!craft(s, "wood", "ironAxe"));
+  assert(!craft(s, "wood", "bronzePick"));
+  const old = s.stock.wood;
+  assert(craft(s, "wood", "broadAxe"));
+  assert(!craft(s, "wood", "broadAxe"));
+  assert.equal(s.stock.wood, old - equipment.broadAxe.price.wood);
+  assert(!craft(s, "wood", "ironAxe"));
+  assert(!drawer(s, "gear").includes(equipment.ironAxe.name));
+  assert.equal(item(s, "stone"), equipment.stonePick);
+  assert.equal(item(s, "food"), equipment.hook);
+  const legacy = decode(
+    JSON.stringify({
+      ...s,
+      gear: undefined,
+      owned: ["tools", "satchel", "packing"],
+      seen: [...s.seen],
+      version: 4,
+    }),
+  );
+  assert.equal(capacity(legacy), 24);
+  for (const slot of ["wood", "stone", "food"])
+    assert.equal(item(legacy, slot).yield, 2);
+  const empty = create(3);
+  assert(!craft(empty, "food", "sickle"));
+  assert.deepEqual(empty.gear, {});
+});
+test("delivered output includes depletion, walking, rest and unloading", () => {
+  for (const profession of Object.keys(workers)) {
+    const type = workers[profession].resource;
+    for (const seed of [52, 12, 99]) {
+      const base = funded();
+      base.seed = seed;
+      assert(improve(base, 0));
+      assert(build(base, "shed", { x: 4, z: -2 }));
+      assert(improve(base, 1));
+      assert(build(base, "hall", { x: -4, z: -2 }));
+      base.expeditions = 2;
+      base.deliveries = 100;
+      assert(craft(base, "pack", "basket"));
+      for (const id of lines[type].slice(1, seed === 12 ? 2 : 3))
+        assert(craft(base, type, id));
+      const auto = structuredClone(base);
+      assert(hire(auto, profession, 2));
+      auto.stock[type] = 0;
+      const manual = new Simulation(base),
+        worker = new Simulation(auto);
+      const initial = base.stock[type],
+        paid = auto.stock[type];
+      let delay = 0;
+      for (let i = 0; i < 12000; i++) {
+        worker.tick(0.05, idle);
+        if (!manual.target && !manual.path.length && --delay <= 0) {
+          if (amount(base.bag)) {
+            manual.select({ x: 0, z: 2 });
+            delay = 25;
+          } else {
+            const opts = [...base.seen]
+              .map(point)
+              .filter((p) => resource(base, p) === type && quantity(base, p))
+              .sort((a, b) => distance(a, base.hero) - distance(b, base.hero));
+            for (const p of opts) {
+              manual.select(p);
+              if (manual.target) break;
+            }
+            if (!manual.target) delay = 20;
+          }
+        }
+        manual.tick(0.05, idle);
+      }
+      const output = auto.stock[type] - paid,
+        personal = base.stock[type] - initial,
+        ratio = output / personal;
+      console.log(type, seed, personal, output, Math.round(ratio * 100) + "%");
+      assert(personal > 0 && ratio >= 0.3 && ratio <= 0.5);
+    }
+  }
+});
+import { storageLimit } from "../src/workers";
+test("warehouse limits stop accumulation, then release workers without losing goods", () => {
+  const s = funded();
+  improve(s, 0);
+  build(s, "shed", { x: 4, z: -2 });
+  build(s, "hall", { x: -4, z: -2 });
+  assert(hire(s, "forester", 2));
+  const limit = storageLimit(s);
+  s.stock.wood = limit - 3;
+  const sim = new Simulation(s);
+  for (let i = 0; i < 6000; i++) sim.tick(0.1, idle);
+  assert.equal(s.stock.wood, limit);
+  assert.equal(s.deliveries, 3);
+  s.stock.wood += 5;
+  sim.tick(0.1, idle);
+  assert.equal(s.stock.wood, limit + 5);
+  assert(improve(s, 1));
+  assert(storageLimit(s) > limit);
+  const before = s.stock.wood;
+  for (let i = 0; i < 600; i++) sim.tick(0.1, idle);
+  assert(s.stock.wood > before);
 });
