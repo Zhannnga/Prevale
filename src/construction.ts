@@ -1,0 +1,40 @@
+import { buildings, Point } from "./content";
+import { Game } from "./state";
+import { disk, distance, tile, key } from "./world";
+import { spend } from "./economy";
+import { unlocked } from "./progression";
+export function valid(s: Game, id: string, p: Point) {
+  const b = buildings[id];
+  if (
+    !b ||
+    id === "home" ||
+    !unlocked(s, b) ||
+    !Number.isFinite(p.x + p.z) ||
+    !s.seen.has(key(p))
+  )
+    return false;
+  let ok = true;
+  disk(p, b.radius + 0.65, (x, z) => {
+    const t = tile(s.seed, x, z);
+    if (t.water || t.node || !s.seen.has(key({ x, z }))) ok = false;
+  });
+  return (
+    ok &&
+    s.sites.every(
+      (t) => distance(t, p) > buildings[t.id].radius + b.radius + 0.4,
+    ) &&
+    [s.hero, ...s.hands].every((h) => distance(h, p) > b.radius + 0.2)
+  );
+}
+export function build(s: Game, id: string, p: Point) {
+  if (!valid(s, id, p) || !spend(s, buildings[id].price)) return false;
+  s.sites.push({ ...p, id, level: 1 });
+  return true;
+}
+export function improve(s: Game, i: number) {
+  const t = s.sites[i];
+  if (!t || t.level !== 1 || !spend(s, buildings[t.id].upgrade.price))
+    return false;
+  t.level++;
+  return true;
+}

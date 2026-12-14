@@ -1,0 +1,31 @@
+import { Point, Goods, resources } from "./content";
+import { reveal } from "./exploration";
+export type Site = Point & { id: string; level: number };
+export type Hand = Point & {
+  id: string;
+  level: number;
+  base: number;
+  load: number;
+  work: number;
+  target?: Point;
+};
+export function create(seed: number, difficulty = "standard") {
+  const hero = { x: 0, z: 2 },
+    seen = new Set<string>();
+  reveal(seen, hero);
+  return {
+    seed,
+    difficulty,
+    hero,
+    seen,
+    stock: Object.fromEntries(
+      Object.entries(resources).map(([id, r]) => [id, r.start]),
+    ) as Goods,
+    bag: {} as Goods,
+    effort: 0,
+    sites: [{ x: 0, z: 0, id: "home", level: 1 }] as Site[],
+    hands: [] as Hand[],
+    owned: [] as string[],
+  };
+}
+export type Game = ReturnType<typeof create>;

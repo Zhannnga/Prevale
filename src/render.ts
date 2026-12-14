@@ -1,0 +1,364 @@
+import * as T from "three";
+import { actor, Batch, blades, dispose } from "./art";
+import {
+  balance as b,
+  buildings,
+  characters,
+  Point,
+  resources,
+  workers,
+} from "./content";
+import { chunk, hash, key, tile } from "./world";
+import { Simulation } from "./simulation";
+import { valid } from "./construction";
+const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
+export class View {
+  renderer = new T.WebGLRenderer({
+    canvas: document.querySelector("canvas")!,
+    antialias: true,
+  });
+  camera = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 160);
+  scene = new T.Scene();
+  sun = new T.DirectionalLight(0xffebc3, 2.35);
+  center = { x: 0, z: 0 };
+  zoom = 14;
+  chunks = new Map<string, T.Group>();
+  figures: T.Group[] = [];
+  village = new T.Group();
+  preview = new T.Group();
+  sails = blades();
+  ring = new T.Mesh(
+    new T.RingGeometry(0.67, 0.72, 32),
+    new T.MeshBasicMaterial({ color: 0xfff3a1, side: T.DoubleSide }),
+  );
+  marker = new T.Mesh(
+    new T.OctahedronGeometry(0.12),
+    new T.MeshBasicMaterial({
+      color: 0xffcf4e,
+      depthTest: false,
+      transparent: true,
+    }),
+  );
+  version = "";
+  seen = 0;
+  sim?: Simulation;
+  quality = true;
+  constructor() {
+    this.scene.background = new T.Color(0x87bac1);
+    this.scene.add(
+      new T.HemisphereLight(0xfffaff, 0xe0deb6, 1.74),
+      this.sun,
+      this.sun.target,
+    );
+    this.sun.castShadow = true;
+    Object.assign(this.sun.shadow.camera, {
+      left: -19,
+      right: 19,
+      top: 19,
+      bottom: -19,
+      near: 1,
+      far: 75,
+    });
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.normalBias = 0.018;
+    this.sun.shadow.bias = -0.00025;
+    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    this.ring.rotation.x = -Math.PI / 2;
+    this.marker.renderOrder = 2;
+    this.scene.add(this.village, this.preview, this.ring, this.marker);
+  }
+  resize() {
+    this.renderer.shadowMap.enabled = this.quality;
+    this.renderer.setPixelRatio(
+      this.quality ? Math.min(1.75, devicePixelRatio) : 1,
+    );
+    this.renderer.setSize(innerWidth, innerHeight);
+  }
+  reset(sim?: Simulation) {
+    this.sim = sim;
+    this.center = sim ? { ...sim.s.hero } : { x: -3, z: 1.5 };
+    this.zoom = sim ? 13 : 12;
+    this.clear();
+    this.version = "";
+    dispose(this.village);
+    dispose(this.preview);
+    this.figures.forEach(dispose);
+    this.figures = [];
+    this.sails.removeFromParent();
+    if (!sim) {
+      this.sails.position.set(2, 2.62, -3.13);
+      this.scene.add(this.sails);
+    }
+    this.resize();
+  }
+  clear() {
+    this.chunks.forEach(dispose);
+    this.chunks.clear();
+  }
+  terrain(cx: number, cz: number) {
+    const batch = new Batch(),
+      s = this.sim?.s,
+      seed = s?.seed ?? 34;
+    for (let x = cx * b.chunk; x < (cx + 1) * b.chunk; x++)
+      for (let z = cz * b.chunk; z < (cz + 1) * b.chunk; z++) {
+        batch.x = x;
+        batch.z = z;
+        batch.selectable = false;
+        const { rand: r, node, color, water } = tile(seed, x, z);
+        if (s && !s.seen.has(key({ x, z }))) {
+          batch.box(
+            [0x8db6bc, 0x91b9bf, 0x97bfc3][Math.floor(r * 3)],
+            0,
+            -0.26,
+            0,
+            1.005,
+            0.54 + r * 0.11,
+            1.005,
+          );
+          continue;
+        }
+        const river = s
+          ? water
+          : z > 3.7 + Math.sin(x * 0.64) * 0.85 &&
+            z < 8 + Math.sin(x * 0.65) * 1.3;
+        if (river) {
+          batch.box(
+            r > 0.6 ? 0x30b8dc : 0x37bfdf,
+            0,
+            -0.48,
+            0,
+            1.002,
+            0.48,
+            1.002,
+          );
+          if (r > 0.28)
+            batch.box(
+              0x98eaf1,
+              r - 0.5,
+              -0.23,
+              r - 0.4,
+              0.12 + r * 0.42,
+              0.01,
+              0.033,
+            );
+          continue;
+        }
+        const road = !s && (z === 2 || (x === 1 && z < 2 && z > -6));
+        batch.box(0xb38951, 0, -0.39, 0, 1, 0.5, 1);
+        batch.box(road ? 0xecc47a : color, 0, -0.085, 0, 1.001, 0.17, 1.001);
+        const field = !s && x >= 3 && x <= 6 && z >= -2 && z <= 1;
+        if (field) {
+          batch.box(0x975722, 0, 0.04, 0, 0.99, 0.08, 0.99);
+          for (let i = -1; i <= 1; i++)
+            batch.box(
+              i === 0 ? 0xffbf23 : 0xffd640,
+              0,
+              0.19 + r * 0.08,
+              i * 0.316,
+              0.95,
+              0.31 + r * 0.14,
+              0.18,
+            );
+          continue;
+        }
+        if (!s && x === 2 && z === -4) {
+          batch.mill();
+          continue;
+        }
+        if (
+          !s &&
+          ((x === 1 && z === 0) ||
+            (x === -3 && z === -4) ||
+            (x === 6 && z === -5))
+        ) {
+          batch.house(x === 6 ? "hall" : "home");
+          continue;
+        }
+        if (!s && x >= 3 && x <= 6 && z === 2) {
+          for (const i of [-1, 1])
+            batch.box(0x92532a, 0, 0.31 + 0.11 * i, -0.48, 1, 0.072, 0.07);
+          batch.box(0x774227, 0.45, 0.27, -0.48, 0.1, 0.54, 0.1);
+        }
+        const wild =
+          !s &&
+          !road &&
+          (z < -6 ||
+            x > 7 ||
+            x < -4 ||
+            z > 6 ||
+            (x < 0 && z === 3) ||
+            (x === -1 && z === 0));
+        if (s && node) {
+          batch.selectable = true;
+          batch.node(resources[node].model, r);
+        } else if (wild && r > 0.38)
+          batch.node(r > 0.48 ? "pine" : "rock", r, 1.28);
+        else if (!road && r > 0.48) {
+          for (let i = 0; i < 3; i++)
+            batch.box(
+              i === 1 && r > 0.88 ? 0xffefbc : 0x8eb73c,
+              r - 0.6 + i * 0.09,
+              0.08,
+              r - 0.5,
+              0.045,
+              0.11 + i * 0.035,
+              0.046,
+              (1 - i) * 0.4,
+            );
+        }
+      }
+    return batch.finish();
+  }
+  pick(x: number, y: number, objects = false) {
+    const ray = new T.Raycaster();
+    ray.setFromCamera(
+      new T.Vector2((x * 2) / innerWidth - 1, 1 - (y * 2) / innerHeight),
+      this.camera,
+    );
+    if (objects) {
+      const hit = ray.intersectObjects(
+        [this.village, ...this.chunks.values()],
+        true,
+      )[0];
+      const p = hit?.object.userData.hits?.[hit.instanceId!];
+      if (p) return p;
+    }
+    const v = ray.ray.intersectPlane(ground, new T.Vector3())!;
+    return { x: v.x, z: v.z };
+  }
+  ghost(id?: string, p?: Point) {
+    dispose(this.preview);
+    if (!id || !p || !this.sim) return;
+    const batch = new Batch(p.x, p.z);
+    batch.box(
+      valid(this.sim.s, id, p) ? 0x79ff94 : 0xff4747,
+      0,
+      0.11,
+      0,
+      buildings[id].radius * 2,
+      0.15,
+      buildings[id].radius * 2,
+    );
+    batch.house(buildings[id].model);
+    this.preview = batch.finish();
+    this.scene.add(this.preview);
+  }
+  draw(time: number) {
+    const { x, z } = this.center,
+      s = this.sim?.s,
+      aspect = innerWidth / innerHeight;
+    const h = s ? this.zoom : Math.max(11, 14 / aspect),
+      w = h * aspect;
+    const cam = this.camera;
+    Object.assign(cam, {
+      left: -w / 2,
+      right: w / 2,
+      top: h / 2,
+      bottom: -h / 2,
+    });
+    cam.position.set(x + 14, s ? 31 : 21, z + 28);
+    cam.lookAt(x, 0, z);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    this.sun.position.set(x - 11, 21, z + 9);
+    this.sun.target.position.set(x, 0, z);
+    if (this.seen !== s?.seen.size && s) {
+      for (const [id, g] of this.chunks) {
+        const [i, j] = id.split(",").map(Number);
+        if (
+          Math.abs(i - chunk(s.hero.x)) <= 1 &&
+          Math.abs(j - chunk(s.hero.z)) <= 1
+        ) {
+          dispose(g);
+          this.chunks.delete(id);
+        }
+      }
+      this.seen = s.seen.size;
+    }
+    const a = chunk(x - w * 0.46 - h * 0.44),
+      c = chunk(x + w * 0.46 + h * 0.44),
+      d = chunk(z - h * 0.83 - w * 0.24),
+      e = chunk(z + h * 0.83 + w * 0.24);
+    const needed = new Set<string>();
+    for (let i = a; i <= c; i++)
+      for (let j = d; j <= e; j++) {
+        const id = i + "," + j;
+        needed.add(id);
+        if (!this.chunks.has(id)) {
+          const g = this.terrain(i, j);
+          this.scene.add(g);
+          this.chunks.set(id, g);
+        }
+      }
+    for (const [id, g] of this.chunks)
+      if (!needed.has(id)) {
+        dispose(g);
+        this.chunks.delete(id);
+      }
+    this.marker.visible = !!s;
+    this.ring.visible = !!this.sim?.target;
+    if (this.sim?.target)
+      this.ring.position.set(this.sim.target.x, 0.045, this.sim.target.z);
+    if (s) {
+      this.marker.position.set(
+        s.hero.x,
+        1.32 + 0.045 * Math.sin(time * 3),
+        s.hero.z,
+      );
+      this.marker.scale.y = 1.45;
+      const ver = JSON.stringify(s.sites);
+      if (this.version !== ver) {
+        dispose(this.village);
+        const batch = new Batch();
+        for (const t of s.sites) {
+          batch.selectable = true;
+          batch.x = t.x;
+          batch.z = t.z;
+          batch.house(buildings[t.id].model, t.level);
+        }
+        this.village = batch.finish();
+        this.scene.add(this.village);
+        this.version = ver;
+      }
+      [s.hero, ...s.hands].forEach((p, i) => {
+        let g = this.figures[i];
+        if (!g) {
+          g = actor(
+            characters[i ? workers[s.hands[i - 1].id].character : "hero"].color,
+          );
+          this.scene.add(g);
+          this.figures.push(g);
+        }
+        const dx = p.x - g.position.x,
+          dz = p.z - g.position.z,
+          moving = Math.hypot(dx, dz) > 0.0001;
+        if (moving) g.rotation.y = Math.atan2(dx, dz);
+        const work = i ? s.hands[i - 1].work : this.sim!.work;
+        g.position.set(
+          p.x,
+          moving ? Math.abs(Math.sin(time * 10)) * 0.11 : 0,
+          p.z,
+        );
+        g.rotation.x = work ? 0.13 + 0.13 * Math.sin(time * 9) : 0;
+        const focus = i ? s.hands[i - 1].target : this.sim!.target;
+        if (work && focus)
+          g.rotation.y = Math.atan2(focus.x - p.x, focus.z - p.z);
+        g.getObjectByName("tool")!.visible = !!work;
+        g.getObjectByName("cargo")!.visible = i
+          ? s.hands[i - 1].load > 0
+          : Object.keys(s.bag).length > 0;
+        g.children
+          .slice(1, 3)
+          .forEach(
+            (arm, j) =>
+              (arm.rotation.x = work
+                ? -1.25 + Math.sin(time * 9) * 0.8
+                : moving
+                  ? Math.sin(time * 10) * (j ? 1 : -1) * 0.62
+                  : 0),
+          );
+      });
+    } else this.sails.rotation.z = time * 0.32 + 0.5;
+    this.renderer.render(this.scene, cam);
+  }
+}

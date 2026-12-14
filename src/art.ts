@@ -1,0 +1,318 @@
+import * as T from "three";
+const shapes = {
+  box: new T.BoxGeometry(),
+  pine: new T.ConeGeometry(1, 1, 7),
+  rock: new T.DodecahedronGeometry(1),
+  roof: new T.CylinderGeometry(0.45, 1, 1, 4, 1, false, Math.PI / 4).scale(
+    Math.SQRT2,
+    1,
+    Math.SQRT2,
+  ),
+  cylinder: new T.CylinderGeometry(1, 1, 1, 8),
+};
+const mat = new T.MeshStandardMaterial({ flatShading: true, roughness: 1 });
+const brown = 0x693c28,
+  beam = 0x894627,
+  cream = 0xffdf9c,
+  slate = 0x79818a,
+  red = 0xd44a25,
+  blue = 0x2365a0;
+type Shape = keyof typeof shapes;
+export class Batch {
+  hits: Record<string, Record<number, { x: number; z: number }>> = {};
+  selectable = false;
+  parts = new Map<Shape, [T.Matrix4, T.Color][]>();
+  constructor(
+    public x = 0,
+    public z = 0,
+  ) {}
+  part(
+    shape: Shape,
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    rz = 0,
+    ry = 0,
+  ) {
+    const o = new T.Object3D();
+    o.position.set(this.x + x, y, this.z + z);
+    o.scale.set(w, h, d);
+    o.rotation.set(0, ry, rz);
+    o.updateMatrix();
+    if (!this.parts.has(shape)) this.parts.set(shape, []);
+    if (this.selectable)
+      (this.hits[shape] ??= {})[this.parts.get(shape)!.length] = {
+        x: this.x,
+        z: this.z,
+      };
+    this.parts.get(shape)!.push([o.matrix, new T.Color(c)]);
+  }
+  box(...params: Parameters<typeof this.block>) {
+    this.block(...params);
+  }
+  block(
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    rz = 0,
+    ry = 0,
+  ) {
+    this.part("box", c, x, y, z, w, h, d, rz, ry);
+  }
+  finish() {
+    const g = new T.Group();
+    for (const [shape, parts] of this.parts) {
+      const m = new T.InstancedMesh(shapes[shape], mat, parts.length);
+      parts.forEach(([matrix, c], i) => {
+        m.setMatrixAt(i, matrix);
+        m.setColorAt(i, c);
+      });
+      m.userData.hits = this.hits[shape];
+      m.receiveShadow = m.castShadow = true;
+      g.add(m);
+    }
+    return g;
+  }
+  node(model: string, r: number, scale = 1) {
+    if (model === "pine") {
+      const height = (1.75 + r * 0.95) * scale;
+      this.box(brown, 0, height * 0.22, 0, 0.16, height * 0.44, 0.16);
+      const palette =
+        r > 0.68
+          ? [0x41782c, 0x619a32, 0x98b938]
+          : [0x11543d, 0x196d43, 0x338747];
+      palette.forEach((c, i) => {
+        const w = height * (0.28 - i * 0.042);
+        this.part(
+          "pine",
+          c,
+          0,
+          height * (0.43 + i * 0.2),
+          0,
+          w,
+          height * 0.53,
+          w,
+          0,
+          r * 4 + i,
+        );
+      });
+    } else if (model === "rock") {
+      for (let i = 0; i < 4; i++) {
+        const w = (0.53 - i * 0.1) * scale;
+        this.part(
+          "rock",
+          [0x848994, 0xa4a7a0, 0x646e7e, 0xb9b7aa][i],
+          Math.cos(i * 2) * 0.32,
+          w * 0.48,
+          Math.sin(i * 2) * 0.36,
+          w,
+          w * (1 + r),
+          w,
+          0.3 + i,
+          r * 5,
+        );
+      }
+    } else {
+      for (let i = 0; i < 4; i++)
+        this.part(
+          "rock",
+          i % 2 ? 0x4b8a22 : 0x639c26,
+          Math.cos(i * 2) * 0.24,
+          0.32,
+          Math.sin(i * 2) * 0.24,
+          0.38,
+          0.42,
+          0.38,
+          0.3,
+          i,
+        );
+      for (let i = 0; i < 11; i++)
+        this.part(
+          "rock",
+          0xe52b19,
+          Math.cos(i * 4) * 0.49,
+          0.5 + 0.14 * Math.sin(i),
+          Math.sin(i * 4) * 0.49,
+          0.09,
+          0.09,
+          0.09,
+        );
+    }
+  }
+  house(model: string, level = 1) {
+    const shed = model === "shed",
+      hall = model === "hall",
+      w = shed ? 1.5 : 2.3,
+      d = shed ? 1.32 : 1.86,
+      h = (shed ? 0.97 : hall ? 1.98 : 1.46) + (level - 1) * 0.38;
+    const roof = hall || level > 1 ? blue : red;
+    this.box(slate, 0, 0.17, 0, w + 0.15, 0.34, d + 0.15);
+    this.box(shed ? 0xc38447 : cream, 0, h / 2 + 0.12, 0, w, h - 0.18, d);
+    for (const a of [-1, 1]) {
+      for (const f of [-1, 1])
+        this.box(brown, (a * w) / 2, h / 2 + 0.1, (f * d) / 2, 0.13, h, 0.13);
+      this.box(beam, a * w * 0.22, h / 2 + 0.1, d / 2, 0.09, h, 0.11);
+      this.box(
+        brown,
+        w / 2,
+        h / 2 + 0.15,
+        a * 0.41,
+        0.1,
+        h * 0.8,
+        0.09,
+        a * 0.54,
+      );
+      this.box(brown, a * w * 0.34, h * 0.66, d / 2 + 0.055, 0.32, 0.44, 0.08);
+      this.box(
+        0xffb634,
+        a * w * 0.34,
+        h * 0.66,
+        d / 2 + 0.101,
+        0.21,
+        0.31,
+        0.025,
+      );
+      this.box(beam, a * w * 0.34, h * 0.66, d / 2 + 0.12, 0.04, 0.32, 0.03);
+      this.box(
+        brown,
+        a * w * 0.34,
+        h * 0.66 - 0.24,
+        d / 2 + 0.13,
+        0.43,
+        0.07,
+        0.18,
+      );
+    }
+    for (const y of [0.35, h * 0.92])
+      this.box(beam, 0, y, 0, w + 0.12, 0.115, d + 0.12);
+    this.box(brown, 0, 0.55, d / 2 + 0.04, 0.6, 1, 0.12);
+    this.box(0xa65e29, 0, 0.51, d / 2 + 0.11, 0.45, 0.88, 0.05);
+    this.box(0xffcb55, 0.15, 0.55, d / 2 + 0.16, 0.08, 0.08, 0.08);
+    this.box(0xb3a797, 0, 0.09, d / 2 + 0.25, 0.83, 0.18, 0.45);
+    this.box(brown, 0, h + 0.08, 0, w + 0.4, 0.14, d + 0.4);
+    for (let a of [-1, 1]) {
+      const span = w / 2 + 0.22,
+        angle = 0.59;
+      for (let i = 0; i < 10; i++)
+        this.box(
+          i % 2 ? roof : roof === red ? 0xe6622b : 0x337bbb,
+          (a * span) / 2,
+          h + 0.17 + span * 0.33,
+          ((i - 4.5) * (d + 0.44)) / 10,
+          span / Math.cos(angle),
+          i % 2 ? 0.135 : 0.15,
+          (d + 0.46) / 10,
+          -a * angle,
+        );
+      this.box(
+        beam,
+        (a * span) / 2,
+        h + 0.16 + span * 0.33,
+        d / 2 + 0.24,
+        span * 1.24,
+        0.115,
+        0.12,
+        -a * angle,
+      );
+    }
+    for (let i = 0; i < 8; i++)
+      this.box(
+        i % 2 ? beam : brown,
+        0,
+        h + 0.16 + i * 0.095,
+        d / 2,
+        (8 - i) * 0.32,
+        0.1,
+        0.1,
+      );
+    this.box(
+      brown,
+      0,
+      h + 0.22 + (w / 2 + 0.22) * 0.66,
+      0,
+      0.17,
+      0.18,
+      d + 0.64,
+    );
+    if (!shed) {
+      this.box(slate, 0.64, h + 0.7, -0.4, 0.33, 1.32, 0.37);
+      this.box(0xc3bca9, 0.64, h + 1.38, -0.4, 0.43, 0.16, 0.46);
+    }
+  }
+  mill() {
+    this.part("cylinder", cream, 0, 1.5, 0, 0.76, 3, 0.76);
+    for (const y of [0.18, 1.7, 2.9])
+      this.part("cylinder", brown, 0, y, 0, 0.82, 0.2, 0.82);
+    this.part("pine", blue, 0, 3.47, 0, 1.04, 1.13, 1.04);
+    this.box(brown, 0, 0.53, 0.72, 0.5, 1, 0.1);
+  }
+}
+export function blades() {
+  const b = new Batch();
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    b.box(brown, Math.cos(a) * 0.97, Math.sin(a) * 0.97, 0, 2, 0.1, 0.1, a);
+    b.box(
+      0xfff4cf,
+      Math.cos(a) * 1.27,
+      Math.sin(a) * 1.27,
+      0.06,
+      1.4,
+      0.34,
+      0.05,
+      a,
+    );
+  }
+  b.box(beam, 0, 0, 0.1, 0.3, 0.3, 0.25);
+  return b.finish();
+}
+export function actor(color: number) {
+  const b = new Batch();
+  b.box(color, 0, 0.44, 0, 0.34, 0.43, 0.25);
+  b.box(0xffbd7e, 0, 0.81, 0, 0.32, 0.32, 0.31);
+  b.box(brown, 0, 0.95, -0.025, 0.36, 0.14, 0.37);
+  b.box(0xeeb337, 0, 0.63, 0, 0.4, 0.085, 0.31);
+  b.box(beam, 0, 0.46, -0.17, 0.28, 0.29, 0.18);
+  for (const a of [-1, 1]) {
+    b.box(brown, 0.073 * a, 0.81, 0.156, 0.033, 0.045, 0.02);
+    b.box(0x492a20, a * 0.098, 0.13, 0, 0.13, 0.26, 0.16);
+  }
+  const g = b.finish();
+  for (const a of [-1, 1]) {
+    const arm = new Batch();
+    arm.box(color, 0, -0.115, 0, 0.115, 0.25, 0.15);
+    arm.box(0xffba76, 0, -0.27, 0, 0.12, 0.13, 0.13);
+    const m = arm.finish();
+    if (a === 1) {
+      const tool = new Batch();
+      tool.box(brown, 0, -0.28, 0.14, 0.055, 0.055, 0.58);
+      tool.box(0xc3d1db, 0, -0.29, 0.39, 0.075, 0.22, 0.14);
+      const held = tool.finish();
+      held.name = "tool";
+      m.add(held);
+    }
+    m.position.set(0.224 * a, 0.59, 0);
+    g.add(m);
+  }
+  const pack = new Batch();
+  pack.box(0xde983a, 0, 0.51, -0.29, 0.41, 0.39, 0.26);
+  pack.box(brown, 0, 0.55, -0.29, 0.43, 0.065, 0.27);
+  const cargo = pack.finish();
+  cargo.name = "cargo";
+  g.add(cargo);
+  return g;
+}
+export function dispose(g: T.Group) {
+  g.removeFromParent();
+  g.traverse((m) => {
+    if (m instanceof T.InstancedMesh) m.dispose();
+  });
+}

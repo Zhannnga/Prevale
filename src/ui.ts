@@ -1,0 +1,218 @@
+import {
+  buildings,
+  difficulties,
+  Goods,
+  resources,
+  upgrades,
+  workers,
+} from "./content";
+import { amount, price } from "./economy";
+import { beds, capacity, unlocked } from "./progression";
+import { Game } from "./state";
+import { slots, Saves } from "./persistence";
+const crest = `<svg class="crest" viewBox="0 0 100 86"><path fill="#173f37" stroke="#a87228" stroke-width="3" d="M14 7Q50 15 86 7V40Q85 66 50 82Q15 66 14 40Z"/><path fill="none" stroke="#eec377" d="M20 14Q50 20 80 14V41Q77 65 50 75Q23 63 20 41Z"/><path fill="#f4c05c" d="M28 30L41 39L50 24L59 39L72 30L66 50H34ZM34 53H66V57H34Z"/></svg>`;
+const icon = (saved: boolean) =>
+  `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${saved ? '<path d="M3 28V6H7V10H11V6H15V14H19V6H23V10H27V6H30V28H20V22Q16 16 12 22V28Z"/>' : '<circle cx="16" cy="16" r="13"/><path d="M16 9V23M9 16H23"/>'}</svg>`;
+export const button = (id: string, label: string, style = "primary") =>
+  `<button class="${style}" data-id="${id}">${label}</button>`;
+export const message = (html: string) =>
+  `<section class="menu panel">${html}</section>`;
+export function menu(saves: Saves) {
+  return message(
+    crest +
+      '<h1>Kingdom<span>Ascension</span></h1><div class="rule">Choose a world</div>' +
+      slots
+        .map((i) => {
+          let s,
+            bad = false;
+          try {
+            s = saves.load(i);
+          } catch {
+            bad = true;
+          }
+          return (
+            '<div class="slot">' +
+            button(
+              (bad ? "broken" : s ? "load" : "new") + ":" + i,
+              icon(!!s) +
+                "<span><small>World 0" +
+                i +
+                (s ? " · " + difficulties[s.difficulty].label : "") +
+                "</small>" +
+                (bad ? "Unavailable" : s ? "Continue" : "New world") +
+                "</span><i>" +
+                "›" +
+                "</i>",
+              "world " + (s || i === 1 ? "" : "empty"),
+            ) +
+            (s || bad ? button("delete:" + i, "✕", "text danger") : "") +
+            "</div>"
+          );
+        })
+        .join("") +
+      button("settings", "⚙ &nbsp; Settings", "text"),
+  );
+}
+const icons: Record<string, string> = {
+  wood: '<path fill="#ae5d2d" d="M2 16L15 4Q24 3 23 13L10 24Z"/><circle fill="#ffcf84" cx="7" cy="20" r="5"/><circle fill="#b27642" cx="7" cy="20" r="2"/>',
+  stone:
+    '<path fill="#becdd1" d="M1 19L6 8L16 4L25 15L21 22H6Z"/><path fill="#778999" d="M6 22L12 14L16 4L25 15L21 22Z"/>',
+  food: '<path fill="#92bf56" d="M12 9Q10 0 22 2Q20 9 12 9"/> <path fill="#f47042" d="M13 9C26 2 27 24 15 24H10C-1 24 0 3 13 9"/>',
+};
+export function goods(g: Goods) {
+  return Object.entries(g)
+    .map(([id, n]) => n + " " + resources[id].label)
+    .join(" · ");
+}
+export function counters(s: Game) {
+  return (
+    Object.entries(s.stock)
+      .map(
+        ([id, n]) =>
+          `<span title="${resources[id].label}"><svg viewBox="0 0 26 26">${icons[id] || ""}</svg><em style="font-style:normal">${resources[id].label}</em> ${n}</span>`,
+      )
+      .join("") +
+    '<b title="' +
+    goods(s.bag) +
+    '">Pack ' +
+    amount(s.bag) +
+    "/" +
+    capacity(s) +
+    "</b>"
+  );
+}
+export function hud() {
+  return (
+    '<div class="top"><div class="bar"></div>' +
+    button("pause", "Ⅱ", "action") +
+    '</div><div class="bottom">' +
+    [
+      ["build", "Build"],
+      ["upgrade", "Upgrades"],
+      ["crew", "Workers"],
+      ["book", "Journal"],
+      ["focus", "◎ Follow [F]"],
+    ]
+      .map(([id, label]) => button(id, label, "action"))
+      .join("") +
+    '</div><div class="hint"></div>'
+  );
+}
+export function drawer(s: Game, page: string) {
+  const entry = (
+    name: string,
+    desc: string,
+    cost?: Goods,
+    id = "",
+    label = "Upgrade",
+  ) =>
+    '<div class="entry"><h3>' +
+    name +
+    "</h3><p>" +
+    desc +
+    "</p>" +
+    (cost
+      ? "<small>" + goods(price(s, cost)) + "</small>" + button(id, label)
+      : "") +
+    "</div>";
+  const list = Object.entries(buildings).filter(([, r]) => unlocked(s, r));
+  let title = "",
+    body = "";
+  if (page === "build") {
+    title = "Construction";
+    body = list
+      .filter(([id]) => id !== "home")
+      .map(([id, r]) =>
+        entry(r.name, r.description, r.price, "place:" + id, "Place"),
+      )
+      .join("");
+  }
+  if (page === "book") {
+    title = "Field journal";
+    body =
+      "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Walk to stop. Bring your pack to a building. Sources renew in place.</p><p>Drag with the right mouse button or use arrows to pan. Scroll to zoom. F follows your character. Click a building to improve it.</p>" +
+      list
+        .map(([, r]) =>
+          entry(
+            r.name,
+            r.description +
+              " Rooms: " +
+              r.beds +
+              ". Improvement: " +
+              r.upgrade.text,
+          ),
+        )
+        .join("");
+  }
+  if (page === "upgrade" || page === "site") {
+    title = "Improvements";
+    body = s.sites
+      .map((t, i) => {
+        const r = buildings[t.id];
+        return entry(
+          r.name + " · " + t.level,
+          t.level === 1 ? r.upgrade.text : "Fully improved",
+          t.level === 1 ? r.upgrade.price : undefined,
+          "improve:" + i,
+        );
+      })
+      .join("");
+    if (page === "upgrade")
+      body += Object.entries(upgrades)
+        .filter(([, u]) => unlocked(s, u))
+        .map(([id, r]) =>
+          entry(
+            r.name + " · " + r.group,
+            r.description + (s.owned.includes(id) ? " ✓" : ""),
+            s.owned.includes(id) ? undefined : r.price,
+            "buy:" + id,
+          ),
+        )
+        .join("");
+  }
+  if (page === "crew") {
+    title = "Workers · " + s.hands.length + "/" + beds(s);
+    const gate = buildings.hall;
+    if (!unlocked(s, gate))
+      body =
+        '<p>To unlock recruitment construction, improve your home, build a storehouse, acquire iron tools and gather by hand.</p><p>Manual strokes · <span id="progress">' +
+        s.effort +
+        "</span> / " +
+        gate.effort +
+        "</p>";
+    else if (!s.sites.some((t) => t.id === "hall"))
+      body = "<p>Build a guild hall to recruit hands.</p>";
+    s.sites.forEach((t, i) => {
+      for (const [id, r] of Object.entries(workers))
+        if (t.id === r.station && unlocked(s, r))
+          body += entry(
+            r.name + " · Site " + (i + 1),
+            r.description,
+            r.price,
+            "hire:" + id + ":" + i,
+            "Recruit",
+          );
+    });
+    s.hands.forEach(
+      (h, i) =>
+        (body += entry(
+          workers[h.id].name + " #" + (i + 1),
+          h.level === 1
+            ? "Training adds 50% base productivity."
+            : "Fully trained",
+          h.level === 1 ? workers[h.id].training : undefined,
+          "train:" + i,
+          "Train",
+        )),
+    );
+  }
+  return (
+    '<section class="drawer panel">' +
+    button("close", "×", "close") +
+    "<h2>" +
+    title +
+    "</h2>" +
+    body +
+    "</section>"
+  );
+}

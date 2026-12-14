@@ -1,0 +1,23 @@
+{
+  "name": "kingdom-ascension",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --import tsx --test tests/*.test.ts",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "browser": "node tests/browser.mjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.180.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  },
+  "type": "module"
+}

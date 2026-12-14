@@ -1,0 +1,112 @@
+import { chromium } from "@playwright/test";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const p = await browser.newPage({ viewport: { width: 1152, height: 720 } });
+  const errors = [];
+  p.on("pageerror", (e) => {
+    console.error(e);
+    errors.push(e);
+  });
+  p.on("console", (m) => {
+    if (m.type() === "error") console.log(m.text());
+  });
+  await p.goto("http://127.0.0.1:5173");
+  const click = (id) =>
+    p.locator('[data-id="' + id + '"]').click({ timeout: 5000 });
+  await p.waitForTimeout(1300);
+  await p.screenshot({ path: "/private/tmp/ka-menu.png" });
+  await click("new:1");
+  await click("create:standard");
+  await p.waitForTimeout(600);
+  await p.screenshot({ path: "/private/tmp/ka-game.png" });
+  await p.mouse.click(602, 391);
+  await p.waitForFunction(
+    () =>
+      document.querySelector(".bar").innerText.includes("1/10") ||
+      JSON.parse(localStorage["kingdom.world.1"]).effort > 0,
+    null,
+    { timeout: 10000 },
+  );
+  await p.keyboard.down("d");
+  await p.waitForTimeout(450);
+  await p.keyboard.up("d");
+  await click("pause");
+  await click("save");
+  await click("exit");
+  await p.reload();
+  await click("load:1");
+  const data = await p.evaluate(() =>
+    JSON.parse(localStorage["kingdom.world.1"]),
+  );
+  assert(data.effort >= 1 && data.hero.x > 0);
+  console.log(data.hero, data.effort);
+  await click("pause");
+  await click("exit");
+  await click("new:2");
+  await click("create:hard");
+  await click("pause");
+  await click("exit");
+  await click("delete:2");
+  await click("erase:2");
+  assert(
+    await p.evaluate(
+      () =>
+        !!localStorage["kingdom.world.1"] && !localStorage["kingdom.world.2"],
+    ),
+  );
+  await p.evaluate(() => {
+    const g = JSON.parse(localStorage["kingdom.world.1"]);
+    g.hero = { x: 0, z: 2 };
+    g.stock = { wood: 500, stone: 500, food: 500 };
+    localStorage["kingdom.world.1"] = JSON.stringify(g);
+  });
+  await p.reload();
+  await click("load:1");
+  await click("build");
+  await click("place:shed");
+  await p.mouse.move(873, 290);
+  await p.waitForTimeout(250);
+  await p.mouse.click(873, 290);
+  await p.waitForFunction(
+    () => JSON.parse(localStorage["kingdom.world.1"]).sites.length === 2,
+    null,
+    { timeout: 3000 },
+  );
+  await click("upgrade");
+  await click("buy:tools");
+  await click("close");
+  await click("pause");
+  await click("settings");
+  await click("fps");
+  await click("graphics");
+  await click("back");
+  await click("close");
+  const metrics = await p.evaluate(async () => {
+    const gl = document.querySelector("canvas").getContext("webgl2");
+    let frames = 0;
+    const draw = gl.drawElementsInstanced.bind(gl);
+    let prev = 0;
+    gl.drawElementsInstanced = (...args) => {
+      const now = performance.now();
+      if (now - prev > 8) frames++;
+      prev = now;
+      draw(...args);
+    };
+    const start = performance.now();
+    await new Promise((resolve) => setTimeout(resolve, 1800));
+    return {
+      frames,
+      ms: performance.now() - start,
+      save: JSON.parse(localStorage["kingdom.world.1"]).owned,
+    };
+  });
+  console.log(metrics);
+  assert(metrics.frames > 0 && metrics.save.includes("tools"));
+  assert.equal(errors.length, 0);
+} finally {
+  await browser.close();
+}

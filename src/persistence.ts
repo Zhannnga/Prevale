@@ -1,0 +1,74 @@
+import {
+  buildings,
+  difficulties,
+  resources,
+  upgrades,
+  workers,
+} from "./content";
+import { Game } from "./state";
+export const slots = [1, 2, 3];
+type Save = Omit<Game, "seen"> & { seen: string[]; version: number };
+export function decode(raw: string): Game {
+  const data: Save = JSON.parse(raw);
+  if (data.version === 1) {
+    data.effort ??= 0;
+    data.owned = data.owned.map((id) => (id === "axe" ? "tools" : id));
+    data.version = 2;
+  }
+  if (
+    data.version !== 2 ||
+    !Number.isFinite(data.seed) ||
+    !data.hero ||
+    !Array.isArray(data.seen) ||
+    !data.sites.some((t) => t.id === "home")
+  )
+    throw Error("Unsupported save");
+  for (const g of [data.stock, data.bag])
+    if (Object.values(g).some((n) => !Number.isFinite(n) || n < 0))
+      throw Error("Invalid resource count");
+  if (!difficulties[data.difficulty]) data.difficulty = "standard";
+  const original = data.sites;
+  data.sites = original.filter((t) => buildings[t.id]);
+  data.hands = data.hands.filter((h) => {
+    h.base = data.sites.indexOf(original[h.base]);
+    return workers[h.id] && data.sites[h.base]?.id === workers[h.id].station;
+  });
+  if (
+    !Number.isFinite(data.hero.x + data.hero.z + data.effort) ||
+    !Array.isArray(data.hands) ||
+    !Array.isArray(data.owned) ||
+    data.sites.some((t) => !Number.isFinite(t.x + t.z + t.level)) ||
+    data.hands.some(
+      (h) => !Number.isFinite(h.x + h.z + h.work + h.load + h.level),
+    )
+  )
+    throw Error("Invalid save");
+  data.owned = data.owned.filter((id) => upgrades[id]);
+  for (const g of [data.stock, data.bag])
+    for (const id of Object.keys(g)) if (!resources[id]) delete g[id];
+  for (const id in resources) data.stock[id] ??= 0;
+  const { version, ...state } = data;
+  return { ...state, seen: new Set(data.seen) };
+}
+export class Saves {
+  constructor(
+    private store: Pick<Storage, "getItem" | "setItem" | "removeItem">,
+  ) {}
+  key(i: number) {
+    if (!slots.includes(i)) throw Error("Invalid slot");
+    return "kingdom.world." + i;
+  }
+  load(i: number) {
+    const raw = this.store.getItem(this.key(i));
+    return raw === null ? null : decode(raw);
+  }
+  save(i: number, s: Game) {
+    this.store.setItem(
+      this.key(i),
+      JSON.stringify({ ...s, version: 2, seen: [...s.seen] }),
+    );
+  }
+  remove(i: number) {
+    this.store.removeItem(this.key(i));
+  }
+}
