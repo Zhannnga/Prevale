@@ -149,7 +149,7 @@ export function drawer(s: Game, page: string) {
   if (page === "book") {
     title = "Field journal";
     body =
-      "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Walk to stop. Bring your pack to a building. Supplies are finite. Leave depleted sites to recover while you work elsewhere. Only surveyed ground is accessible.</p><p>Drag with the right mouse button or use arrows to pan. Scroll to zoom. F follows your character. Click a building to improve it.</p>" +
+      "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Walk to stop. Bring your pack to a building. Supplies are finite. Leave depleted sites to recover while you work elsewhere. Only surveyed ground is accessible.</p><p>Pan with two fingers, right drag or arrows. Zoom with a pinch, mouse wheel or +/−. F follows your character. Click a building to improve it.</p>" +
       list
         .map(([, r]) =>
           entry(

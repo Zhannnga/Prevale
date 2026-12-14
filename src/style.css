@@ -380,3 +380,9 @@ aside {
 .entry .funded::before {
   content: "✓ ";
 }
+
+html:has(canvas:hover),
+body:has(canvas:hover),
+canvas {
+  overscroll-behavior: none;
+}

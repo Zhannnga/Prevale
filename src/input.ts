@@ -1,9 +1,44 @@
 import { View } from "./render";
 import { Point } from "./content";
+
+const rotate = (x: number, z: number) => ({
+  x: (2 * x + z) / Math.sqrt(5),
+  z: (2 * z - x) / Math.sqrt(5),
+});
+const zoomKey = (e: KeyboardEvent) =>
+  ["+", "=", "Add"].includes(e.key) || e.code === "NumpadAdd"
+    ? "in"
+    : ["-", "−", "Subtract"].includes(e.key) || e.code === "NumpadSubtract"
+      ? "out"
+      : "";
+
 export class Input {
   keys = new Set<string>();
   follow = true;
   pointer = { x: 0, y: 0 };
+  private target = { x: 0, z: 0 };
+  private targetZoom = 13;
+  reset() {
+    this.keys.clear();
+    this.follow = true;
+    this.target = { ...this.view.center };
+    this.targetZoom = this.view.zoom;
+  }
+  private zoom(factor: number) {
+    this.targetZoom = Math.max(
+      2.6,
+      Math.min(this.view.maxZoom, this.targetZoom * factor),
+    );
+  }
+  private pan(dx: number, dy: number) {
+    if (!dx && !dy) return;
+    if (this.follow) this.target = { ...this.view.center };
+    this.follow = false;
+    const scale = this.view.zoom / innerHeight;
+    const delta = rotate(dx * scale, (dy * scale) / this.view.tilt);
+    this.target.x += delta.x;
+    this.target.z += delta.z;
+  }
   constructor(
     public view: View,
     active: () => boolean,
@@ -20,56 +55,115 @@ export class Input {
       else {
         drag = { x: e.clientX, y: e.clientY };
         canvas.setPointerCapture(e.pointerId);
-        this.follow = false;
       }
     };
     canvas.onpointermove = (e) => {
       if (!active()) return;
       this.pointer = { x: e.clientX, y: e.clientY };
-      const p = view.pick(e.clientX, e.clientY);
       if (drag) {
-        const old = view.pick(drag.x, drag.y);
-        view.center.x += old.x - p.x;
-        view.center.z += old.z - p.z;
+        this.pan(drag.x - e.clientX, drag.y - e.clientY);
         drag = this.pointer;
       }
     };
     canvas.onpointerup = canvas.onpointercancel = () => (drag = undefined);
-    canvas.onwheel = (e) => {
-      if (active())
-        view.zoom = Math.min(
-          24,
-          Math.max(6, view.zoom * Math.exp(e.deltaY * 0.001)),
-        );
-    };
+    let gestureScale = 0;
+    // WebKit sends cumulative scale, Chromium sends Ctrl-wheel pinch deltas.
+    for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
+      canvas.addEventListener(
+        type,
+        (event) => {
+          if (!active()) return;
+          event.preventDefault();
+          const scale = (event as Event & { scale: number }).scale;
+          if (type === "gesturechange" && gestureScale && scale > 0)
+            this.zoom(gestureScale / scale);
+          gestureScale = type === "gestureend" ? 0 : scale;
+        },
+        { passive: false },
+      );
+    }
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        if (!active()) return;
+        e.preventDefault();
+        if (gestureScale) return;
+        const unit =
+          e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1;
+        const dy = e.deltaY * unit;
+        // Pixel scrolling on a Mac is normally a two-finger pan. Keep discrete mouse notches for zoom.
+        const legacy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+        const notch =
+          !e.deltaX &&
+          legacy &&
+          legacy % 120 === 0 &&
+          Math.abs(legacy) !== 3 * Math.abs(dy);
+        if (e.ctrlKey || e.metaKey) this.zoom(Math.exp(dy * 0.01));
+        else if (
+          e.deltaMode ||
+          notch ||
+          (!/Mac/.test(navigator.platform) && !e.deltaX && Math.abs(dy) >= 50)
+        )
+          this.zoom(
+            Math.exp(
+              Math.sign(dy) *
+                Math.min(0.35, Math.max(0.12, Math.abs(dy) * 0.002)),
+            ),
+          );
+        else this.pan(e.deltaX, dy);
+      },
+      { passive: false },
+    );
     window.onkeydown = (e) => {
+      const zoom = zoomKey(e);
+      if (
+        active() &&
+        zoom &&
+        !e.altKey &&
+        (!(e.metaKey || e.ctrlKey) || canvas.matches(":hover"))
+      ) {
+        e.preventDefault();
+        if (!e.repeat) this.zoom(zoom === "in" ? 1 / 1.2 : 1.2);
+        this.keys.add(zoom);
+        return;
+      }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
+      if (active() && k.startsWith("arrow")) e.preventDefault();
       if (!e.repeat) key(k);
       if (active()) this.keys.add(k);
     };
-    window.onkeyup = (e) => this.keys.delete(e.key.toLowerCase());
+    window.onkeyup = (e) => this.keys.delete(zoomKey(e) || e.key.toLowerCase());
     window.onblur = () => {
       this.keys.clear();
       drag = undefined;
+      gestureScale = 0;
     };
   }
   direction(dt: number) {
     const axis = (a: string, b: string) =>
       Number(this.keys.has(a)) - Number(this.keys.has(b));
-    const rotate = (x: number, z: number) => ({
-      x: (2 * x + z) / Math.sqrt(5),
-      z: (2 * z - x) / Math.sqrt(5),
-    });
-    const pan = rotate(
-      axis("arrowright", "arrowleft"),
-      axis("arrowdown", "arrowup"),
+    const speed = dt * innerHeight * 0.85;
+    this.pan(
+      axis("arrowright", "arrowleft") * speed,
+      axis("arrowdown", "arrowup") * speed,
     );
-    if (pan.x || pan.z) {
-      this.follow = false;
-      this.view.center.x += pan.x * dt * 10;
-      this.view.center.z += pan.z * dt * 10;
-    }
+    const change = axis("out", "in");
+    if (change) this.zoom(Math.exp(change * dt * 1.8));
     return rotate(axis("d", "a"), axis("s", "w"));
+  }
+  updateCamera(dt: number, hero: Point) {
+    const view = this.view;
+    const ease = 1 - Math.exp(-24 * dt);
+    const goal = this.follow ? hero : this.target;
+    for (const axis of ["x", "z"] as const) {
+      const delta = goal[axis] - view.center[axis];
+      view.center[axis] += Math.abs(delta) < 0.0001 ? delta : delta * ease;
+    }
+    const ratio = Math.log(this.targetZoom / view.zoom);
+    view.zoom =
+      Math.abs(ratio) < 0.0001
+        ? this.targetZoom
+        : view.zoom * Math.exp(ratio * ease);
   }
 }

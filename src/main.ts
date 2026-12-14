@@ -56,7 +56,7 @@ function home() {
 function start(s: Game) {
   sim = new Simulation(s, notify);
   view.reset(sim);
-  input.follow = true;
+  input.reset();
   lastSave = performance.now();
   show();
 }
@@ -93,7 +93,7 @@ function update() {
             : !input.follow
               ? "F · Return to character"
               : s.effort < 4
-                ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Scroll to zoom"
+                ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Pinch or +/− to zoom"
                 : "E · Gather nearby    ｜    Right drag · Pan    ｜    Esc · Pause";
 }
 function show(name = "") {
@@ -326,7 +326,7 @@ function frame(now: number) {
     const status = sim.s.trip?.returning;
     sim.tick(dt, input.direction(dt));
     if (page === "crew" && status !== sim.s.trip?.returning) show(page);
-    if (input.follow) view.center = { ...sim.s.hero };
+    input.updateCamera(dt,sim.s.hero);
     if (now - ui > 100) {
       update();
       ui = now;

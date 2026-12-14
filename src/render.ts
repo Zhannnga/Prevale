@@ -10,7 +10,7 @@ import {
 } from "./content";
 import { survey, harvest, ecology } from "./content";
 import { resource, stage } from "./ecology";
-import { chunk, hash, key, tile, point } from "./world";
+import { chunk, key, tile, point } from "./world";
 import { Simulation } from "./simulation";
 import { valid } from "./construction";
 const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -43,7 +43,42 @@ export class View {
   );
   version = "";
   explorer = actor(survey.color);
-  seen = 0;
+  readonly tilt = 31 / Math.hypot(14, 31, 28);
+  private mapped = new Map<string, Point>();
+  private seen = -1;
+  private span = { width: 0, height: 0 };
+  get maxZoom() {
+    return Math.max(
+      72,
+      2.7 *
+        Math.max(
+          this.span.height * this.tilt,
+          (this.span.width * innerHeight) / innerWidth,
+        ),
+    );
+  }
+  private indexMap(seen: Set<string>) {
+    this.mapped.clear();
+    // Include enough margin to see the opposite edge while following any discovered tile.
+    let left = Infinity,
+      right = -Infinity,
+      top = Infinity,
+      bottom = -Infinity;
+    for (const id of seen) {
+      const p = point(id),
+        x = chunk(p.x),
+        z = chunk(p.z);
+      this.mapped.set(x + "," + z, { x, z });
+      const u = (2 * p.x - p.z) / Math.sqrt(5),
+        v = (p.x + 2 * p.z) / Math.sqrt(5);
+      left = Math.min(left, u);
+      right = Math.max(right, u);
+      top = Math.min(top, v);
+      bottom = Math.max(bottom, v);
+    }
+    this.span = { width: right - left + 2, height: bottom - top + 5 };
+    this.seen = seen.size;
+  }
   sim?: Simulation;
   quality = true;
   constructor() {
@@ -85,6 +120,7 @@ export class View {
   }
   reset(sim?: Simulation) {
     this.sim = sim;
+    this.seen = -1;
     this.center = sim ? { ...sim.s.hero } : { x: -3, z: 1.5 };
     this.zoom = sim ? 13 : 12;
     this.clear();
@@ -114,19 +150,8 @@ export class View {
         batch.z = z;
         batch.selectable = false;
 
-        if (s && !s.seen.has(key({ x, z }))) {
-          const r = hash(41, x, z);
-          batch.box(
-            [0x8db6bc, 0x91b9bf, 0x97bfc3][Math.floor(r * 3)],
-            0,
-            -0.26,
-            0,
-            1.005,
-            0.54 + r * 0.11,
-            1.005,
-          );
-          continue;
-        }
+        // The scene background covers all fog, including chunks never loaded.
+        if (s && !s.seen.has(key({ x, z }))) continue;
         const { rand: r, color, water } = tile(seed, x, z);
         const node = s ? resource(s, { x, z }) : "";
         const river = s
@@ -286,7 +311,10 @@ export class View {
       top: h / 2,
       bottom: -h / 2,
     });
-    cam.position.set(x + 14, s ? 31 : 21, z + 28);
+    const scale = s ? Math.max(1, h / 48) : 1;
+    cam.far = 160 * scale;
+    cam.position.set(x + 14 * scale, (s ? 31 : 21) * scale, z + 28 * scale);
+    this.renderer.shadowMap.enabled = this.quality && h <= 36;
     cam.lookAt(x, 0, z);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
@@ -308,7 +336,7 @@ export class View {
     }
     if (s && this.seen !== s.seen.size) {
       this.clear();
-      this.seen = s.seen.size;
+      this.indexMap(s.seen);
     }
     if (this.sim) {
       for (const id of this.sim.changed) {
@@ -323,20 +351,27 @@ export class View {
       this.sim.changed.clear();
     }
     const a = chunk(x - w * 0.46 - h * 0.44),
-      c = chunk(x + w * 0.46 + h * 0.44),
+      c = chunk(x + w * 0.46 + h * 0.44 + 3),
       d = chunk(z - h * 0.83 - w * 0.24),
-      e = chunk(z + h * 0.83 + w * 0.24);
+      e = chunk(z + h * 0.83 + w * 0.24 + 4);
     const needed = new Set<string>();
-    for (let i = a; i <= c; i++)
-      for (let j = d; j <= e; j++) {
-        const id = i + "," + j;
-        needed.add(id);
-        if (!this.chunks.has(id)) {
-          const g = this.terrain(i, j);
-          this.scene.add(g);
-          this.chunks.set(id, g);
-        }
+    const include = (i: number, j: number) => {
+      const id = i + "," + j;
+      if (s && !this.mapped.has(id)) return;
+      needed.add(id);
+      if (!this.chunks.has(id)) {
+        const g = this.terrain(i, j);
+        this.scene.add(g);
+        this.chunks.set(id, g);
       }
+    };
+    // At distant zoom, visit known chunks only, even for widely separated discoveries.
+    if (s && this.mapped.size < (c - a + 1) * (e - d + 1)) {
+      for (const p of this.mapped.values())
+        if (p.x >= a && p.x <= c && p.z >= d && p.z <= e) include(p.x, p.z);
+    } else {
+      for (let i = a; i <= c; i++) for (let j = d; j <= e; j++) include(i, j);
+    }
     for (const [id, g] of this.chunks)
       if (!needed.has(id)) {
         dispose(g);
@@ -352,7 +387,8 @@ export class View {
         1.32 + 0.045 * Math.sin(time * 3),
         s.hero.z,
       );
-      this.marker.scale.y = 1.45;
+      const size = Math.max(1, h / 28);
+      this.marker.scale.set(size, size * 1.45, size);
       const ver = JSON.stringify(s.sites);
       if (this.version !== ver) {
         dispose(this.village);
