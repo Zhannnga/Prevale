@@ -60,7 +60,10 @@ export class Simulation {
     automate(s, dt, this.changed);
     const manual = dir.x || dir.z;
     if (manual) this.stop();
-    const step = dt * b.speed * (1 + bonus(s, "pace"));
+    const step =
+      dt *
+      b.speed *
+      (1 + bonus(s, "pace") + Math.min(b.maxStride, bonus(s, "stride")));
     this.moving = false;
     let frontier = false;
     if (manual) {
@@ -105,9 +108,16 @@ export class Simulation {
         this.stop();
         return;
       }
-      if ((this.work += dt) >= b.work) {
+      if (
+        (this.work += dt * (1 + Math.min(b.maxGather, bonus(s, "gather")))) >=
+        b.work
+      ) {
         const id = resource(s, this.target),
-          n = take(s, this.target, Math.min(room, 1 + bonus(s, "yield")));
+          n = take(
+            s,
+            this.target,
+            Math.min(room, b.maxYield, 1 + bonus(s, "yield")),
+          );
         if (n) {
           this.changed.add(key(this.target));
           add(s.bag, id, n);

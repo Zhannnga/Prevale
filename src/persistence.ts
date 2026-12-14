@@ -22,8 +22,16 @@ export function decode(raw: string): Game {
     data.trip = null;
     data.version = 3;
   }
+  if (data.version === 3) {
+    data.deliveries = 0;
+    data.expeditions = 0;
+    for (const h of data.hands) h.kit = false;
+    data.version = 4;
+  }
   if (
-    data.version !== 3 ||
+    data.version !== 4 ||
+    !Number.isSafeInteger(data.deliveries) ||
+    !Number.isSafeInteger(data.expeditions) ||
     !Number.isFinite(data.seed) ||
     !data.hero ||
     !Array.isArray(data.seen) ||
@@ -50,7 +58,7 @@ export function decode(raw: string): Game {
     )
   )
     throw Error("Invalid save");
-  data.owned = data.owned.filter((id) => upgrades[id]);
+  data.owned = [...new Set(data.owned.filter((id) => upgrades[id]))];
   for (const g of [data.stock, data.bag])
     for (const id of Object.keys(g)) if (!resources[id]) delete g[id];
   for (const id in resources) data.stock[id] ??= 0;
@@ -72,7 +80,7 @@ export class Saves {
   save(i: number, s: Game) {
     this.store.setItem(
       this.key(i),
-      JSON.stringify({ ...s, version: 3, seen: [...s.seen] }),
+      JSON.stringify({ ...s, version: 4, seen: [...s.seen] }),
     );
   }
   remove(i: number) {

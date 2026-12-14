@@ -89,6 +89,9 @@ try {
     { timeout: 3000 },
   );
   await click("upgrade");
+  await click("buy:stride");
+  await click("buy:stride2");
+  await click("gear");
   await click("buy:tools");
   await click("close");
   await click("pause");
@@ -146,6 +149,19 @@ try {
       final.seen.length > initial.seen.length &&
       final.seen.length <= initial.seen.length + 3,
   );
+  await click("exit");
+  await p.evaluate(() => {
+    const world = JSON.parse(localStorage["kingdom.world.1"]);
+    world.sites.push({ id: "hall", level: 1, x: -4, z: -2 });
+    world.stock = { wood: 2000, food: 2000, stone: 2000 };
+    localStorage["kingdom.world.1"] = JSON.stringify(world);
+  });
+  await click("load:1");
+  await click("crew");
+  await click("hire:forester:2");
+  await click("train:0");
+  await click("outfit:0");
+  assert((await readWorld()).hands[0].kit);
   assert.equal(errors.length, 0);
 } finally {
   await browser.close();

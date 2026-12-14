@@ -1,4 +1,4 @@
-# Kingdom Ascension · Phase 2A
+# Kingdom Ascension · Phase 2B
 
 A single-player medieval fantasy exploration and progression game in one continuous world. The player begins at a modest farmhouse with basic tools and scarce goods. Growth should feel personal. Keep management light and avoid combat systems, late-game expansion and additional civilizations in this phase.
 
@@ -23,3 +23,11 @@ Maintain three independent versioned browser worlds with saved difficulty, confi
 Discover eligibility through progression, then recruit a dedicated explorer separately. Dispatch one expedition at a time to fog bordering reachable land. The explorer walks out, surveys and returns. Upgrades modestly extend coverage. Keep eligibility and unseen geography hidden. Camera motion and workers never reveal land.
 
 The protagonist and workers draw from the same finite sources. Workers seek another nearby supply or bring partial loads home. Local recovery is staggered, visible and tied to active play. Reserve a renewable supply of every basic resource in the starting region so spending all stores cannot block recovery. Saves preserve quantities, recovery and expeditions in progress.
+
+## Personal and economic progression
+
+Offer frequent small decisions between larger milestones. Aim for useful skills in the opening 5–10 minutes, equipment and construction choices over 10–30 minutes, and possible limited help around 30–60 minutes. These are playtest targets. Eligibility follows gameplay achievements, and the player still pays for recruitment.
+
+Keep several spending paths viable. Use fixed difficulty-adjusted prices, diminishing skill gains, bounded personal output and complementary infrastructure. Preserve the value of earlier investments. Additional capabilities can depend on actual deliveries and completed exploration. Only show discovered choices and their effects.
+
+Professions develop separately. Rooms, workstations, trip size, work rate and nearby resources limit output. Improve workers through voluntary purchases without scheduling or upkeep chores. Test varied play styles and recovery from poor purchases before making claims about total playtime.

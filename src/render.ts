@@ -390,7 +390,13 @@ export class View {
         const focus = i ? s.hands[i - 1].target : this.sim!.target;
         if (work && focus)
           g.rotation.y = Math.atan2(focus.x - p.x, focus.z - p.z);
-        g.getObjectByName("tool")!.visible = !!work;
+        const tool = g.getObjectByName("tool")!,
+          cargo = g.getObjectByName("cargo")!;
+        tool.visible = !!work;
+        tool.scale.setScalar(!i && s.owned.includes("tools") ? 1.24 : 1);
+        cargo.scale.setScalar(
+          (i ? s.hands[i - 1].kit : s.owned.includes("satchel")) ? 1.22 : 1,
+        );
         g.getObjectByName("cargo")!.visible = i
           ? s.hands[i - 1].load > 0
           : Object.keys(s.bag).length > 0;

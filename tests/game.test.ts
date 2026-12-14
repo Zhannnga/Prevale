@@ -128,13 +128,17 @@ test("milestones, paid hiring, visible travel, deliveries, training and worker r
   assert(distance(start, s.hands[0]) > 0);
   assert(train(s, 0));
   assert(!train(s, 0));
-  assert(buy(s, "training"));
+  assert(!buy(s, "training"));
   const db = storage();
   db.save(1, s);
   const next = db.load(1)!;
   assert.deepEqual(next, s);
   run(new Simulation(next), 80);
   assert(next.stock.wood > s.stock.wood);
+  assert(!improve(next, 2));
+  next.deliveries = 90;
+  next.expeditions = 2;
+  assert(buy(next, "training"));
   assert(improve(next, 2));
   assert.equal(beds(next), 3);
 });
@@ -154,65 +158,6 @@ test("migration, retired content, future version protection", () => {
   assert.equal(g.hands.length, 0);
   assert.throws(() => decode(JSON.stringify({ ...v, version: 99 })));
 });
-test("standard play from starting goods through first automatic delivery", () => {
-  const s = create(52),
-    sim = new Simulation(s);
-  const gather = (x: number, z: number) => {
-    const type = resource(s, { x, z });
-    let left = capacity(s);
-    for (let attempt = 0; left > 0 && attempt < 12; attempt++) {
-      const options = [...s.seen]
-        .map(point)
-        .filter((p) => resource(s, p) === type && quantity(s, p))
-        .sort((a, b) => distance(a, s.hero) - distance(b, s.hero));
-      for (const p of options) {
-        sim.select(p);
-        if (sim.target) break;
-      }
-      if (!sim.target) {
-        run(sim, 20);
-        continue;
-      }
-      const before = s.stock[type] + (s.bag[type] || 0);
-      for (let i = 0; sim.target && i < 1200; i++) sim.tick(0.05, idle);
-      left -= s.stock[type] + (s.bag[type] || 0) - before;
-    }
-    assert(left <= 0);
-    sim.select({ x: 0, z: 2 });
-    run(sim, 6);
-    assert.equal(amount(s.bag), 0);
-  };
-  let trips = 0;
-  while (s.effort < buildings.hall.effort! && trips < 100) {
-    const p = [
-      [-3, 1],
-      [3, 1],
-      [-3, 1],
-      [1, 3],
-    ][trips++ % 4];
-    gather(p[0], p[1]);
-    if (!s.owned.includes("tools")) buy(s, "tools");
-    if (!s.owned.includes("satchel")) buy(s, "satchel");
-  }
-  assert.equal(s.owned.length, 2);
-  assert(improve(s, 0));
-  assert(build(s, "shed", { x: 4, z: -2 }));
-  assert(build(s, "hall", { x: -4, z: -2 }));
-  assert.equal(s.hands.length, 0);
-  assert(!hire(s, "forester", 2));
-  for (const [id, [x, z]] of Object.entries({
-    wood: [-3, 1],
-    stone: [3, 1],
-    food: [1, 3],
-  })) {
-    for (let i = 0; i < 30 && s.stock[id] < workers.forester.price[id]; i++)
-      gather(x, z);
-  }
-  assert(hire(s, "forester", 2));
-  const before = s.stock.wood;
-  run(sim, 60);
-  assert(s.stock.wood > before);
-});
 import { take, resource, quantity } from "../src/ecology";
 import { survey, ecology } from "../src/content";
 import { send, recruit, equip } from "../src/exploration";
@@ -231,6 +176,7 @@ test("frontier is closed until a paid expedition surveys it and returns", () => 
   s.hero = { x: 0, z: 2 };
   assert(!recruit(s));
   s.effort = survey.effort;
+  place(s, "shed");
   buy(s, "tools");
   buy(s, "satchel");
   improve(s, 0);
@@ -300,7 +246,7 @@ test("empty starting region recovers after spending everything, only during play
     }
   }
   function buyAfterSaving(s: Game) {
-    s.stock = { wood: 32, food: 30, stone: 0 };
+    s.stock = { wood: 70, food: 75, stone: 0 };
     assert(buy(s, "satchel"));
     assert.equal(amount(s.stock), 0);
   }

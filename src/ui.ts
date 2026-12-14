@@ -1,5 +1,6 @@
 import {
   survey,
+  balance,
   buildings,
   difficulties,
   Goods,
@@ -8,7 +9,8 @@ import {
   workers,
 } from "./content";
 import { amount, price } from "./economy";
-import { beds, capacity, unlocked } from "./progression";
+import { loadLimit, roomAt } from "./workers";
+import { beds, capacity, unlocked, bonus } from "./progression";
 import { Game } from "./state";
 import { slots, Saves } from "./persistence";
 const crest = `<svg class="crest" viewBox="0 0 100 86"><path fill="#173f37" stroke="#a87228" stroke-width="3" d="M14 7Q50 15 86 7V40Q85 66 50 82Q15 66 14 40Z"/><path fill="none" stroke="#eec377" d="M20 14Q50 20 80 14V41Q77 65 50 75Q23 63 20 41Z"/><path fill="#f4c05c" d="M28 30L41 39L50 24L59 39L72 30L66 50H34ZM34 53H66V57H34Z"/></svg>`;
@@ -113,7 +115,23 @@ export function drawer(s: Game, page: string) {
     desc +
     "</p>" +
     (cost
-      ? "<small>" + goods(price(s, cost)) + "</small>" + button(id, label)
+      ? "<small>" +
+        Object.entries(price(s, cost))
+          .map(
+            ([key, n]) =>
+              '<span data-good="' +
+              key +
+              '" data-price="' +
+              n +
+              '">' +
+              n +
+              " " +
+              resources[key].label +
+              "</span>",
+          )
+          .join(" · ") +
+        "</small>" +
+        button(id, label)
       : "") +
     "</div>";
   const list = Object.entries(buildings).filter(([, r]) => unlocked(s, r));
@@ -140,49 +158,87 @@ export function drawer(s: Game, page: string) {
               " Rooms: " +
               r.beds +
               ". Improvement: " +
-              r.upgrade.text,
+              (unlocked(s, r.upgrade) ? r.upgrade.text : "Undiscovered"),
           ),
         )
         .join("");
   }
-  if (page === "upgrade" || page === "site") {
-    title = "Improvements";
-    body = s.sites
-      .map((t, i) => {
-        const r = buildings[t.id];
-        return entry(
-          r.name + " · " + t.level,
-          t.level === 1 ? r.upgrade.text : "Fully improved",
-          t.level === 1 ? r.upgrade.price : undefined,
-          "improve:" + i,
-        );
-      })
-      .join("");
-    if (page === "upgrade")
+  if (["upgrade", "gear", "settlement", "site"].includes(page)) {
+    const group =
+      page === "upgrade"
+        ? "Skills"
+        : page === "gear"
+          ? "Equipment"
+          : "Settlement";
+    title = page === "site" ? "Improvements" : group;
+    if (page !== "site") {
+      body =
+        '<nav class="choices">' +
+        [
+          ["upgrade", "Skills"],
+          ["gear", "Equipment"],
+          ["settlement", "Settlement"],
+        ]
+          .map(([id, name]) =>
+            button(id, name, id === page ? "primary" : "paper"),
+          )
+          .join("") +
+        "</nav>";
+      if (page === "upgrade")
+        body +=
+          "<p>Gathering +" +
+          Math.round(bonus(s, "gather") * 100) +
+          "% · Walking +" +
+          Math.round((bonus(s, "stride") + bonus(s, "pace")) * 100) +
+          "% · Pack " +
+          capacity(s) +
+          "</p>";
       body += Object.entries(upgrades)
-        .filter(([, u]) => unlocked(s, u))
-        .map(([id, r]) =>
-          entry(
-            r.name + " · " + r.group,
-            r.description + (s.owned.includes(id) ? " ✓" : ""),
-            s.owned.includes(id) ? undefined : r.price,
-            "buy:" + id,
-          ),
+        .filter(
+          ([id, u]) =>
+            u.group === group && (s.owned.includes(id) || unlocked(s, u)),
         )
+        .map(([id, u]) => {
+          const owned = s.owned.includes(id);
+          const parent = u.needs?.find((k) => upgrades[k]?.group === group);
+          return entry(
+            (parent ? "↳ " : "") + u.name + (owned ? " ✓" : ""),
+            u.description,
+            owned ? undefined : u.price,
+            "buy:" + id,
+            group === "Skills"
+              ? "Learn"
+              : group === "Equipment"
+                ? "Equip"
+                : "Upgrade",
+          );
+        })
         .join("");
+    }
+    if (page === "settlement" || page === "site") {
+      body += s.sites
+        .map((t, i) => {
+          const r = buildings[t.id];
+          return entry(
+            r.name + " · " + t.level,
+            t.level > 1
+              ? "Fully improved"
+              : unlocked(s, r.upgrade)
+                ? r.upgrade.text
+                : r.description,
+            t.level === 1 && unlocked(s, r.upgrade)
+              ? r.upgrade.price
+              : undefined,
+            "improve:" + i,
+          );
+        })
+        .join("");
+    }
   }
   if (page === "crew") {
     title = "Workers · " + s.hands.length + "/" + beds(s);
-    const gate = buildings.hall;
-    if (!unlocked(s, gate))
-      body =
-        '<p>To unlock recruitment construction, improve your home, build a storehouse, acquire iron tools and gather by hand.</p><p>Manual strokes · <span id="progress">' +
-        s.effort +
-        "</span> / " +
-        gate.effort +
-        "</p>";
-    else if (!s.sites.some((t) => t.id === "hall"))
-      body = "<p>Build a guild hall to recruit hands.</p>";
+    if (!s.sites.some((t) => t.id === "hall"))
+      body = "<p>Recruitment requires a workplace and available rooms.</p>";
     if (s.scout || unlocked(s, survey)) {
       if (!s.scout)
         body += entry(
@@ -219,24 +275,35 @@ export function drawer(s: Game, page: string) {
         if (t.id === r.station && unlocked(s, r))
           body += entry(
             r.name + " · Site " + (i + 1),
-            r.description,
+            r.description +
+              " Free workstations: " +
+              Math.max(0, roomAt(s, i)) +
+              ".",
             r.price,
             "hire:" + id + ":" + i,
             "Recruit",
           );
     });
-    s.hands.forEach(
-      (h, i) =>
-        (body += entry(
-          workers[h.id].name + " #" + (i + 1),
-          h.level === 1
-            ? "Training adds 50% base productivity."
-            : "Fully trained",
-          h.level === 1 ? workers[h.id].training : undefined,
-          "train:" + i,
-          "Train",
-        )),
-    );
+    s.hands.forEach((h, i) => {
+      const def = workers[h.id];
+      const action = h.level === 1 ? "train" : !h.kit ? "outfit" : "";
+      body += entry(
+        def.name + " #" + (i + 1),
+        "Load " +
+          loadLimit(h) +
+          " · " +
+          (action === "train"
+            ? "Training adds " +
+              Math.round(balance.trainedRate * 100) +
+              "% base productivity."
+            : action
+              ? "Hauling gear adds " + balance.extraLoad + " goods per trip."
+              : "Trained and equipped."),
+        action === "train" ? def.training : action ? def.kit : undefined,
+        action + ":" + i,
+        action === "train" ? "Train" : "Equip",
+      );
+    });
   }
   return (
     '<section class="drawer panel">' +

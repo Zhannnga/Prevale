@@ -12,7 +12,7 @@ import { View } from "./render";
 import { Simulation } from "./simulation";
 import { create, Game } from "./state";
 import { button, counters, drawer, hud, menu, message } from "./ui";
-import { hire, source, train } from "./workers";
+import { hire, source, train, outfit } from "./workers";
 import { distance } from "./world";
 const main = document.querySelector("main")!,
   aside = document.querySelector("aside")!;
@@ -65,10 +65,14 @@ function update() {
   const s = sim.s;
   const bar = main.querySelector(".bar")!,
     hint = main.querySelector(".hint")!;
-  const progress = main.querySelector("#progress");
-  if (progress) progress.textContent = String(s.effort);
+
   const html = counters(s);
   if (bar.getAttribute("data-cache") !== html) {
+    for (const el of main.querySelectorAll<HTMLElement>("[data-good]")) {
+      const missing = Number(el.dataset.price) - s.stock[el.dataset.good!];
+      el.classList.toggle("funded", missing <= 0);
+      el.title = missing > 0 ? missing + " more needed" : "In storage";
+    }
     bar.innerHTML = html;
     bar.setAttribute("data-cache", html);
   }
@@ -253,8 +257,8 @@ main.onclick = (e) => {
     input.follow = true;
     return show();
   }
-  if (["build", "book", "crew", "upgrade"].includes(id))
-    return show(id === page ? "" : id);
+  if (["build", "book", "crew", "upgrade", "gear", "settlement"].includes(id))
+    return show(id === page && !target.closest("nav") ? "" : id);
   if (id === "order" && s.scout && !s.trip) {
     show();
     sim.stop();
@@ -272,19 +276,21 @@ main.onclick = (e) => {
   if (id === "hire" && !source(s, arg, +n))
     return notify("No suitable resource nearby");
   const success =
-    id === "scout"
-      ? recruit(s)
-      : id === "equip"
-        ? equip(s)
-        : id === "buy"
-          ? buy(s, arg)
-          : id === "improve"
-            ? improve(s, +arg)
-            : id === "hire"
-              ? hire(s, arg, +n)
-              : id === "train"
-                ? train(s, +arg)
-                : false;
+    id === "outfit"
+      ? outfit(s, +arg)
+      : id === "scout"
+        ? recruit(s)
+        : id === "equip"
+          ? equip(s)
+          : id === "buy"
+            ? buy(s, arg)
+            : id === "improve"
+              ? improve(s, +arg)
+              : id === "hire"
+                ? hire(s, arg, +n)
+                : id === "train"
+                  ? train(s, +arg)
+                  : false;
   if (success) {
     show(page);
     notify("Completed");

@@ -1,4 +1,4 @@
-import { buildings, Effect, upgrades, balance } from "./content";
+import { buildings, Effect, Requirements, upgrades, balance } from "./content";
 import { Game } from "./state";
 import { spend } from "./economy";
 export function bonus(s: Game, type: Effect) {
@@ -7,7 +7,8 @@ export function bonus(s: Game, type: Effect) {
     0,
   );
 }
-export const capacity = (s: Game) => balance.pack + bonus(s, "carry");
+export const capacity = (s: Game) =>
+  Math.min(balance.maxPack, balance.pack + bonus(s, "carry"));
 export const beds = (s: Game) =>
   s.sites.reduce((n, t) => {
     const b = buildings[t.id];
@@ -17,7 +18,9 @@ export const beds = (s: Game) =>
       (t.level > 1 && b.upgrade.effect === "beds" ? b.upgrade.value : 0)
     );
   }, 0);
-export const unlocked = (s: Game, r: { needs?: string[]; effort?: number }) =>
+export const unlocked = (s: Game, r: Requirements) =>
+  s.deliveries >= (r.deliveries ?? 0) &&
+  s.expeditions >= (r.expeditions ?? 0) &&
   s.effort >= (r.effort || 0) &&
   (r.needs || []).every(
     (id) =>

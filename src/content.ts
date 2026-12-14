@@ -10,7 +10,14 @@ export const balance = {
   workerSpeed: 1.55,
   pack: 10,
   work: 2.2,
-  workerWork: 6,
+  workerWork: 8,
+  trainedRate: 0.35,
+  extraLoad: 3,
+  maxPack: 24,
+  maxYield: 2,
+  maxGather: 0.2,
+  maxStride: 0.18,
+  stationSlots: [1, 3],
   load: 4,
   search: 10,
   autosave: 15000,
@@ -40,38 +47,112 @@ export const characters: Registry<{ color: number }> = {
 };
 export const factions: Registry<unknown> = {},
   encounters: Registry<unknown> = {};
-export type Effect = "yield" | "carry" | "pace" | "training" | "beds" | "range";
-type Recipe = {
-  name: string;
-  price: Goods;
+export type Effect =
+  | "gather"
+  | "stride"
+  | "yield"
+  | "carry"
+  | "pace"
+  | "training"
+  | "beds"
+  | "range";
+export type Requirements = {
   needs?: string[];
   effort?: number;
+  deliveries?: number;
+  expeditions?: number;
+};
+type Recipe = Requirements & {
+  name: string;
+  price: Goods;
+
   description: string;
 };
-export const upgrades: Registry<
-  Recipe & { effect: Effect; value: number; group: string }
-> = {
+type Upgrade = Recipe & {
+  effect: Effect;
+  value: number;
+  group: "Skills" | "Equipment" | "Settlement";
+};
+export const skills: Registry<Upgrade> = {
+  rhythm: {
+    name: "Steady hands I",
+    price: { wood: 52, stone: 43 },
+    effect: "gather",
+    value: 0.1,
+    group: "Skills",
+    description: "+10% base gathering speed.",
+  },
+  rhythm2: {
+    name: "Steady hands II",
+    needs: ["rhythm"],
+    price: { wood: 52, stone: 44, food: 28 },
+    effect: "gather",
+    value: 0.06,
+    group: "Skills",
+    description: "+6% more base gathering speed.",
+  },
+  stride: {
+    name: "Sure footing I",
+    price: { food: 50, wood: 34 },
+    effect: "stride",
+    value: 0.1,
+    group: "Skills",
+    description: "+10% base walking speed for you.",
+  },
+  stride2: {
+    name: "Sure footing II",
+    needs: ["stride"],
+    price: { food: 65, stone: 24 },
+    effect: "stride",
+    value: 0.06,
+    group: "Skills",
+    description: "+6% more base walking speed for you.",
+  },
+  packing: {
+    name: "Load balance I",
+    price: { food: 44, wood: 61 },
+    effect: "carry",
+    value: 2,
+    group: "Skills",
+    description: "Carry two extra goods.",
+  },
+  packing2: {
+    name: "Load balance II",
+    needs: ["packing"],
+    price: { wood: 64, food: 46 },
+    effect: "carry",
+    value: 2,
+    group: "Skills",
+    description: "Carry two more goods.",
+  },
+};
+export const equipment: Registry<Upgrade> = {
   tools: {
     name: "Iron tools",
-    group: "Personal",
-    price: { wood: 44, stone: 34 },
+    group: "Equipment",
+    needs: ["shed"],
+    price: { wood: 96, stone: 84 },
     effect: "yield",
     value: 1,
     description: "Gather two units per stroke.",
   },
   satchel: {
     name: "Leather pack",
-    group: "Personal",
-    price: { food: 30, wood: 32 },
+    group: "Equipment",
+    price: { food: 75, wood: 70 },
     effect: "carry",
     value: 10,
     description: "Carry ten extra goods.",
   },
+};
+export const upgrades: Registry<Upgrade> = {
+  ...skills,
+  ...equipment,
   paths: {
     name: "Trail craft",
     group: "Settlement",
     price: { wood: 154, stone: 92, food: 75 },
-    needs: ["satchel"],
+    needs: ["satchel", "shed"],
     effect: "pace",
     value: 0.25,
     description: "Everyone travels 25% faster.",
@@ -81,9 +162,10 @@ export const upgrades: Registry<
     group: "Settlement",
     price: { food: 185, wood: 170, stone: 90 },
     needs: ["hall"],
+    deliveries: 36,
     effect: "training",
-    value: 0.5,
-    description: "All hands work 50% faster.",
+    value: 0.25,
+    description: "All hands gain 25% base work speed.",
   },
 };
 export const buildings: Registry<
@@ -91,7 +173,12 @@ export const buildings: Registry<
     model: string;
     radius: number;
     beds: number;
-    upgrade: { price: Goods; effect: Effect; value: number; text: string };
+    upgrade: Requirements & {
+      price: Goods;
+      effect: Effect;
+      value: number;
+      text: string;
+    };
   }
 > = {
   home: {
@@ -126,14 +213,16 @@ export const buildings: Registry<
   hall: {
     name: "Guild hall",
     model: "hall",
-    needs: ["home+", "tools", "shed"],
-    effort: 780,
+    needs: ["home+", "shed"],
+    effort: 680,
     price: { wood: 220, stone: 130, food: 100 },
     radius: 1.5,
     beds: 0,
     description:
       "Hire hands here. Short trips to nearby forests and outcrops increase deliveries.",
     upgrade: {
+      deliveries: 80,
+      expeditions: 2,
       price: { wood: 320, stone: 200, food: 170 },
       effect: "beds",
       value: 2,
@@ -147,19 +236,28 @@ export const workers: Registry<
     station: string;
     character: string;
     training: Goods;
+    kit: Goods;
+    workFactor: number;
   }
 > = {
   forester: {
     name: "Forester",
-    price: { wood: 340, food: 360, stone: 200 },
+    price: { wood: 240, food: 255, stone: 145 },
     resource: "wood",
     station: "hall",
     character: "hand",
     description: "Hauls local timber.",
     training: { food: 120, stone: 80 },
+    kit: { wood: 155, stone: 70, food: 95 },
+    workFactor: 1,
   },
   mason: {
     name: "Stoneworker",
+    needs: ["shed+"],
+    deliveries: 60,
+    expeditions: 1,
+    kit: { wood: 140, stone: 100, food: 90 },
+    workFactor: 1.15,
     price: { wood: 380, food: 310, stone: 210 },
     resource: "stone",
     station: "hall",

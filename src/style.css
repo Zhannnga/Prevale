@@ -364,3 +364,19 @@ aside {
     font-size: 36px;
   }
 }
+.choices {
+  display: flex;
+  gap: 5px;
+}
+.choices button {
+  margin: 0 0 9px;
+  padding: 8px 5px;
+  font-size: 13px;
+}
+
+.entry .funded {
+  color: var(--ink);
+}
+.entry .funded::before {
+  content: "✓ ";
+}

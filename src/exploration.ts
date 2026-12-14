@@ -48,6 +48,7 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
   const t = s.trip;
   if (!t || follow(t, t.path, dt * survey.speed)) return;
   if (t.returning) {
+    s.expeditions++;
     s.trip = null;
     feedback("Explorer returned");
     return;

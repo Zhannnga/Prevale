@@ -49,7 +49,12 @@ export function build(s: Game, id: string, p: Point) {
 }
 export function improve(s: Game, i: number) {
   const t = s.sites[i];
-  if (!t || t.level !== 1 || !spend(s, buildings[t.id].upgrade.price))
+  if (
+    !t ||
+    t.level !== 1 ||
+    !unlocked(s, buildings[t.id].upgrade) ||
+    !spend(s, buildings[t.id].upgrade.price)
+  )
     return false;
   t.level++;
   return true;

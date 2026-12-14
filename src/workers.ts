@@ -26,11 +26,22 @@ export function source(s: Game, id: string, i: number) {
       ),
     );
 }
+export const roomAt = (s: Game, base: number) =>
+  b.stationSlots[s.sites[base].level - 1] -
+  s.hands.filter((h) => h.base === base).length;
+export const loadLimit = (h: Hand) => b.load + (h.kit ? b.extraLoad : 0);
+export function outfit(s: Game, i: number) {
+  const h = s.hands[i];
+  if (!h || h.kit || h.level < 2 || !spend(s, workers[h.id].kit)) return false;
+  h.kit = true;
+  return true;
+}
 export function hire(s: Game, id: string, base: number) {
   const r = workers[id],
     target = source(s, id, base);
   if (
     !target ||
+    roomAt(s, base) <= 0 ||
     !unlocked(s, r) ||
     s.hands.length >= beds(s) ||
     !spend(s, r.price)
@@ -43,6 +54,7 @@ export function hire(s: Game, id: string, base: number) {
     id,
     base,
     level: 1,
+    kit: false,
     work: 0,
     load: 0,
     target,
@@ -82,7 +94,7 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
       }
       retry.delete(h);
     }
-    const full = h.load >= b.load || !h.target;
+    const full = h.load >= loadLimit(h) || !h.target;
     let plan = routes.get(h);
     if (!plan || plan.sites !== s.sites.length || plan.returning !== full) {
       const path = route(
@@ -105,11 +117,13 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
       continue;
     if (full) {
       add(s.stock, id, h.load);
+      s.deliveries += h.load;
       h.load = 0;
       h.target = source(s, h.id, h.base);
     } else if (
-      (h.work += dt * (1 + bonus(s, "training") + (h.level - 1) * 0.5)) >=
-      b.workerWork
+      (h.work +=
+        dt * (1 + bonus(s, "training") + (h.level - 1) * b.trainedRate)) >=
+      b.workerWork * workers[h.id].workFactor
     ) {
       h.work = 0;
       h.load += take(s, h.target!, 1);
