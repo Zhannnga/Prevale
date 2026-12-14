@@ -1,4 +1,7 @@
 import "./style.css";
+import { recruit, send, equip } from "./exploration";
+import { quantity } from "./ecology";
+let ordering = false;
 import { balance, buildings, difficulties, Point } from "./content";
 import { build, improve, valid } from "./construction";
 import { amount } from "./economy";
@@ -69,23 +72,28 @@ function update() {
     bar.innerHTML = html;
     bar.setAttribute("data-cache", html);
   }
-  hint.textContent = placing
-    ? "Click to build · Esc to cancel"
-    : sim.path.length
-      ? "Walking · WASD to take control"
-      : sim.target
-        ? "Gathering · " +
-          Math.floor((sim.work / balance.work) * 100) +
-          "% · Walk to stop"
-        : amount(s.bag) >= capacity(s)
-          ? "Pack full · Walk to a building to unload"
-          : !input.follow
-            ? "F · Return to character"
-            : s.effort < 4
-              ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Scroll to zoom"
-              : "E · Gather nearby    ｜    Right drag · Pan    ｜    Esc · Pause";
+  hint.textContent = ordering
+    ? "Click fog next to reachable land · Esc to cancel"
+    : placing
+      ? "Click to build · Esc to cancel"
+      : sim.path.length
+        ? "Walking · WASD to take control"
+        : sim.target
+          ? "Gathering · " +
+            Math.floor((sim.work / balance.work) * 100) +
+            "% · " +
+            quantity(s, sim.target) +
+            " left · Walk to stop"
+          : amount(s.bag) >= capacity(s)
+            ? "Pack full · Walk to a building to unload"
+            : !input.follow
+              ? "F · Return to character"
+              : s.effort < 4
+                ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Scroll to zoom"
+                : "E · Gather nearby    ｜    Right drag · Pan    ｜    Esc · Pause";
 }
 function show(name = "") {
+  ordering = false;
   paused = false;
   page = name;
   placing = "";
@@ -95,6 +103,7 @@ function show(name = "") {
   dirty = true;
 }
 function pause() {
+  ordering = false;
   paused = true;
   input.keys.clear();
   view.ghost();
@@ -125,6 +134,14 @@ const input = new Input(
   () => !!sim && !paused,
   (p) => {
     const s = sim!.s;
+    if (ordering) {
+      if (!send(s, p))
+        return notify("Check supplies and choose fog beside reachable land");
+      show();
+      notify("Explorer departed");
+      save();
+      return;
+    }
     if (placing) {
       if (!valid(s, placing, p)) return notify("Choose clear, explored ground");
       if (!build(s, placing, p)) return notify("Insufficient stored resources");
@@ -149,14 +166,14 @@ const input = new Input(
   (k) => {
     if (!sim) return;
     if (k === "escape") {
-      if (paused || page || placing) show();
+      if (paused || page || placing || ordering) show();
       else pause();
     }
     if (paused) return;
     if (k === "f") input.follow = true;
     if (k === "e") sim.nearest();
   },
-  () => !placing,
+  () => !placing && !ordering,
 );
 main.onclick = (e) => {
   const target = (e.target as HTMLElement).closest("button");
@@ -238,6 +255,13 @@ main.onclick = (e) => {
   }
   if (["build", "book", "crew", "upgrade"].includes(id))
     return show(id === page ? "" : id);
+  if (id === "order" && s.scout && !s.trip) {
+    show();
+    sim.stop();
+    ordering = true;
+    update();
+    return;
+  }
   if (id === "place") {
     show();
     sim.stop();
@@ -248,15 +272,19 @@ main.onclick = (e) => {
   if (id === "hire" && !source(s, arg, +n))
     return notify("No suitable resource nearby");
   const success =
-    id === "buy"
-      ? buy(s, arg)
-      : id === "improve"
-        ? improve(s, +arg)
-        : id === "hire"
-          ? hire(s, arg, +n)
-          : id === "train"
-            ? train(s, +arg)
-            : false;
+    id === "scout"
+      ? recruit(s)
+      : id === "equip"
+        ? equip(s)
+        : id === "buy"
+          ? buy(s, arg)
+          : id === "improve"
+            ? improve(s, +arg)
+            : id === "hire"
+              ? hire(s, arg, +n)
+              : id === "train"
+                ? train(s, +arg)
+                : false;
   if (success) {
     show(page);
     notify("Completed");
@@ -289,7 +317,9 @@ function frame(now: number) {
   const dt = Math.min((now - last) / 1000, 0.09);
   last = now;
   if (sim && !paused) {
+    const status = sim.s.trip?.returning;
     sim.tick(dt, input.direction(dt));
+    if (page === "crew" && status !== sim.s.trip?.returning) show(page);
     if (input.follow) view.center = { ...sim.s.hero };
     if (now - ui > 100) {
       update();

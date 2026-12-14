@@ -8,7 +8,9 @@ import {
   resources,
   workers,
 } from "./content";
-import { chunk, hash, key, tile } from "./world";
+import { survey, harvest, ecology } from "./content";
+import { resource, stage } from "./ecology";
+import { chunk, hash, key, tile, point } from "./world";
 import { Simulation } from "./simulation";
 import { valid } from "./construction";
 const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
@@ -40,6 +42,7 @@ export class View {
     }),
   );
   version = "";
+  explorer = actor(survey.color);
   seen = 0;
   sim?: Simulation;
   quality = true;
@@ -65,7 +68,13 @@ export class View {
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
     this.ring.rotation.x = -Math.PI / 2;
     this.marker.renderOrder = 2;
-    this.scene.add(this.village, this.preview, this.ring, this.marker);
+    this.scene.add(
+      this.explorer,
+      this.village,
+      this.preview,
+      this.ring,
+      this.marker,
+    );
   }
   resize() {
     this.renderer.shadowMap.enabled = this.quality;
@@ -104,8 +113,9 @@ export class View {
         batch.x = x;
         batch.z = z;
         batch.selectable = false;
-        const { rand: r, node, color, water } = tile(seed, x, z);
+
         if (s && !s.seen.has(key({ x, z }))) {
+          const r = hash(41, x, z);
           batch.box(
             [0x8db6bc, 0x91b9bf, 0x97bfc3][Math.floor(r * 3)],
             0,
@@ -117,6 +127,8 @@ export class View {
           );
           continue;
         }
+        const { rand: r, color, water } = tile(seed, x, z);
+        const node = s ? resource(s, { x, z }) : "";
         const river = s
           ? water
           : z > 3.7 + Math.sin(x * 0.64) * 0.85 &&
@@ -190,7 +202,25 @@ export class View {
             (x === -1 && z === 0));
         if (s && node) {
           batch.selectable = true;
-          batch.node(resources[node].model, r);
+          const dep = s.nodes[key({ x, z })];
+          const model = resources[node].model;
+          const ratio = dep ? dep.left / ecology[node].capacity : 1;
+          if (dep && !dep.left) {
+            const growth = stage(dep) / harvest.stages;
+            if (model === "pine" && !growth)
+              batch.box(0x82502a, 0, 0.15, 0, 0.29, 0.3, 0.29);
+            else
+              batch.node(
+                model,
+                r,
+                model === "berry" ? 0 : 0.17 + growth * 0.68,
+              );
+          } else
+            batch.node(
+              model,
+              r,
+              model === "berry" ? ratio : 0.54 + ratio * 0.46,
+            );
         } else if (wild && r > 0.38)
           batch.node(r > 0.48 ? "pine" : "rock", r, 1.28);
         else if (!road && r > 0.48) {
@@ -262,18 +292,35 @@ export class View {
     cam.updateMatrixWorld();
     this.sun.position.set(x - 11, 21, z + 9);
     this.sun.target.position.set(x, 0, z);
-    if (this.seen !== s?.seen.size && s) {
-      for (const [id, g] of this.chunks) {
-        const [i, j] = id.split(",").map(Number);
-        if (
-          Math.abs(i - chunk(s.hero.x)) <= 1 &&
-          Math.abs(j - chunk(s.hero.z)) <= 1
-        ) {
+    this.explorer.visible = !!s?.trip;
+    if (s?.trip) {
+      const t = s.trip;
+      this.explorer.position.set(
+        t.x,
+        0.08 * Math.abs(Math.sin(time * 10)),
+        t.z,
+      );
+      if (t.path.length)
+        this.explorer.rotation.y = Math.atan2(
+          t.path[0].x - t.x,
+          t.path[0].z - t.z,
+        );
+    }
+    if (s && this.seen !== s.seen.size) {
+      this.clear();
+      this.seen = s.seen.size;
+    }
+    if (this.sim) {
+      for (const id of this.sim.changed) {
+        const p = point(id),
+          k = chunk(p.x) + "," + chunk(p.z),
+          g = this.chunks.get(k);
+        if (g) {
           dispose(g);
-          this.chunks.delete(id);
+          this.chunks.delete(k);
         }
       }
-      this.seen = s.seen.size;
+      this.sim.changed.clear();
     }
     const a = chunk(x - w * 0.46 - h * 0.44),
       c = chunk(x + w * 0.46 + h * 0.44),

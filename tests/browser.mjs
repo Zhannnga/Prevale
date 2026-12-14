@@ -23,6 +23,18 @@ try {
   await click("create:standard");
   await p.waitForTimeout(600);
   await p.screenshot({ path: "/private/tmp/ka-game.png" });
+  const readWorld = () =>
+    p.evaluate(() => JSON.parse(localStorage["kingdom.world.1"]));
+  const initial = await readWorld();
+  await p.keyboard.down("ArrowRight");
+  await p.waitForTimeout(1000);
+  await p.keyboard.up("ArrowRight");
+  await click("pause");
+  await click("save");
+  assert.deepEqual((await readWorld()).seen, initial.seen);
+  await click("close");
+  await click("focus");
+  await p.waitForTimeout(200);
   await p.mouse.click(602, 391);
   await p.waitForFunction(
     () =>
@@ -106,6 +118,34 @@ try {
   });
   console.log(metrics);
   assert(metrics.frames > 0 && metrics.save.includes("tools"));
+  await click("pause");
+  await click("exit");
+  await p.evaluate(() => {
+    const g = JSON.parse(localStorage["kingdom.world.1"]);
+    g.effort = 2000;
+    g.sites[0].level = 2;
+    g.owned.push("satchel");
+    localStorage["kingdom.world.1"] = JSON.stringify(g);
+  });
+  await click("load:1");
+  await click("crew");
+  await click("scout");
+  await click("order");
+  await p.mouse.click(972, 499);
+  assert((await readWorld()).trip);
+  await p.waitForFunction(
+    () => document.querySelector("aside").innerText.includes("returned"),
+    null,
+    { timeout: 15000 },
+  );
+  await click("pause");
+  await click("save");
+  const final = await readWorld();
+  assert(
+    !final.trip &&
+      final.seen.length > initial.seen.length &&
+      final.seen.length <= initial.seen.length + 3,
+  );
   assert.equal(errors.length, 0);
 } finally {
   await browser.close();

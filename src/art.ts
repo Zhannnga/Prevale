@@ -134,7 +134,7 @@ export class Batch {
           0.3,
           i,
         );
-      for (let i = 0; i < 11; i++)
+      for (let i = 0; i < Math.ceil(11 * scale); i++)
         this.part(
           "rock",
           0xe52b19,

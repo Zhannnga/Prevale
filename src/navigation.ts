@@ -4,9 +4,22 @@ import { distance, key, point, tile } from "./world";
 export function open(s: Game, p: Point) {
   const q = point(key(p));
   return (
+    s.seen.has(key(p)) &&
     !tile(s.seed, q.x, q.z).water &&
     s.sites.every((t) => distance(t, p) >= buildings[t.id].radius)
   );
+}
+export function segmentDistance(p: Point, a: Point, b: Point) {
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
+  const t = Math.min(
+    1,
+    Math.max(
+      0,
+      ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1),
+    ),
+  );
+  return distance(p, { x: a.x + t * dx, z: a.z + t * dz });
 }
 // Bounded, local routes through discovered land. Prefer direct walks across clear ground.
 export function route(
@@ -16,16 +29,28 @@ export function route(
   reach: number,
   limit = 48,
 ): Point[] | undefined {
+  if (!s.seen.has(key(end))) return;
   const clear = (a: Point, b: Point) => {
-    const steps = Math.ceil(distance(a, b) * 5);
-    for (let i = 1; i <= steps; i++) {
-      const p = {
-        x: a.x + ((b.x - a.x) * i) / steps,
-        z: a.z + ((b.z - a.z) * i) / steps,
-      };
-      if (!s.seen.has(key(p)) || !open(s, p)) return false;
+    // Check every tile interval, including short crossings near a fog corner.
+    const cuts = [0, 1];
+    for (const axis of ["x", "z"] as const) {
+      const lo = Math.min(a[axis], b[axis]),
+        hi = Math.max(a[axis], b[axis]);
+      for (let edge = Math.floor(lo + 0.5) + 0.5; edge < hi; edge++)
+        cuts.push((edge - a[axis]) / (b[axis] - a[axis]));
     }
-    return true;
+    cuts.sort((u, v) => u - v);
+    for (let i = 1; i < cuts.length; i++) {
+      const t = (cuts[i - 1] + cuts[i]) / 2;
+      if (!open(s, { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }))
+        return false;
+    }
+    return (
+      open(s, b) &&
+      s.sites.every(
+        (site) => segmentDistance(site, a, b) >= buildings[site.id].radius,
+      )
+    );
   };
   const finish = (p: Point) => {
     const d = distance(p, end);

@@ -15,8 +15,15 @@ export function decode(raw: string): Game {
     data.owned = data.owned.map((id) => (id === "axe" ? "tools" : id));
     data.version = 2;
   }
+  if (data.version === 2) {
+    data.nodes = {};
+    data.plants = {};
+    data.scout = 0;
+    data.trip = null;
+    data.version = 3;
+  }
   if (
-    data.version !== 2 ||
+    data.version !== 3 ||
     !Number.isFinite(data.seed) ||
     !data.hero ||
     !Array.isArray(data.seen) ||
@@ -65,7 +72,7 @@ export class Saves {
   save(i: number, s: Game) {
     this.store.setItem(
       this.key(i),
-      JSON.stringify({ ...s, version: 2, seen: [...s.seen] }),
+      JSON.stringify({ ...s, version: 3, seen: [...s.seen] }),
     );
   }
   remove(i: number) {

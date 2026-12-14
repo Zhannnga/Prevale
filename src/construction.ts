@@ -1,7 +1,9 @@
 import { buildings, Point } from "./content";
 import { Game } from "./state";
 import { disk, distance, tile, key } from "./world";
+import { resource } from "./ecology";
 import { spend } from "./economy";
+import { segmentDistance } from "./navigation";
 import { unlocked } from "./progression";
 export function valid(s: Game, id: string, p: Point) {
   const b = buildings[id];
@@ -13,17 +15,31 @@ export function valid(s: Game, id: string, p: Point) {
     !s.seen.has(key(p))
   )
     return false;
+  if (s.trip) {
+    const path = [s.trip, ...s.trip.path, ...s.trip.back];
+    if (
+      path.some(
+        (q, i) => i > 0 && segmentDistance(p, path[i - 1], q) < b.radius + 0.2,
+      )
+    )
+      return false;
+  }
   let ok = true;
   disk(p, b.radius + 0.65, (x, z) => {
     const t = tile(s.seed, x, z);
-    if (t.water || t.node || !s.seen.has(key({ x, z }))) ok = false;
+    if (t.water || resource(s, { x, z }) || !s.seen.has(key({ x, z })))
+      ok = false;
   });
   return (
     ok &&
     s.sites.every(
       (t) => distance(t, p) > buildings[t.id].radius + b.radius + 0.4,
     ) &&
-    [s.hero, ...s.hands].every((h) => distance(h, p) > b.radius + 0.2)
+    [
+      s.hero,
+      ...s.hands,
+      ...(s.trip ? [s.trip, ...s.trip.path, ...s.trip.back] : []),
+    ].every((h) => distance(h, p) > b.radius + 0.2)
   );
 }
 export function build(s: Game, id: string, p: Point) {

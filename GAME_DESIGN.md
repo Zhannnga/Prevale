@@ -1,4 +1,4 @@
-# Kingdom Ascension · Phase 1
+# Kingdom Ascension · Phase 2A
 
 A single-player medieval fantasy exploration and progression game in one continuous world. The player begins at a modest farmhouse with basic tools and scarce goods. Growth should feel personal. Keep management light and avoid combat systems, late-game expansion and additional civilizations in this phase.
 
@@ -10,10 +10,16 @@ Automation is earned. Aim for roughly 20–40 minutes of ordinary active play to
 
 ## Exploration and presentation
 
-Use seeded chunks, varied landscapes and persistent fog. Reveal only through physical exploration. Keep the journal limited to discovered buildings, their functions, capacities, improvements and qualitative environmental relationships. Show physical placement validity only. Leave strategic optimization to experimentation.
+Use seeded chunks, varied landscapes and persistent fog. Ordinary movement stays on surveyed land. Only a deliberate, provisioned expedition may reveal a small contiguous patch of frontier. Keep the journal limited to discovered buildings, their functions, capacities, improvements and qualitative environmental relationships. Show physical placement validity only. Leave strategic optimization to experimentation.
 
 Fill the viewport with a sunny orthographic low-poly world. Layer green pines, yellow grasses, timber frames, red and blue roofs, pale stone and clear blue water. Keep overlays compact. Avoid grim, muddy, neon or futuristic styling.
 
 ## Sessions
 
-Maintain three independent versioned browser worlds with saved difficulty, confirmed deletion, settings, automatic saves and manual saves. Target an Apple M3 with 16 GB RAM, adjustable graphics and a 30 FPS option. Retain the lightweight web stack and defer further exploration systems.
+Maintain three independent versioned browser worlds with saved difficulty, confirmed deletion, settings, automatic saves and manual saves. Target an Apple M3 with 16 GB RAM, adjustable graphics and a 30 FPS option. Retain the lightweight web stack and defer further phases.
+
+## Exploration and ecology
+
+Discover eligibility through progression, then recruit a dedicated explorer separately. Dispatch one expedition at a time to fog bordering reachable land. The explorer walks out, surveys and returns. Upgrades modestly extend coverage. Keep eligibility and unseen geography hidden. Camera motion and workers never reveal land.
+
+The protagonist and workers draw from the same finite sources. Workers seek another nearby supply or bring partial loads home. Local recovery is staggered, visible and tied to active play. Reserve a renewable supply of every basic resource in the starting region so spending all stores cannot block recovery. Saves preserve quantities, recovery and expeditions in progress.

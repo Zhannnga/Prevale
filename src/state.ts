@@ -1,5 +1,6 @@
-import { Point, Goods, resources } from "./content";
-import { reveal } from "./exploration";
+import { Point, Goods, resources, startingNodes } from "./content";
+import type { Deposit } from "./ecology";
+import { reveal, Trip } from "./exploration";
 export type Site = Point & { id: string; level: number };
 export type Hand = Point & {
   id: string;
@@ -15,6 +16,10 @@ export function create(seed: number, difficulty = "standard") {
   reveal(seen, hero);
   return {
     seed,
+    plants: { ...startingNodes },
+    nodes: {} as Record<string, Deposit>,
+    scout: 0,
+    trip: null as Trip | null,
     difficulty,
     hero,
     seen,

@@ -1,9 +1,10 @@
-import { balance as b, Point, workers } from "./content";
+import { balance as b, harvest, Point, workers } from "./content";
+import { take, resource, quantity } from "./ecology";
 import { route, follow } from "./navigation";
 import { Hand, Game } from "./state";
 import { add, spend } from "./economy";
 import { beds, bonus, unlocked } from "./progression";
-import { distance, disk, key, tile } from "./world";
+import { distance, disk, key } from "./world";
 export function source(s: Game, id: string, i: number) {
   const site = s.sites[i],
     r = workers[id];
@@ -11,12 +12,19 @@ export function source(s: Game, id: string, i: number) {
   const candidates: Point[] = [];
   disk(site, b.search, (x, z) => {
     const p = { x, z };
-    if (s.seen.has(key(p)) && tile(s.seed, x, z).node === r.resource)
-      candidates.push(p);
+    if (resource(s, p) === r.resource && quantity(s, p)) candidates.push(p);
   });
   return candidates
     .sort((a, b) => distance(a, site) - distance(b, site))
-    .find((p) => route(s, { x: site.x, z: site.z + 1.55 }, p, 0.84, 14));
+    .find((p) =>
+      route(
+        s,
+        { x: site.x, z: site.z + harvest.door },
+        p,
+        harvest.workerReach,
+        14,
+      ),
+    );
 }
 export function hire(s: Game, id: string, base: number) {
   const r = workers[id],
@@ -31,7 +39,7 @@ export function hire(s: Game, id: string, base: number) {
   const { x, z } = s.sites[base];
   s.hands.push({
     x,
-    z: z + 1.55,
+    z: z + harvest.door,
     id,
     base,
     level: 1,
@@ -51,23 +59,42 @@ const routes = new WeakMap<
   Hand,
   { sites: number; path: Point[]; returning: boolean }
 >();
-export function automate(s: Game, dt: number) {
+const retry = new WeakMap<Hand, number>();
+export function automate(s: Game, dt: number, changed = new Set<string>()) {
   for (const h of s.hands) {
     const id = workers[h.id].resource,
       home = s.sites[h.base];
-    h.target ??= source(s, h.id, h.base);
-    if (!h.target) continue;
-    const full = h.load >= b.load;
+    if (h.target && (!quantity(s, h.target) || resource(s, h.target) !== id)) {
+      h.target = undefined;
+      h.work = 0;
+      routes.delete(h);
+    }
+    if (!h.target && !h.load) {
+      const wait = (retry.get(h) ?? 0) - dt;
+      if (wait > 0) {
+        retry.set(h, wait);
+        continue;
+      }
+      h.target = source(s, h.id, h.base);
+      if (!h.target) {
+        retry.set(h, harvest.retry);
+        continue;
+      }
+      retry.delete(h);
+    }
+    const full = h.load >= b.load || !h.target;
     let plan = routes.get(h);
     if (!plan || plan.sites !== s.sites.length || plan.returning !== full) {
       const path = route(
         s,
         h,
-        full ? { x: home.x, z: home.z + 1.55 } : h.target,
-        full ? 0 : 0.84,
+        full ? { x: home.x, z: home.z + harvest.door } : h.target!,
+        full ? 0 : harvest.workerReach,
         20,
       );
       if (!path) {
+        routes.delete(h);
+        h.work = 0;
         h.target = undefined;
         continue;
       }
@@ -85,7 +112,8 @@ export function automate(s: Game, dt: number) {
       b.workerWork
     ) {
       h.work = 0;
-      h.load++;
+      h.load += take(s, h.target!, 1);
+      changed.add(key(h.target!));
     }
   }
 }

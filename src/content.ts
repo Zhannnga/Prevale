@@ -168,3 +168,35 @@ export const workers: Registry<
     training: { food: 140, wood: 100 },
   },
 };
+
+export const startingNodes: Registry<string> = {
+  "-2,3": "wood",
+  "2,3": "stone",
+  "0,-4": "food",
+  "-1,4": "food",
+  "1,-4": "stone",
+  "-1,-4": "wood",
+};
+export const ecology: Registry<{ capacity: number; recovery: number }> = {
+  wood: { capacity: 30, recovery: 95 },
+  stone: { capacity: 36, recovery: 135 },
+  food: { capacity: 20, recovery: 62 },
+};
+export const harvest = {
+  jitter: 0.3,
+  stages: 3,
+  approach: 1.04,
+  workerReach: 0.84,
+  door: 1.55,
+  retry: 2,
+};
+export const survey = {
+  needs: ["tools", "satchel", "home+"],
+  effort: 590,
+  price: { food: 145, stone: 90, wood: 125 },
+  supplies: { food: 14, wood: 6 },
+  upgrade: { food: 180, wood: 210, stone: 110 },
+  speed: 3,
+  counts: [3, 4],
+  color: 0x13855a,
+};

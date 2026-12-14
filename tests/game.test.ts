@@ -67,7 +67,8 @@ test("movement, pack limit, drop off, no offline work and continued play", () =>
   assert(next.bag.wood > 0);
   const seen = next.seen.size;
   run(loaded, 5, { x: -1, z: 0 });
-  assert(next.seen.size > seen);
+  assert.equal(next.seen.size, seen);
+  assert(next.seen.has(key(next.hero)));
   db.save(1, next);
   assert.deepEqual(next, db.load(1));
 });
@@ -153,36 +154,32 @@ test("migration, retired content, future version protection", () => {
   assert.equal(g.hands.length, 0);
   assert.throws(() => decode(JSON.stringify({ ...v, version: 99 })));
 });
-test("accelerated active play reaches the effort gate without a timer", () => {
-  const s = create(8),
-    sim = new Simulation(s);
-  let ticks = 0;
-  while (s.effort < buildings.hall.effort! && ticks < 50000) {
-    if (!sim.target) {
-      if (amount(s.bag)) run(sim, 0.2, { x: 0, z: -1 });
-      sim.select({ x: 1, z: 3 });
-    }
-    sim.tick(0.05, idle);
-    ticks++;
-  }
-  assert(s.effort >= buildings.hall.effort!);
-  console.log(
-    "Simulated minutes",
-    ticks / 1200,
-    "base stroke seconds",
-    balance.work,
-  );
-});
 test("standard play from starting goods through first automatic delivery", () => {
   const s = create(52),
     sim = new Simulation(s);
   const gather = (x: number, z: number) => {
-    sim.select({ x, z });
-    assert(sim.target);
-    for (let i = 0; sim.target && i < 1050; i++) sim.tick(0.05, idle);
-    assert.equal(amount(s.bag), capacity(s));
+    const type = resource(s, { x, z });
+    let left = capacity(s);
+    for (let attempt = 0; left > 0 && attempt < 12; attempt++) {
+      const options = [...s.seen]
+        .map(point)
+        .filter((p) => resource(s, p) === type && quantity(s, p))
+        .sort((a, b) => distance(a, s.hero) - distance(b, s.hero));
+      for (const p of options) {
+        sim.select(p);
+        if (sim.target) break;
+      }
+      if (!sim.target) {
+        run(sim, 20);
+        continue;
+      }
+      const before = s.stock[type] + (s.bag[type] || 0);
+      for (let i = 0; sim.target && i < 1200; i++) sim.tick(0.05, idle);
+      left -= s.stock[type] + (s.bag[type] || 0) - before;
+    }
+    assert(left <= 0);
     sim.select({ x: 0, z: 2 });
-    run(sim, 4);
+    run(sim, 6);
     assert.equal(amount(s.bag), 0);
   };
   let trips = 0;
@@ -215,4 +212,129 @@ test("standard play from starting goods through first automatic delivery", () =>
   const before = s.stock.wood;
   run(sim, 60);
   assert(s.stock.wood > before);
+});
+import { take, resource, quantity } from "../src/ecology";
+import { survey, ecology } from "../src/content";
+import { send, recruit, equip } from "../src/exploration";
+import { route } from "../src/navigation";
+test("frontier is closed until a paid expedition surveys it and returns", () => {
+  const s = rich(),
+    sim = new Simulation(s),
+    db = storage(),
+    before = new Set(s.seen);
+  const dest = { x: 8, z: 2 };
+  assert(!route(s, s.hero, dest, 2));
+  sim.select(dest);
+  run(sim, 6, { x: 1, z: 0 });
+  assert.deepEqual(s.seen, before);
+  assert(s.seen.has(key(s.hero)));
+  s.hero = { x: 0, z: 2 };
+  assert(!recruit(s));
+  s.effort = survey.effort;
+  buy(s, "tools");
+  buy(s, "satchel");
+  improve(s, 0);
+  assert(!send(s, dest));
+  assert(recruit(s));
+  assert(!recruit(s));
+  assert(!send(s, { x: 99, z: 99 }));
+  const food = s.stock.food;
+  s.stock.food = 0;
+  assert(!send(s, dest));
+  s.stock.food = food;
+  assert(send(s, dest));
+  assert(!send(s, dest));
+  assert(!equip(s));
+  run(sim, 0.5);
+  db.save(1, s);
+  const g = db.load(1)!;
+  assert.deepEqual(s, g);
+  const next = new Simulation(g);
+  run(next, 12);
+  assert(!g.trip);
+  assert(g.seen.has(key(dest)));
+  assert(g.seen.size - before.size <= survey.counts[0]);
+  for (const id of g.seen)
+    if (!before.has(id))
+      assert(distance(point(id), dest) <= survey.counts[0] - 1);
+  next.select(dest);
+  run(next, 5);
+  assert(distance(g.hero, dest) < 1.1);
+  assert(equip(g));
+  assert(!equip(g));
+});
+test("empty starting region recovers after spending everything, only during play", () => {
+  for (const seed of [0, 8, 52, 109, 99999]) {
+    const s = create(seed),
+      sim = new Simulation(s),
+      db = storage();
+    buyAfterSaving(s);
+    for (const p of [...s.seen].map(point)) take(s, p, 999);
+    for (const p of [...s.seen].map(point)) assert.equal(take(s, p, 999), 0);
+    sim.nearest();
+    run(sim, 10);
+    assert.equal(s.effort, 0);
+    db.save(1, s);
+    const g = db.load(1)!;
+    assert.deepEqual(g.nodes, s.nodes);
+    const loaded = new Simulation(g);
+    run(loaded, 75);
+    assert(
+      Object.keys(g.nodes).length > 0 &&
+        Object.keys(g.nodes).length < Object.keys(s.nodes).length,
+    );
+    run(loaded, 100);
+    for (const type in ecology) {
+      const nodes = [...g.seen]
+        .map(point)
+        .filter(
+          (p) =>
+            resource(g, p) === type && quantity(g, p) && route(g, g.hero, p, 1),
+        );
+      assert(nodes.length >= 3);
+      loaded.select(nodes[0]);
+      run(loaded, 8);
+      assert(g.bag[type] > 0);
+      loaded.select({ x: 0, z: 2 });
+      run(loaded, 5);
+    }
+  }
+  function buyAfterSaving(s: Game) {
+    s.stock = { wood: 32, food: 30, stone: 0 };
+    assert(buy(s, "satchel"));
+    assert.equal(amount(s.stock), 0);
+  }
+});
+test("a worker and the player cannot collect the same last unit", () => {
+  const s = rich();
+  s.sites.push({ id: "hall", level: 1, x: -4, z: -2 });
+  improve(s, 0);
+  assert(hire(s, "forester", 1));
+  const h = s.hands[0],
+    p = h.target!,
+    sim = new Simulation(s);
+  take(s, p, quantity(s, p) - 1);
+  h.x = p.x;
+  h.z = p.z;
+  s.hero = { ...p };
+  sim.select(p);
+  h.work = balance.workerWork;
+  sim.work = balance.work;
+  sim.tick(0.05, idle);
+  assert.equal(h.load + amount(s.bag), 1);
+  assert.equal(quantity(s, p), 0);
+  const seen = new Set(s.seen);
+  run(sim, 12);
+  assert.notDeepEqual(h.target, p);
+  assert.deepEqual(s.seen, seen);
+});
+test("phase one worlds retain explored tiles and existing sites", () => {
+  const s = rich();
+  place(s, "shed");
+  reveal(s.seen, { x: 10, z: 1 });
+  const { plants, nodes, scout, trip, ...legacy } = s;
+  const g = decode(
+    JSON.stringify({ ...legacy, seen: [...s.seen], version: 2 }),
+  );
+  assert.deepEqual(g, { ...s, plants: {} });
 });

@@ -1,4 +1,5 @@
 import {
+  survey,
   buildings,
   difficulties,
   Goods,
@@ -130,7 +131,7 @@ export function drawer(s: Game, page: string) {
   if (page === "book") {
     title = "Field journal";
     body =
-      "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Walk to stop. Bring your pack to a building. Sources renew in place.</p><p>Drag with the right mouse button or use arrows to pan. Scroll to zoom. F follows your character. Click a building to improve it.</p>" +
+      "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Walk to stop. Bring your pack to a building. Supplies are finite. Leave depleted sites to recover while you work elsewhere. Only surveyed ground is accessible.</p><p>Drag with the right mouse button or use arrows to pan. Scroll to zoom. F follows your character. Click a building to improve it.</p>" +
       list
         .map(([, r]) =>
           entry(
@@ -182,6 +183,37 @@ export function drawer(s: Game, page: string) {
         "</p>";
     else if (!s.sites.some((t) => t.id === "hall"))
       body = "<p>Build a guild hall to recruit hands.</p>";
+    if (s.scout || unlocked(s, survey)) {
+      if (!s.scout)
+        body += entry(
+          "Explorer",
+          "Survey the frontier from your character’s location.",
+          survey.price,
+          "scout",
+          "Recruit",
+        );
+      else if (s.trip)
+        body += entry(
+          "Explorer",
+          s.trip.returning ? "Returning to camp" : "Travelling to the frontier",
+        );
+      else {
+        body += entry(
+          "Explorer",
+          "Choose fog beside reachable land. Supplies are spent on departure.",
+          survey.supplies,
+          "order",
+          "Plan expedition",
+        );
+        if (s.scout === 1)
+          body += entry(
+            "Survey kit",
+            "Map a little more ground per expedition.",
+            survey.upgrade,
+            "equip",
+          );
+      }
+    }
     s.sites.forEach((t, i) => {
       for (const [id, r] of Object.entries(workers))
         if (t.id === r.station && unlocked(s, r))
