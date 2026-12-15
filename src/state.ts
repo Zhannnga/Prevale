@@ -18,6 +18,13 @@ export function create(seed: number, difficulty = "standard") {
   reveal(seen, hero);
   return {
     seed,
+    plans: [] as string[],
+    worked: [] as string[],
+    finds: {} as Record<string, string>,
+    posts: [] as string[],
+    bridges: [] as string[],
+    resolved: 0,
+    trades: 0,
     plants: { ...startingNodes },
     nodes: {} as Record<string, Deposit>,
     scout: 0,

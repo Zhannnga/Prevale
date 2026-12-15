@@ -1,14 +1,17 @@
 import { balance as b, buildings, harvest, Point, workers } from "./content";
+import { field } from "./chapter";
 import { take, resource, quantity } from "./ecology";
 import { route, follow } from "./navigation";
 import { Hand, Game } from "./state";
 import { add, spend } from "./economy";
 import { beds, bonus, unlocked } from "./progression";
 import { distance, disk, key } from "./world";
+export const accepts = (id: string, site: string) =>
+  workers[id]?.station === site || workers[id]?.otherStations?.includes(site);
 export function source(s: Game, id: string, i: number) {
   const site = s.sites[i],
     r = workers[id];
-  if (!site || !r || site.id !== r.station) return;
+  if (!site || !r || !accepts(id, site.id)) return;
   const candidates: Point[] = [];
   disk(site, b.search, (x, z) => {
     const p = { x, z };
@@ -27,9 +30,13 @@ export function source(s: Game, id: string, i: number) {
     );
 }
 export const roomAt = (s: Game, base: number) =>
+  (s.plans.includes("charter") ? 1 : 0) +
   b.stationSlots[s.sites[base].level - 1] -
   s.hands.filter((h) => h.base === base).length;
-export const loadLimit = (h: Hand) => b.load + (h.kit ? b.extraLoad : 0);
+export const loadLimit = (h: Hand, s?: Game) =>
+  (s?.plans.includes("festival") ? field.bonusLoad : 0) +
+  b.load +
+  (h.kit ? b.extraLoad : 0);
 export function outfit(s: Game, i: number) {
   const h = s.hands[i];
   if (!h || h.kit || h.level < 2 || !spend(s, workers[h.id].kit)) return false;
@@ -111,7 +118,7 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
       }
       retry.delete(h);
     }
-    const full = h.load >= Math.min(room, loadLimit(h)) || !h.target;
+    const full = h.load >= Math.min(room, loadLimit(h, s)) || !h.target;
     let plan = routes.get(h);
     if (!plan || plan.sites !== s.sites.length || plan.returning !== full) {
       const path = route(

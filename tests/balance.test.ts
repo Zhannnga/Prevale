@@ -262,7 +262,15 @@ test("delivered output includes depletion, walking, rest and unloading", () => {
       for (const id of lines[type].slice(1, seed === 12 ? 2 : 3))
         assert(craft(base, type, id));
       const auto = structuredClone(base);
-      assert(hire(auto, profession, 2));
+      auto.plans.push("commons");
+      base.plans.push("commons");
+      assert(
+        hire(
+          auto,
+          profession,
+          base.sites.findIndex((t) => t.id === workers[profession].station),
+        ),
+      );
       auto.stock[type] = 0;
       const manual = new Simulation(base),
         worker = new Simulation(auto);

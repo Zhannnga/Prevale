@@ -18,11 +18,15 @@ export function bonus(s: Game, type: Effect) {
 export const capacity = (s: Game) =>
   Math.min(balance.maxPack, item(s, "pack").capacity! + bonus(s, "carry"));
 export const beds = (s: Game) =>
+  Number(s.plans.includes("quarters")) +
   s.sites.reduce((n, t) => {
     const b = buildings[t.id];
     return (
       n +
       b.beds +
+      (s.plans.includes("charter") && ["shed", "hall", "lodge"].includes(t.id)
+        ? 1
+        : 0) +
       (t.level > 1 && b.upgrade.effect === "beds" ? b.upgrade.value : 0)
     );
   }, 0);
@@ -35,6 +39,7 @@ export const seconds = (s: Game, slot: string) =>
   (1 + Math.min(balance.maxGather, bonus(s, "gather")));
 function has(s: Game, id: string) {
   return (
+    s.plans.includes(id) ||
     s.owned.includes(id) ||
     Object.keys(lines).some((slot) =>
       lines[slot].slice(0, tier(s, slot) + 1).includes(id),

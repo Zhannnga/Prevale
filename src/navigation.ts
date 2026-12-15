@@ -1,3 +1,4 @@
+import { landmarks } from "./chapter";
 import { buildings, Point } from "./content";
 import { Game } from "./state";
 import { distance, key, point, tile } from "./world";
@@ -5,7 +6,8 @@ export function open(s: Game, p: Point) {
   const q = point(key(p));
   return (
     s.seen.has(key(p)) &&
-    !tile(s.seed, q.x, q.z).water &&
+    !landmarks[s.finds[key(q)]]?.blocked &&
+    (!tile(s.seed, q.x, q.z).water || s.bridges.includes(key(q))) &&
     s.sites.every((t) => distance(t, p) >= buildings[t.id].radius)
   );
 }
@@ -41,6 +43,17 @@ export function route(
     }
     cuts.sort((u, v) => u - v);
     for (let i = 1; i < cuts.length; i++) {
+      if (Math.abs(cuts[i] - cuts[i - 1]) < 1e-9) {
+        // A route must have a walkable side at a diagonal tile crossing.
+        const x = Math.floor(a.x + (b.x - a.x) * cuts[i]),
+          z = Math.floor(a.z + (b.z - a.z) * cuts[i]);
+        const down = (b.x - a.x) * (b.z - a.z) > 0;
+        if (
+          !open(s, { x, z: down ? z + 1 : z }) &&
+          !open(s, { x: x + 1, z: down ? z : z + 1 })
+        )
+          return false;
+      }
       const t = (cuts[i - 1] + cuts[i]) / 2;
       if (!open(s, { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }))
         return false;
@@ -67,6 +80,13 @@ export function route(
   const queue = [start],
     parent = new Map<Point, Point>(),
     seen = new Set<string>();
+  // From an off-centre gathering position, the first turn in a narrow
+  // surveyed corridor can otherwise clip a fog corner in both directions.
+  const center = point(key(start));
+  if (distance(start, center) > 0 && clear(start, center)) {
+    queue.push(center);
+    parent.set(center, start);
+  }
   for (let i = 0; i < queue.length && i < limit * limit; i++) {
     const p = queue[i],
       q = point(key(p));

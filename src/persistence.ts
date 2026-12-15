@@ -6,6 +6,8 @@ import {
   upgrades,
   workers,
 } from "./content";
+import { landmarks, projects } from "./chapter";
+import { accepts } from "./workers";
 import { Game } from "./state";
 export const slots = [1, 2, 3];
 type Save = Omit<Game, "seen"> & { seen: string[]; version: number };
@@ -41,10 +43,37 @@ export function decode(raw: string): Game {
     for (const h of data.hands) h.rest = 0;
     data.version = 5;
   }
+  if (data.version === 5) {
+    Object.assign(data, {
+      plans: [],
+      worked: [],
+      finds: {},
+      posts: [],
+      bridges: [],
+      resolved: 0,
+      trades: 0,
+      version: 6,
+    });
+  }
+  if (data.version === 6) {
+    data.plans = data.plans.filter((id) => Object.hasOwn(projects, id));
+    const surveyed = new Set(data.seen);
+    const knownTile = (k: string) => /^-?\d+,-?\d+$/.test(k) && surveyed.has(k);
+    data.posts = data.posts.filter(knownTile);
+    data.bridges = data.bridges.filter(knownTile);
+    for (const [k, id] of Object.entries(data.finds))
+      if (!Object.hasOwn(landmarks, id) || !knownTile(k)) delete data.finds[k];
+    if (
+      ![data.resolved, data.trades].every(
+        (n) => Number.isSafeInteger(n) && n >= 0,
+      )
+    )
+      throw Error("Invalid progress");
+  }
   for (const slot of Object.keys(data.gear ?? {}))
     if (!lines[slot]?.includes(data.gear[slot])) delete data.gear[slot];
   if (
-    data.version !== 5 ||
+    data.version !== 6 ||
     !data.gear ||
     !Number.isSafeInteger(data.deliveries) ||
     !Number.isSafeInteger(data.expeditions) ||
@@ -62,7 +91,11 @@ export function decode(raw: string): Game {
   data.sites = original.filter((t) => buildings[t.id]);
   data.hands = data.hands.filter((h) => {
     h.base = data.sites.indexOf(original[h.base]);
-    return workers[h.id] && data.sites[h.base]?.id === workers[h.id].station;
+    return (
+      workers[h.id] &&
+      data.sites[h.base] &&
+      accepts(h.id, data.sites[h.base].id)
+    );
   });
   if (
     !Number.isFinite(data.hero.x + data.hero.z + data.effort) ||
@@ -96,7 +129,7 @@ export class Saves {
   save(i: number, s: Game) {
     this.store.setItem(
       this.key(i),
-      JSON.stringify({ ...s, version: 5, seen: [...s.seen] }),
+      JSON.stringify({ ...s, version: 6, seen: [...s.seen] }),
     );
   }
   remove(i: number) {

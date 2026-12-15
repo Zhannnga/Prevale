@@ -27,7 +27,13 @@ export function valid(s: Game, id: string, p: Point) {
   let ok = true;
   disk(p, b.radius + 0.65, (x, z) => {
     const t = tile(s.seed, x, z);
-    if (t.water || resource(s, { x, z }) || !s.seen.has(key({ x, z })))
+    if (
+      s.finds[key({ x, z })] ||
+      s.posts.includes(key({ x, z })) ||
+      t.water ||
+      resource(s, { x, z }) ||
+      !s.seen.has(key({ x, z }))
+    )
       ok = false;
   });
   return (

@@ -3,6 +3,8 @@ import { route, follow, open } from "./navigation";
 import { disk, key, point, distance, tile } from "./world";
 import { Game } from "./state";
 import { quantity, resource, take, recover } from "./ecology";
+import { field, projects } from "./chapter";
+import { unload } from "./settlement";
 import { travel } from "./exploration";
 import { add, amount } from "./economy";
 import { bonus, capacity, seconds, item } from "./progression";
@@ -30,7 +32,7 @@ export class Simulation {
       q = point(key(p)),
       t = tile(s.seed, q.x, q.z);
     if (!s.seen.has(key(p))) return this.feedback("Unexplored territory");
-    if (t.water) return;
+    if (t.water && !s.bridges.includes(key(q))) return;
     const type = resource(s, q);
     if (type && !quantity(s, q)) return this.feedback("Depleted · Recovering");
     const path = route(s, s.hero, type ? q : p, type ? harvest.approach : 0);
@@ -87,20 +89,20 @@ export class Simulation {
     if (
       this.moving &&
       amount(s.bag) &&
-      s.sites.some((t) => {
-        const def = buildings[t.id],
-          u = def.upgrade;
-        return (
-          distance(h, t) <=
-          def.radius +
-            b.deposit +
-            (t.level > 1 && u.effect === "range" ? u.value : 0)
-        );
-      })
+      (s.posts.some((id) => distance(point(id), h) <= field.reach) ||
+        s.sites.some((t) => {
+          const def = buildings[t.id],
+            u = def.upgrade;
+          return (
+            distance(h, t) <=
+            def.radius +
+              b.deposit +
+              (t.level > 1 && u.effect === "range" ? u.value : 0)
+          );
+        }))
     ) {
-      for (const [id, n] of Object.entries(s.bag)) add(s.stock, id, n);
       this.feedback("Stored +" + amount(s.bag));
-      s.bag = {};
+      unload(s);
     }
     if (this.target && !this.moving && distance(h, this.target) <= b.reach) {
       const room = capacity(s) - amount(s.bag);
@@ -121,6 +123,11 @@ export class Simulation {
           this.changed.add(key(this.target));
           add(s.bag, id, n);
           s.effort++;
+          if (
+            s.worked.length < projects.commons.target &&
+            !s.worked.includes(key(this.target))
+          )
+            s.worked.push(key(this.target));
           this.feedback("+" + n + " " + id);
         }
         this.work = 0;

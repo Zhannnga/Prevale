@@ -1,3 +1,4 @@
+import { landmarks } from "./chapter";
 import * as T from "three";
 import { tier } from "./progression";
 import { packModel, toolModel, actor, Batch, blades, dispose } from "./art";
@@ -169,6 +170,30 @@ export class View {
           ? water
           : z > 3.7 + Math.sin(x * 0.64) * 0.85 &&
             z < 8 + Math.sin(x * 0.65) * 1.3;
+        const id = key({ x, z });
+        if (s?.bridges.includes(id)) {
+          for (let i = -2; i <= 2; i++)
+            batch.box(
+              i % 2 ? 0xbd8246 : 0x986034,
+              0,
+              -0.07,
+              i * 0.2,
+              1,
+              0.14,
+              0.187,
+            );
+          for (const sign of [-1, 1])
+            batch.box(
+              0x65432b,
+              sign * 0.43,
+              0.035,
+              sign * 0.43,
+              0.1,
+              0.27,
+              0.1,
+            );
+          continue;
+        }
         if (river) {
           batch.box(
             r > 0.6 ? 0x30b8dc : 0x37bfdf,
@@ -194,6 +219,20 @@ export class View {
         const road = !s && (z === 2 || (x === 1 && z < 2 && z > -6));
         batch.box(0xb38951, 0, -0.39, 0, 1, 0.5, 1);
         batch.box(road ? 0xecc47a : color, 0, -0.085, 0, 1.001, 0.17, 1.001);
+        if (s && (s.finds[id] || s.posts.includes(id))) {
+          batch.selectable = true;
+          const find = landmarks[s.finds[id]];
+          if (find?.blocked) batch.node("rock", r, 0.9);
+          else {
+            batch.box(0x70452c, 0, 0.25, 0, 0.63, 0.45, 0.52);
+            batch.box(0xd0a05c, 0, 0.49, 0, 0.7, 0.09, 0.57);
+            if (!find) batch.box(0x2963a1, 0, 0.8, 0, 0.85, 0.13, 0.72);
+          }
+          batch.box(0x684126, -0.3, 0.81, 0, 0.065, 1.62, 0.065);
+          batch.box(find?.color ?? 0x207368, -0.06, 1.43, 0, 0.48, 0.32, 0.06);
+          batch.box(0xffdc63, -0.3, 1.66, 0, 0.13, 0.13, 0.13);
+          continue;
+        }
         const field = !s && x >= 3 && x <= 6 && z >= -2 && z <= 1;
         if (field) {
           batch.box(0x975722, 0, 0.04, 0, 0.99, 0.08, 0.99);

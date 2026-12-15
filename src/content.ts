@@ -47,8 +47,7 @@ export const characters: Registry<{ color: number }> = {
   hero: { color: 0x2365ad },
   hand: { color: 0xae482a },
 };
-export const factions: Registry<unknown> = {},
-  encounters: Registry<unknown> = {};
+export const factions: Registry<unknown> = {};
 export type Effect =
   "gather" | "stride" | "carry" | "pace" | "training" | "beds" | "range";
 export type Requirements = {
@@ -260,12 +259,27 @@ export const buildings: Registry<
       text: "Expand unloading by 2.5 tiles and add 280 automatic spaces per resource.",
     },
   },
+  lodge: {
+    name: "Woodland lodge",
+    needs: ["guild"],
+    price: { wood: 165, food: 80, stone: 110 },
+    model: "shed",
+    radius: 1,
+    beds: 1,
+    description: "A compact workplace for a local timber crew.",
+    upgrade: {
+      price: { wood: 125, stone: 110 },
+      effect: "beds",
+      value: 1,
+      text: "One more room and additional workstations.",
+    },
+  },
   hall: {
     name: "Guild hall",
     model: "hall",
     needs: ["home+", "shed"],
-    effort: 760,
-    price: { wood: 220, stone: 130, food: 100 },
+    effort: 640,
+    price: { wood: 165, stone: 95, food: 70 },
     radius: 1.5,
     beds: 0,
     description:
@@ -273,7 +287,7 @@ export const buildings: Registry<
     upgrade: {
       deliveries: 80,
       expeditions: 2,
-      price: { wood: 320, stone: 200, food: 170 },
+      price: { wood: 240, stone: 150, food: 110 },
       effect: "beds",
       value: 2,
       text: "Add two worker rooms.",
@@ -284,15 +298,31 @@ export const workers: Registry<
   Recipe & {
     resource: string;
     station: string;
+    otherStations?: string[];
     character: string;
     training: Goods;
     kit: Goods;
     workFactor: number;
   }
 > = {
+  gleaner: {
+    name: "Forager",
+    needs: ["commons", "shed+"],
+    expeditions: 2,
+    deliveries: 48,
+    price: { food: 135, wood: 185, stone: 125 },
+    resource: "food",
+    station: "shed",
+    character: "hand",
+    description: "Gathers fruit around this storehouse.",
+    training: { stone: 100, food: 90 },
+    kit: { wood: 120, food: 120 },
+    workFactor: 1.08,
+  },
   forester: {
     name: "Forester",
-    price: { wood: 275, food: 275, stone: 160 },
+    otherStations: ["lodge"],
+    price: { wood: 175, food: 158, stone: 110 },
     resource: "wood",
     station: "hall",
     character: "hand",
@@ -340,9 +370,9 @@ export const harvest = {
 };
 export const survey = {
   needs: ["basket", "home+"],
-  any: ["ironAxe", "ironPick", "ironSickle"],
-  effort: 590,
-  price: { food: 145, stone: 90, wood: 125 },
+  any: ["broadAxe", "bronzePick", "sickle"],
+  effort: 340,
+  price: { food: 92, stone: 52, wood: 78 },
   supplies: { food: 14, wood: 6 },
   upgrade: { food: 180, wood: 210, stone: 110 },
   speed: 3,

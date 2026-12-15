@@ -1,19 +1,54 @@
 import "./style.css";
+import {
+  progress,
+  approachFind,
+  resolve,
+  trade,
+  passage,
+  relay,
+  complete,
+  bridge,
+} from "./settlement";
+import { projects, field } from "./chapter";
+import { key, point, distance } from "./world";
+
 import { recruit, send, equip } from "./exploration";
 import { quantity } from "./ecology";
-let ordering = false;
-import { balance, buildings, difficulties, Point } from "./content";
+
+import {
+  balance,
+  buildings,
+  difficulties,
+  Point,
+  survey,
+  workers,
+} from "./content";
 import { build, improve, valid } from "./construction";
-import { amount } from "./economy";
+import { amount, price } from "./economy";
 import { Input } from "./input";
 import { Saves } from "./persistence";
-import { buy, capacity, craft } from "./progression";
+import { unlocked, buy, capacity, craft } from "./progression";
 import { View } from "./render";
 import { Simulation } from "./simulation";
 import { create, Game } from "./state";
 import { button, counters, drawer, hud, menu, message } from "./ui";
-import { hire, source, train, outfit } from "./workers";
-import { distance } from "./world";
+import { accepts, hire, source, train, outfit } from "./workers";
+let ordering = false,
+  crossing = false,
+  visiting = "",
+  panelHTML = "";
+function choices(s: Game) {
+  return {
+    build: Object.values(buildings).filter((b) => unlocked(s, b)).length,
+    crew:
+      Number(unlocked(s, survey)) +
+      Object.entries(workers).filter(
+        ([id, r]) => unlocked(s, r) && s.sites.some((t) => accepts(id, t.id)),
+      ).length,
+  };
+}
+let known: ReturnType<typeof choices>;
+
 const main = document.querySelector("main")!,
   aside = document.querySelector("aside")!;
 const saves = new Saves(localStorage),
@@ -54,6 +89,7 @@ function home() {
   dirty = true;
 }
 function start(s: Game) {
+  known = choices(s);
   sim = new Simulation(s, notify);
   view.reset(sim);
   input.reset();
@@ -66,6 +102,32 @@ function update() {
   const bar = main.querySelector(".bar")!,
     hint = main.querySelector(".hint")!;
 
+  const goals = Object.entries(projects).filter(
+    ([id, p]) => !s.plans.includes(id) && unlocked(s, p),
+  );
+  const ready = goals.some(([id, p]) => progress(s, id) >= p.target);
+  const current = choices(s);
+  for (const id of ["build", "crew"] as const) {
+    if (page === id) known[id] = current[id];
+    const button = main.querySelector('[data-id="' + id + '"]');
+    if (button && current[id] > known[id])
+      button.textContent = (id === "build" ? "Build" : "Workers") + " •";
+  }
+  if (["book", "crew", "settlement", "build", "site"].includes(page)) {
+    const panel = main.querySelector<HTMLElement>(".drawer")!;
+    const next = drawer(s, page);
+    if (panelHTML !== next) {
+      const top = panel.scrollTop;
+      const expanded = panel.querySelector("details")?.open;
+      panel.outerHTML = next;
+      const replacement = main.querySelector<HTMLElement>(".drawer")!;
+      const details = replacement.querySelector("details");
+      if (details && expanded) details.open = true;
+      replacement.scrollTop = top;
+      panelHTML = next;
+      bar.removeAttribute("data-cache");
+    }
+  }
   const html = counters(s);
   if (bar.getAttribute("data-cache") !== html) {
     for (const el of main.querySelectorAll<HTMLElement>("[data-good]")) {
@@ -76,37 +138,48 @@ function update() {
     bar.innerHTML = html;
     bar.setAttribute("data-cache", html);
   }
-  hint.textContent = ordering
-    ? "Click fog next to reachable land · Esc to cancel"
-    : placing
-      ? "Click to build · Esc to cancel"
-      : sim.path.length
-        ? "Walking · WASD to take control"
-        : sim.target
-          ? "Gathering · " +
-            Math.floor((sim.work / balance.work) * 100) +
-            "% · " +
-            quantity(s, sim.target) +
-            " left · Walk to stop"
-          : amount(s.bag) >= capacity(s)
-            ? "Pack full · Walk to a building to unload"
-            : !input.follow
-              ? "F · Return to character"
-              : s.effort < 4
-                ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Pinch or +/− to zoom"
-                : "E · Gather nearby    ｜    Right drag · Pan    ｜    Esc · Pause";
+  const book = main.querySelector('[data-id="book"]');
+  if (book)
+    book.textContent =
+      ready || Object.keys(s.finds).length ? "Journal •" : "Journal";
+  hint.textContent = crossing
+    ? "Click surveyed water next to you · Esc to cancel"
+    : ordering
+      ? "Click fog next to reachable land · Esc to cancel"
+      : placing
+        ? "Click to build · Esc to cancel"
+        : sim.path.length
+          ? "Walking · WASD to take control"
+          : sim.target
+            ? "Gathering · " +
+              Math.floor((sim.work / balance.work) * 100) +
+              "% · " +
+              quantity(s, sim.target) +
+              " left · Walk to stop"
+            : amount(s.bag) >= capacity(s)
+              ? "Pack full · Walk to a building to unload"
+              : !input.follow
+                ? "F · Return to character"
+                : s.effort < 4
+                  ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Pinch or +/− to zoom"
+                  : "E · Gather nearby    ｜    Journal · Projects    ｜    Esc · Pause";
 }
 function show(name = "") {
+  visiting = "";
+  crossing = false;
   ordering = false;
   paused = false;
   page = name;
   placing = "";
   view.ghost();
-  main.innerHTML = hud() + (page ? drawer(sim!.s, page) : "");
+  panelHTML = page ? drawer(sim!.s, page) : "";
+  main.innerHTML = hud(sim!.s) + panelHTML;
   update();
   dirty = true;
 }
 function pause() {
+  visiting = "";
+  crossing = false;
   ordering = false;
   paused = true;
   input.keys.clear();
@@ -146,6 +219,14 @@ const input = new Input(
       save();
       return;
     }
+    if (crossing) {
+      if (!bridge(s, p))
+        return notify("Stand beside surveyed water with enough supplies");
+      sim!.changed.add(key(p));
+      show();
+      save();
+      return;
+    }
     if (placing) {
       if (!valid(s, placing, p)) return notify("Choose clear, explored ground");
       if (!build(s, placing, p)) return notify("Insufficient stored resources");
@@ -154,6 +235,8 @@ const input = new Input(
       save();
       return;
     }
+    visiting = "";
+    if (s.finds[key(p)]) return visit(key(p));
     const index = s.sites.findIndex(
       (t) => distance(t, p) < buildings[t.id].radius,
     );
@@ -170,15 +253,28 @@ const input = new Input(
   (k) => {
     if (!sim) return;
     if (k === "escape") {
-      if (paused || page || placing || ordering) show();
+      if (paused || page || placing || ordering || crossing || visiting) show();
       else pause();
     }
     if (paused) return;
     if (k === "f") input.follow = true;
-    if (k === "e") sim.nearest();
+    if (k === "e") {
+      visiting = "";
+      sim.nearest();
+    }
   },
-  () => !placing && !ordering,
+  () => !placing && !ordering && !crossing,
 );
+function visit(id: string) {
+  if (!sim) return;
+  const path = approachFind(sim.s, id);
+  if (!path) return notify("No clear path");
+  sim.stop();
+  show();
+  input.follow = true;
+  visiting = id;
+  sim.path = path;
+}
 main.onclick = (e) => {
   const target = (e.target as HTMLElement).closest("button");
   if (!target) return;
@@ -259,6 +355,45 @@ main.onclick = (e) => {
   }
   if (["build", "book", "crew", "upgrade", "gear", "settlement"].includes(id))
     return show(id === page && !target.closest("nav") ? "" : id);
+  if (id === "visit") return visit(arg);
+  if (id === "cross") {
+    show();
+    sim.stop();
+    crossing = true;
+    return;
+  }
+  if (id === "relay") {
+    if (!relay(s))
+      return notify(
+        "Load the pack and store " + price(s, field.relay).food + " food first",
+      );
+    save();
+    notify("Pack delivered");
+    return;
+  }
+  if (["resolve", "complete", "trade", "passage"].includes(id)) {
+    const ok =
+      id === "resolve"
+        ? resolve(s, arg, n)
+        : id === "complete"
+          ? complete(s, arg)
+          : id === "trade"
+            ? trade(s, arg, n)
+            : passage(s, arg);
+    if (!ok) return notify("Check location, requirements and supplies");
+    if (id === "resolve") {
+      sim.changed.add(arg);
+      sim.stop();
+    }
+    if (id === "passage") {
+      sim.stop();
+      input.follow = true;
+      show();
+    } else show("book");
+    save();
+    notify("Completed");
+    return;
+  }
   if (id === "order" && s.scout && !s.trip) {
     show();
     sim.stop();
@@ -328,9 +463,14 @@ function frame(now: number) {
   const dt = Math.min((now - last) / 1000, 0.09);
   last = now;
   if (sim && !paused) {
-    const status = sim.s.trip?.returning;
-    sim.tick(dt, input.direction(dt));
-    if (page === "crew" && status !== sim.s.trip?.returning) show(page);
+    const dir = input.direction(dt);
+    if (dir.x || dir.z) visiting = "";
+    sim.tick(dt, dir);
+    if (visiting && !sim.path.length) {
+      if (distance(sim.s.hero, point(visiting)) <= field.reach) show("book");
+      visiting = "";
+    }
+
     input.updateCamera(dt, sim.s.hero);
     if (now - ui > 100) {
       update();

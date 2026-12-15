@@ -8,6 +8,9 @@ import {
   upgrades,
   workers,
 } from "./content";
+import { journal } from "./journal";
+import { field } from "./chapter";
+import { accepts } from "./workers";
 import { workshop } from "./workshop";
 import { amount, price } from "./economy";
 import { storageLimit, loadLimit, roomAt } from "./workers";
@@ -85,7 +88,7 @@ export function counters(s: Game) {
     "</b>"
   );
 }
-export function hud() {
+export function hud(s: Game) {
   return (
     '<div class="top"><div class="bar"></div>' +
     button("pause", "Ⅱ", "action") +
@@ -94,7 +97,10 @@ export function hud() {
       ["build", "Build"],
       ["upgrade", "Upgrades"],
       ["crew", "Workers"],
-      ["book", "Journal"],
+      ["book", Object.keys(s.finds).length ? "Journal •" : "Journal"],
+      ...(s.plans.includes("relay")
+        ? [["relay", "Send pack · " + price(s, field.relay).food + " food"]]
+        : []),
       ["focus", "◎ Follow [F]"],
     ]
       .map(([id, label]) => button(id, label, "action"))
@@ -147,9 +153,18 @@ export function drawer(s: Game, page: string) {
       )
       .join("");
   }
+  if (page === "build" && s.plans.includes("ferry"))
+    body += entry(
+      "Footbridge",
+      "Stand by the shore. Place one span per surveyed water tile.",
+      field.bridge,
+      "cross",
+      "Place span",
+    );
   if (page === "book") {
     title = "Field journal";
     body =
+      journal(s, entry, button) +
       "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Walk to stop. Bring your pack to a building. Supplies are finite. Leave depleted sites to recover while you work elsewhere. Only surveyed ground is accessible.</p><p>Pan with two fingers, right drag or arrows. Zoom with a pinch, mouse wheel or +/−. F follows your character. Click a building to improve it.</p>" +
       list
         .map(([, r]) =>
@@ -277,7 +292,7 @@ export function drawer(s: Game, page: string) {
     }
     s.sites.forEach((t, i) => {
       for (const [id, r] of Object.entries(workers))
-        if (t.id === r.station && unlocked(s, r))
+        if (accepts(id, t.id) && unlocked(s, r))
           body += entry(
             r.name + " · Site " + (i + 1),
             r.description +
@@ -295,7 +310,7 @@ export function drawer(s: Game, page: string) {
       body += entry(
         def.name + " #" + (i + 1),
         "Load " +
-          loadLimit(h) +
+          loadLimit(h, s) +
           " · " +
           (action === "train"
             ? "Training adds " +

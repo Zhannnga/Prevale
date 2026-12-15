@@ -144,11 +144,17 @@ try {
     const g = JSON.parse(localStorage["kingdom.world.1"]);
     g.hero = { x: 0, z: 2 };
     g.effort = 2000;
+    g.worked = ["3,1", "-3,1", "1,3", "-2,-3", "2,-3"];
     g.sites[0].level = 2;
     g.stock = { wood: 500, stone: 500, food: 500 };
     localStorage["kingdom.world.1"] = JSON.stringify(g);
   });
   await click("load:1");
+  await click("crew");
+  await click("book");
+  await click("complete:commons");
+  assert((await readWorld()).plans.includes("commons"));
+  assert.equal(await p.locator('[data-id="complete:commons"]').count(), 0);
   await click("crew");
   await click("scout");
   await click("order");
@@ -170,6 +176,7 @@ try {
   await click("exit");
   await p.evaluate(() => {
     const world = JSON.parse(localStorage["kingdom.world.1"]);
+    world.finds["-4,2"] = "tower";
     world.sites.push({ id: "hall", level: 1, x: -4, z: -2 });
     world.stock = { wood: 2000, food: 2000, stone: 2000 };
     localStorage["kingdom.world.1"] = JSON.stringify(world);
@@ -180,6 +187,13 @@ try {
   await click("train:0");
   await click("outfit:0");
   assert((await readWorld()).hands[0].kit);
+  await click("book");
+  await p.locator("details summary").click();
+  await click("visit:-4,2");
+  await click("resolve:-4,2:post");
+  const restored = await readWorld();
+  assert(restored.posts.includes("-4,2") && !restored.finds["-4,2"]);
+  assert(restored.plans.includes("commons"));
   assert.equal(errors.length, 0);
 } finally {
   await browser.close();

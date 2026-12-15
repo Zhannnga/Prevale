@@ -1,4 +1,6 @@
-import { disk, key, point } from "./world";
+import { findChance, findsOrder, landmarks } from "./chapter";
+import { resource } from "./ecology";
+import { disk, key, point, hash } from "./world";
 import { balance, Point, survey } from "./content";
 import type { Game } from "./state";
 import { open, route, follow } from "./navigation";
@@ -55,6 +57,7 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
   }
   // Survey from the last reachable tile. Only expand through adjoining fog.
   const queue = [t.destination];
+  const fresh: Point[] = [];
   let left = survey.counts[s.scout - 1];
   while (queue.length && left > 0) {
     const next = queue.shift()!,
@@ -62,10 +65,24 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
     if (s.seen.has(id)) continue;
     s.seen.add(id);
     left--;
-    if (open(s, next)) queue.push(...neighbors(next));
+    if (open(s, next)) {
+      if (!resource(s, next)) fresh.push(next);
+      queue.push(...neighbors(next));
+    }
   }
+  // Only place an encounter on ground actually surveyed in this trip.
+  const count = s.resolved + Object.keys(s.finds).length;
+  if (
+    fresh.length &&
+    (count < 2 ||
+      hash(s.seed + 91, t.destination.x, t.destination.z) < findChance)
+  ) {
+    const type = findsOrder[count % findsOrder.length];
+    const p = fresh[0];
+    s.finds[key(p)] = type;
+    feedback(landmarks[type].name + " · See journal");
+  } else feedback("Survey complete · Returning");
   t.path = t.back;
   t.back = [];
   t.returning = true;
-  feedback("Survey complete · Returning");
 }

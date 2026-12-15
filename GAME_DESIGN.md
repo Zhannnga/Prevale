@@ -1,4 +1,4 @@
-# Kingdom Ascension · Phase 2B
+# Kingdom Ascension · Phase 2C
 
 A single-player medieval fantasy exploration and progression game in one continuous world. The player begins at a modest farmhouse with basic tools and scarce goods. Growth should feel personal. Keep management light and avoid combat systems, late-game expansion and additional civilizations in this phase.
 
@@ -10,7 +10,7 @@ Automation is earned. Aim for roughly 20–40 minutes of ordinary active play to
 
 ## Exploration and presentation
 
-Use seeded chunks, varied landscapes and persistent fog. Ordinary movement stays on surveyed land. Only a deliberate, provisioned expedition may reveal a small contiguous patch of frontier. Keep the journal limited to discovered buildings, their functions, capacities, improvements and qualitative environmental relationships. Show physical placement validity only. Leave strategic optimization to experimentation.
+Use seeded chunks, varied landscapes and persistent fog. Ordinary movement stays on surveyed land. Only a deliberate, provisioned expedition may reveal a small contiguous patch of frontier. Use the journal for current objectives, surveyed sites, discovered buildings, their functions, capacities, improvements and qualitative environmental relationships. Show physical placement validity only. Leave strategic optimization to experimentation.
 
 Fill the viewport with a sunny orthographic low-poly world. Layer green pines, yellow grasses, timber frames, red and blue roofs, pale stone and clear blue water. Keep overlays compact. Avoid grim, muddy, neon or futuristic styling.
 
@@ -37,3 +37,9 @@ Professions develop separately. Rooms, workstations, trip size, work rate and ne
 Keep crafting separate from permanent skills. Each resource uses its own tool line. Backpacks improve independently. Show the equipped item and only its accessible successor with effective stats and material costs. Early crafts should change play within minutes. Retain continuous gathering and synchronize tool actions and feedback with actual harvests.
 
 Compare worker deliveries against equipped personal output over equal play windows including travel, unloading, recovery and rest. Aim for roughly 30–50% for one new specialist. Storehouses expand automatic stock limits. Manual deliveries remain possible at the limit. Keep further economic growth tied to settlement and exploration milestones.
+
+## Early settlement pacing
+
+Target one to two hours of varied early play. Let active objectives overlap with gathering, construction, exploration and personal development. Show progress and costs as choices become available. Keep later branches hidden. Favor useful changes to what the player can do, with local opportunities for reinvestment and tradeoffs between immediate supplies and persistent benefits.
+
+Compare multiple starting strategies in half-hour windows. Track the share of time spent gathering, the variety of decisions, shortages and the shift toward independent production. Scripted play is a pacing check. Validate enjoyment separately with human playtests.
