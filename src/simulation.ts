@@ -2,7 +2,7 @@ import { balance as b, harvest, buildings, Point } from "./content";
 import { route, follow, open } from "./navigation";
 import { disk, key, point, distance, tile } from "./world";
 import { Game } from "./state";
-import { quantity, resource, take, recover } from "./ecology";
+import { quantity, resource, take, recover, patch } from "./ecology";
 import { field, projects } from "./chapter";
 import { unload } from "./settlement";
 import { travel } from "./exploration";
@@ -13,7 +13,31 @@ export class Simulation {
   changed = new Set<string>();
   target?: Point;
   path: Point[] = [];
-  impact?: Point & { type: string };
+  impact?: Point & { type: string; amount: number; strong: boolean };
+  private strikeTime = 0;
+  get ready() {
+    return this.s.focus >= harvest.focus && !this.strikeTime;
+  }
+  get phase() {
+    return this.strikeTime
+      ? 1 - this.strikeTime / harvest.strike
+      : this.work / b.work;
+  }
+  private strike() {
+    const p = this.target;
+    if (
+      !p ||
+      this.path.length ||
+      distance(this.s.hero, p) > b.reach ||
+      this.strikeTime
+    )
+      return;
+    if (!this.ready)
+      return this.feedback(
+        "Gathering · Focus " + this.s.focus + "/" + harvest.focus,
+      );
+    this.strikeTime = harvest.strike;
+  }
   work = 0;
   moving = false;
   private blocked = false;
@@ -22,11 +46,13 @@ export class Simulation {
     public feedback = (message: string) => {},
   ) {}
   stop() {
+    this.strikeTime = 0;
     this.path = [];
     this.target = undefined;
     this.work = 0;
   }
   select(p: Point) {
+    if (this.target && key(this.target) === key(p)) return this.strike();
     this.stop();
     const s = this.s,
       q = point(key(p)),
@@ -41,9 +67,13 @@ export class Simulation {
       return;
     }
     this.path = path;
-    if (type) this.target = q;
+    if (type) {
+      this.target = q;
+      this.feedback(patch(s, q)!.detail + " · " + quantity(s, q) + " left");
+    }
   }
   nearest() {
+    if (this.target) return this.strike();
     const p = this.s.hero;
     let best = b.reach;
     disk(p, b.reach, (x, z) => {
@@ -111,31 +141,49 @@ export class Simulation {
         this.stop();
         return;
       }
-      const id = resource(s, this.target);
-      if ((this.work += (dt * b.work) / seconds(s, id)) >= b.work) {
-        const n = take(
-          s,
-          this.target,
-          Math.min(room, b.maxYield, item(s, id).yield ?? 1),
-        );
-        if (n) {
-          this.impact = { ...this.target, type: id };
-          this.changed.add(key(this.target));
-          add(s.bag, id, n);
-          s.effort++;
-          if (
-            s.worked.length < projects.commons.target &&
-            !s.worked.includes(key(this.target))
-          )
-            s.worked.push(key(this.target));
-          this.feedback("+" + n + " " + id);
-        }
-        this.work = 0;
-        if (!quantity(s, this.target)) {
-          this.stop();
-          this.feedback((n ? "+" + n + " " + id + " · " : "") + "Depleted");
-        }
+      const target = this.target,
+        k = key(target),
+        id = resource(s, target);
+      if (!quantity(s, target)) {
+        this.stop();
+        return this.feedback("Depleted · Recovering");
       }
+      // Preserve the automatic swing and spend focus only on a successful hit.
+      const strong = this.strikeTime > 0;
+      if (strong) {
+        this.strikeTime = Math.max(0, this.strikeTime - dt);
+        if (this.strikeTime) return;
+      } else {
+        const duration = s.nodes[k] ? seconds(s, id) : harvest.opening;
+        this.work += (dt * b.work) / duration;
+        if (this.work < b.work) return;
+        this.work = 0;
+      }
+      const n = take(
+        s,
+        target,
+        Math.min(room, b.maxYield, item(s, id).yield ?? 1),
+      );
+      if (!n) return;
+      s.focus = strong
+        ? 0
+        : Math.min(harvest.focus, s.focus + patch(s, target)!.charge);
+      this.impact = { ...target, type: id, amount: n, strong };
+      this.changed.add(k);
+      add(s.bag, id, n);
+      s.effort++;
+      if (s.worked.length < projects.commons.target && !s.worked.includes(k))
+        s.worked.push(k);
+      const depleted = !quantity(s, target);
+      this.feedback(
+        (strong ? "Extra strike · " : "") +
+          "+" +
+          n +
+          " " +
+          id +
+          (depleted ? " · Depleted" : room === n ? " · Pack full" : ""),
+      );
+      if (depleted || room === n) this.stop();
     }
   }
 }

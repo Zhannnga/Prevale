@@ -291,10 +291,10 @@ export const buildings: Registry<
     description:
       "Your home and first drop-off. Walk close to any building to unload.",
     upgrade: {
-      price: { wood: 90, stone: 60, food: 30 },
+      price: { wood: 72, stone: 46, food: 26 },
       effect: "beds",
       value: 1,
-      text: "Add a room for one worker.",
+      text: "Add a worker room. An improved gathering tool helps attract a local hire.",
     },
   },
   shed: {
@@ -391,7 +391,7 @@ export const workers: Registry<
     deliveries: 60,
     expeditions: 1,
     kit: { wood: 140, stone: 100, food: 90 },
-    workFactor: 0.95,
+    workFactor: 0.85,
     price: { wood: 380, food: 310, stone: 210 },
     resource: "stone",
     station: "hall",
@@ -414,7 +414,42 @@ export const ecology: Registry<{ capacity: number; recovery: number }> = {
   stone: { capacity: 36, recovery: 126 },
   food: { capacity: 20, recovery: 58 },
 };
+// A household can take on one local hand before it can staff workplaces.
+export const household = {
+  profession: "forester",
+  station: "home",
+  needs: ["home+"],
+  any: ["broadAxe", "bronzePick", "sickle"],
+  price: { wood: 48, food: 42, stone: 28 },
+  workFactor: 1.28,
+};
+export const patches = [
+  {
+    detail: "More supplies",
+    capacity: 1.25,
+    recovery: 1,
+    charge: 1,
+    color: 0xffd363,
+  },
+  {
+    detail: "Recovers faster",
+    capacity: 1,
+    recovery: 0.7,
+    charge: 1,
+    color: 0x99e7a2,
+  },
+  {
+    detail: "Double focus",
+    capacity: 1,
+    recovery: 1,
+    charge: 2,
+    color: 0x90def0,
+  },
+];
 export const harvest = {
+  focus: 5,
+  opening: 0.22,
+  strike: 0.18,
   jitter: 0.3,
   stages: 3,
   approach: 1.04,

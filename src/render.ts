@@ -10,8 +10,9 @@ import {
   resources,
   workers,
 } from "./content";
-import { survey, harvest, ecology } from "./content";
-import { resource, stage } from "./ecology";
+import { workTime } from "./workers";
+import { survey, harvest } from "./content";
+import { resource, stage, patch, supply } from "./ecology";
 import { chunk, key, tile, point } from "./world";
 import { Simulation } from "./simulation";
 import { valid } from "./construction";
@@ -23,6 +24,8 @@ export class View {
     12,
   );
   private burst = -Infinity;
+  private gain = document.createElement("span");
+  private screen = new T.Vector3();
   renderer = new T.WebGLRenderer({
     canvas: document.querySelector("canvas")!,
     antialias: true,
@@ -90,6 +93,9 @@ export class View {
   sim?: Simulation;
   quality = true;
   constructor() {
+    this.gain.className = "harvest-gain";
+    this.gain.hidden = true;
+    document.body.append(this.gain);
     this.scene.add(this.chips);
     this.chips.frustumCulled = false;
     this.chips.visible = false;
@@ -130,6 +136,7 @@ export class View {
     this.renderer.setSize(innerWidth, innerHeight);
   }
   reset(sim?: Simulation) {
+    this.gain.hidden = true;
     this.burst = -Infinity;
     this.sim = sim;
     this.seen = -1;
@@ -279,7 +286,21 @@ export class View {
           batch.selectable = true;
           const dep = s.nodes[key({ x, z })];
           const model = resources[node].model;
-          const ratio = dep ? dep.left / ecology[node].capacity : 1;
+          const ratio = dep ? dep.left / supply(s, { x, z }) : 1;
+          if (ratio > 0) {
+            const accent = patch(s, { x, z })!.color;
+            for (const sign of [-1, 1])
+              batch.box(
+                accent,
+                sign * 0.14,
+                0.09,
+                0.39,
+                0.14,
+                0.1,
+                0.12,
+                sign * 0.35,
+              );
+          }
           if (dep && !dep.left) {
             const growth = stage(dep) / harvest.stages;
             if (model === "pine" && !growth)
@@ -430,9 +451,18 @@ export class View {
     const hit = this.sim?.impact;
     if (hit && this.sim) {
       this.burst = time;
+      this.gain.textContent =
+        (hit.strong ? "✦ " : "") +
+        "+" +
+        hit.amount +
+        " " +
+        resources[hit.type].label;
+      this.gain.style.color = hit.strong ? "#ffdc6b" : "#fff7d9";
       this.sim.impact = undefined;
       this.chips.position.set(hit.x, hit.type === "wood" ? 0.78 : 0.45, hit.z);
-      this.chips.scale.set(1, hit.type === "wood" ? 1.25 : 1, 1);
+      this.chips.scale.setScalar(hit.strong ? 1.45 : 1);
+      if (hit.type === "wood") this.chips.scale.y *= 1.25;
+      this.chips.userData.strong = hit.strong;
       this.chips.userData.type = hit.type;
       const tint = new T.Color(resources[hit.type].color);
       for (let i = 0; i < this.chips.count; i++)
@@ -443,6 +473,19 @@ export class View {
       this.chips.instanceColor!.needsUpdate = true;
     }
     const age = time - this.burst;
+    this.gain.hidden = age > 0.84;
+    if (!this.gain.hidden) {
+      const pos = this.screen.copy(this.chips.position);
+      pos.y += 1.05;
+      pos.project(cam);
+      this.gain.style.transform =
+        "translate(-50%,-100%) translate(" +
+        ((pos.x + 1) * innerWidth) / 2 +
+        "px," +
+        (((1 - pos.y) * innerHeight) / 2 - 16 - age * 34) +
+        "px)";
+      this.gain.style.opacity = String(Math.min(1, (0.84 - age) * 4));
+    }
     this.chips.visible = age < 0.52;
     if (this.chips.visible) {
       const obj = new T.Object3D(),
@@ -468,6 +511,12 @@ export class View {
     }
     this.marker.visible = !!s;
     this.ring.visible = !!this.sim?.target;
+    if (this.sim?.target) {
+      this.ring.material.color.setHex(this.sim.ready ? 0xffbe32 : 0xfff3a1);
+      this.ring.scale.setScalar(
+        this.sim.ready ? 1.08 + 0.08 * Math.sin(time * 7) : 1,
+      );
+    }
     if (this.sim?.target)
       this.ring.position.set(this.sim.target.x, 0.045, this.sim.target.z);
     if (s) {
@@ -505,14 +554,19 @@ export class View {
           dz = p.z - g.position.z,
           moving = Math.hypot(dx, dz) > 0.0001;
         if (moving) g.rotation.y = Math.atan2(dx, dz);
-        const work = i ? s.hands[i - 1].work : this.sim!.work;
+        const contact = !i && !moving && age < 0.18;
+        const work = i ? s.hands[i - 1].work : contact ? 1 : this.sim!.phase;
         g.position.set(
           p.x,
           moving ? Math.abs(Math.sin(time * 10)) * 0.11 : 0,
           p.z,
         );
 
-        const focus = i ? s.hands[i - 1].target : this.sim!.target;
+        const focus = i
+          ? s.hands[i - 1].target
+          : contact
+            ? this.chips.position
+            : this.sim!.target;
         if (work && focus)
           g.rotation.y = Math.atan2(focus.x - p.x, focus.z - p.z);
         const tool = g.getObjectByName("tool")!,
@@ -538,13 +592,24 @@ export class View {
           tool.add(toolModel(slot, rank));
           tool.userData.model = slot + rank;
         }
-        const phase =
-          work /
-          (i ? b.workerWork * workers[s.hands[i - 1].id].workFactor : b.work);
-        const swing = Math.sin(phase * Math.PI) ** 2;
-        g.rotation.x = work ? 0.19 * (1 - swing) : 0;
-        g.rotation.z =
-          work && slot === "food" ? Math.sin(phase * 2 * Math.PI) * 0.24 : 0;
+        const phase = i ? work / workTime(s, s.hands[i - 1]) : work;
+        // Raise, then accelerate into contact at the resource tick.
+        const lift = slot === "stone" ? 0.76 : slot === "food" ? 0.48 : 0.62;
+        const swing =
+          phase < lift
+            ? Math.sin(((phase / lift) * Math.PI) / 2)
+            : 1 - ((phase - lift) / (1 - lift)) ** 2;
+        const recoil =
+          !i && work && age < 0.18
+            ? (1 - age / 0.18) * (this.chips.userData.strong ? 1.5 : 1)
+            : 0;
+        g.rotation.x = work ? 0.19 * (1 - swing) + recoil * 0.14 : 0;
+        g.rotation.z = work
+          ? (slot === "food" ? 0.32 : slot === "wood" ? 0.16 : 0.04) *
+            Math.sin(phase * 2 * Math.PI)
+          : 0;
+        tool.rotation.y = work && slot === "food" ? (swing - 0.5) * 1.3 : 0;
+        tool.rotation.z = work && slot === "wood" ? 0.45 * swing : 0;
         g.children
           .slice(1, 3)
           .forEach(

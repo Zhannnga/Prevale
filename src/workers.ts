@@ -1,4 +1,11 @@
-import { balance as b, buildings, harvest, Point, workers } from "./content";
+import {
+  balance as b,
+  buildings,
+  harvest,
+  household,
+  Point,
+  workers,
+} from "./content";
 import { field } from "./chapter";
 import { take, resource, quantity } from "./ecology";
 import { route, follow } from "./navigation";
@@ -7,7 +14,27 @@ import { add, spend } from "./economy";
 import { beds, bonus, unlocked } from "./progression";
 import { distance, disk, key } from "./world";
 export const accepts = (id: string, site: string) =>
-  workers[id]?.station === site || workers[id]?.otherStations?.includes(site);
+  (id === household.profession && site === household.station) ||
+  workers[id]?.station === site ||
+  workers[id]?.otherStations?.includes(site);
+export function offer(s: Game, id: string, base: number) {
+  const site = s.sites[base],
+    worker = workers[id];
+  if (!site || !worker || !accepts(id, site.id)) return;
+  if (site.id === household.station)
+    return !s.hands.length && unlocked(s, household)
+      ? household.price
+      : undefined;
+  return unlocked(s, worker) ? worker.price : undefined;
+}
+export function workTime(s: Game, h: Hand) {
+  return (
+    b.workerWork *
+    (s.sites[h.base].id === household.station
+      ? household.workFactor
+      : workers[h.id].workFactor)
+  );
+}
 export function source(s: Game, id: string, i: number) {
   const site = s.sites[i],
     r = workers[id];
@@ -44,14 +71,14 @@ export function outfit(s: Game, i: number) {
   return true;
 }
 export function hire(s: Game, id: string, base: number) {
-  const r = workers[id],
+  const cost = offer(s, id, base),
     target = source(s, id, base);
   if (
     !target ||
     roomAt(s, base) <= 0 ||
-    !unlocked(s, r) ||
+    !cost ||
     s.hands.length >= beds(s) ||
-    !spend(s, r.price)
+    !spend(s, cost)
   )
     return false;
   const { x, z } = s.sites[base];
@@ -149,7 +176,7 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
     } else if (
       (h.work +=
         dt * (1 + bonus(s, "training") + (h.level - 1) * b.trainedRate)) >=
-      b.workerWork * workers[h.id].workFactor
+      workTime(s, h)
     ) {
       h.work = 0;
       h.load += take(s, h.target!, 1);

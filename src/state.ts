@@ -37,6 +37,7 @@ export function create(seed: number, difficulty = "standard") {
     ) as Goods,
     bag: {} as Goods,
     effort: 0,
+    focus: 0,
     deliveries: 0,
     expeditions: 0,
     sites: [{ x: 0, z: 0, id: "home", level: 1 }] as Site[],

@@ -1,5 +1,5 @@
 import { field } from "./chapter";
-import { ecology, harvest, Point } from "./content";
+import { ecology, harvest, patches, Point } from "./content";
 import type { Game } from "./state";
 import { hash, key, point, tile } from "./world";
 
@@ -10,9 +10,19 @@ export function resource(s: Game, p: Point) {
   const q = point(id);
   return s.plants[id] ?? tile(s.seed, q.x, q.z).node;
 }
+// Traits are derived only for known resource tiles, including restored plots.
+export function patch(s: Game, p: Point) {
+  if (!resource(s, p)) return;
+  const q = point(key(p));
+  return patches[Math.floor(hash(s.seed + 407, q.x, q.z) * patches.length)];
+}
+export function supply(s: Game, p: Point) {
+  const type = resource(s, p);
+  return type ? Math.round(ecology[type].capacity * patch(s, p)!.capacity) : 0;
+}
 export function quantity(s: Game, p: Point) {
   const type = resource(s, p);
-  return type ? (s.nodes[key(p)]?.left ?? ecology[type].capacity) : 0;
+  return type ? (s.nodes[key(p)]?.left ?? supply(s, p)) : 0;
 }
 export function take(s: Game, p: Point, request: number) {
   const id = key(p),
@@ -24,7 +34,9 @@ export function take(s: Game, p: Point, request: number) {
   const def = ecology[type],
     q = point(id);
   const duration =
-    def.recovery * (1 + harvest.jitter * hash(s.seed + 123, q.x, q.z));
+    def.recovery *
+    patch(s, q)!.recovery *
+    (1 + harvest.jitter * hash(s.seed + 123, q.x, q.z));
   s.nodes[id] = { left: left - n, duration, remaining: duration };
   return n;
 }

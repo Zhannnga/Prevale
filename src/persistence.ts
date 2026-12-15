@@ -1,4 +1,5 @@
 import {
+  harvest,
   buildings,
   lines,
   difficulties,
@@ -56,6 +57,13 @@ export function decode(raw: string): Game {
     });
   }
   if (data.version === 6) {
+    data.focus ??= 0;
+    if (
+      !Number.isSafeInteger(data.focus) ||
+      data.focus < 0 ||
+      data.focus > harvest.focus
+    )
+      throw Error("Invalid focus");
     data.plans = data.plans.filter((id) => Object.hasOwn(projects, id));
     const surveyed = new Set(data.seen);
     const knownTile = (k: string) => /^-?\d+,-?\d+$/.test(k) && surveyed.has(k);

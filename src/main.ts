@@ -13,9 +13,10 @@ import { projects, field } from "./chapter";
 import { key, point, distance } from "./world";
 
 import { recruit, send, equip } from "./exploration";
-import { quantity } from "./ecology";
+import { patch, quantity } from "./ecology";
 
 import {
+  harvest,
   balance,
   buildings,
   difficulties,
@@ -32,7 +33,7 @@ import { View } from "./render";
 import { Simulation } from "./simulation";
 import { create, Game } from "./state";
 import { button, counters, drawer, hud, menu, message } from "./ui";
-import { accepts, hire, source, train, outfit } from "./workers";
+import { offer, hire, source, train, outfit } from "./workers";
 let ordering = false,
   crossing = false,
   visiting = "",
@@ -42,8 +43,8 @@ function choices(s: Game) {
     build: Object.values(buildings).filter((b) => unlocked(s, b)).length,
     crew:
       Number(unlocked(s, survey)) +
-      Object.entries(workers).filter(
-        ([id, r]) => unlocked(s, r) && s.sites.some((t) => accepts(id, t.id)),
+      Object.entries(workers).filter(([id]) =>
+        s.sites.some((_, i) => offer(s, id, i)),
       ).length,
   };
 }
@@ -151,11 +152,15 @@ function update() {
         : sim.path.length
           ? "Walking · WASD to take control"
           : sim.target
-            ? "Gathering · " +
-              Math.floor((sim.work / balance.work) * 100) +
-              "% · " +
+            ? patch(s, sim.target)!.detail +
+              " · " +
               quantity(s, sim.target) +
-              " left · Walk to stop"
+              " left · " +
+              Math.floor(sim.phase * 100) +
+              "% · " +
+              (sim.ready
+                ? "E or click again · Extra strike"
+                : "Focus " + s.focus + "/" + harvest.focus + " · Walk to stop")
             : amount(s.bag) >= capacity(s)
               ? "Pack full · Walk to a building to unload"
               : !input.follow

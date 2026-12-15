@@ -10,7 +10,7 @@ import {
 } from "./content";
 import { journal } from "./journal";
 import { field } from "./chapter";
-import { accepts } from "./workers";
+import { offer } from "./workers";
 import { workshop } from "./workshop";
 import { amount, price } from "./economy";
 import { storageLimit, loadLimit, roomAt } from "./workers";
@@ -165,7 +165,7 @@ export function drawer(s: Game, page: string) {
     title = "Field journal";
     body =
       journal(s, entry, button) +
-      "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Walk to stop. Bring your pack to a building. Supplies are finite. Leave depleted sites to recover while you work elsewhere. Only surveyed ground is accessible.</p><p>Pan with two fingers, right drag or arrows. Zoom with a pinch, mouse wheel or +/−. F follows your character. Click a building to improve it.</p>" +
+      "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Fresh sites give a quick first harvest. When the ring glows, press E or click the same site for an extra strike. Focus carries between sites. Gold marks larger supplies, green faster recovery and blue faster focus. Walk to stop. Bring your pack to a building. Supplies are finite. Leave depleted sites to recover while you work elsewhere. Only surveyed ground is accessible.</p><p>Pan with two fingers, right drag or arrows. Zoom with a pinch, mouse wheel or +/−. F follows your character. Click a building to improve it.</p>" +
       list
         .map(([, r]) =>
           entry(
@@ -252,8 +252,16 @@ export function drawer(s: Game, page: string) {
   }
   if (page === "crew") {
     title = "Workers · " + s.hands.length + "/" + beds(s);
-    if (!s.sites.some((t) => t.id === "hall"))
-      body = "<p>Recruitment requires a workplace and available rooms.</p>";
+    if (!beds(s))
+      body = "<p>Improve your farmhouse to make room for a worker.</p>";
+    else if (
+      !s.hands.length &&
+      !s.sites.some((_, i) =>
+        Object.keys(workers).some((id) => offer(s, id, i)),
+      )
+    )
+      body =
+        "<p>Improve a gathering tool in the workshop to attract a local hire.</p>";
     if (s.hands.length || s.sites.some((t) => t.id === "hall"))
       body +=
         "<p>Workers pause at " +
@@ -291,25 +299,40 @@ export function drawer(s: Game, page: string) {
       }
     }
     s.sites.forEach((t, i) => {
-      for (const [id, r] of Object.entries(workers))
-        if (accepts(id, t.id) && unlocked(s, r))
+      for (const [id, r] of Object.entries(workers)) {
+        const cost = offer(s, id, i);
+        if (cost)
           body += entry(
-            r.name + " · Site " + (i + 1),
+            r.name + " · " + buildings[t.id].name + " " + (i + 1),
             r.description +
+              (t.id === "home" ? " One household hire at a slower pace." : "") +
               " Free workstations: " +
               Math.max(0, roomAt(s, i)) +
               ".",
-            r.price,
+            cost,
             "hire:" + id + ":" + i,
             "Recruit",
           );
+      }
     });
     s.hands.forEach((h, i) => {
       const def = workers[h.id];
       const action = h.level === 1 ? "train" : !h.kit ? "outfit" : "";
       body += entry(
         def.name + " #" + (i + 1),
-        "Load " +
+        (s.stock[def.resource] >= storageLimit(s)
+          ? "Storage full"
+          : h.rest
+            ? "Resting"
+            : h.load >= loadLimit(h, s)
+              ? "Returning"
+              : h.target
+                ? "Gathering"
+                : "Looking for supplies") +
+          " · " +
+          "Load " +
+          h.load +
+          "/" +
           loadLimit(h, s) +
           " · " +
           (action === "train"

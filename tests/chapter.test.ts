@@ -18,7 +18,7 @@ import { point, key, distance, tile } from "../src/world";
 import { quantity, resource } from "../src/ecology";
 import { route, open } from "../src/navigation";
 import { recruit, send, equip } from "../src/exploration";
-import { roomAt, loadLimit, hire, train, outfit } from "../src/workers";
+import { offer, roomAt, loadLimit, hire, train, outfit } from "../src/workers";
 
 import {
   complete,
@@ -142,9 +142,11 @@ test("settlement progression requires independent work, field visits and trained
 
 // Run from actual starting inventory. Each decision includes time to read, walk,
 // choose a target or reconsider. No stock grants or direct milestone edits.
-for (const seed of [52, 12, 99])
+for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
+  [true, false].map((strikes) => ({ seed, strikes })),
+))
   for (const focus of ["equipment", "settlement", "frontier"] as const)
-    test("two active hours · " + focus + " · " + seed, () => {
+    test(`2h ${focus} ${seed} strikes=${strikes}`, () => {
       const s = create(seed),
         sim = new Simulation(s);
       const active = [0, 0, 0, 0];
@@ -160,6 +162,8 @@ for (const seed of [52, 12, 99])
             gather += 0.1;
             active[Math.floor(time / 1800)] += 0.1;
           }
+          if (strikes && sim.target && !sim.path.length && sim.ready)
+            sim.nearest();
           sim.tick(0.1, idle);
           time += 0.1;
         }
@@ -218,17 +222,17 @@ for (const seed of [52, 12, 99])
           "forester",
         ],
         settlement: [
+          "broadAxe",
+          "home",
+          "forester",
           "basket",
           "shed",
-          "home",
-          "broadAxe",
+          "scout",
           "sickle",
           "socketAxe",
           "ironAxe",
           "bronzePick",
           "hall",
-          "forester",
-          "scout",
           "socketPick",
           "ironPick",
           "socketHook",
@@ -339,6 +343,8 @@ for (const seed of [52, 12, 99])
             return base >= 0 && unlocked(s, buildings.hall.upgrade);
           if (id === "kit") return !!s.scout;
           if (id === "train" || id === "outfit") return !!s.hands.length;
+          if (id === "forester" && focus === "settlement")
+            return !!offer(s, id, 0);
           if (workers[id])
             return (
               base >= 0 && unlocked(s, workers[id]) && s.hands.length < beds(s)
@@ -350,22 +356,24 @@ for (const seed of [52, 12, 99])
           continue;
         }
         const cost: Goods =
-          order === "scout"
-            ? survey.price
-            : order === "kit"
-              ? survey.upgrade
-              : order === "train"
-                ? workers.forester.training
-                : order === "outfit"
-                  ? workers.forester.kit
-                  : order === "home" || order.endsWith("+")
-                    ? buildings[order.replace("+", "")].upgrade.price
-                    : (
-                        buildings[order] ??
-                        workers[order] ??
-                        equipment[order] ??
-                        upgrades[order]
-                      ).price;
+          order === "forester" && focus === "settlement"
+            ? offer(s, order, 0)!
+            : order === "scout"
+              ? survey.price
+              : order === "kit"
+                ? survey.upgrade
+                : order === "train"
+                  ? workers.forester.training
+                  : order === "outfit"
+                    ? workers.forester.kit
+                    : order === "home" || order.endsWith("+")
+                      ? buildings[order.replace("+", "")].upgrade.price
+                      : (
+                          buildings[order] ??
+                          workers[order] ??
+                          equipment[order] ??
+                          upgrades[order]
+                        ).price;
         const missing = Object.keys(cost).filter((k) => s.stock[k] < cost[k]);
         if (missing.length) {
           const extra = Object.keys(s.stock).find(
@@ -397,14 +405,26 @@ for (const seed of [52, 12, 99])
                       : id === "outfit"
                         ? outfit(s, 0)
                         : workers[id]
-                          ? hire(s, id, id === "gleaner" ? depot : base)
+                          ? hire(
+                              s,
+                              id,
+                              id === "gleaner"
+                                ? depot
+                                : id === "forester" && focus === "settlement"
+                                  ? 0
+                                  : base,
+                            )
                           : buildings[id]
-                            ? build(s, id, { x: id === "shed" ? 4 : -4, z: -2 })
+                            ? build(s, id, {
+                                x: id === "shed" ? 4 : -4,
+                                z: -2,
+                              })
                             : buy(s, id);
         if (!ok) {
           trip("food");
           continue;
         }
+        if (id === "scout" && focus === "settlement") assert(s.deliveries > 0);
         arrived.add(id);
         act(
           slot
@@ -425,11 +445,21 @@ for (const seed of [52, 12, 99])
       );
       const variety = windows.map((w) => new Set(w.map((e) => e.kind)).size);
       const first = events.find((e) => e.kind === "gear")!.at;
-      assert(first >= 165 && first <= 300);
+      assert(first > 80 && first <= 300);
+      const hireTime = events.find((e) => e.kind === "hire")!.at,
+        explorerTime = events.find((e) => e.kind === "recruit")!.at;
+      if (focus === "settlement")
+        assert(hireTime < explorerTime && s.deliveries > 0);
+      console.log(
+        "First collector, survey and deliveries",
+        Math.round(hireTime / 60),
+        Math.round(explorerTime / 60),
+        s.deliveries,
+      );
       assert(events.filter((e) => e.kind === "gear").length >= 10);
-      console.log(focus, {
+      console.log(focus, strikes ? "active" : "continuous", {
         firstGear: Math.round(first),
-        firstHire: Math.round(events.find((e) => e.kind === "hire")!.at / 60),
+        firstHire: Math.round(hireTime / 60),
         gear: events.filter((e) => e.kind === "gear").length,
         decisions: windows.map((w) => w.length),
         variety,

@@ -4,9 +4,9 @@ A single-player medieval fantasy exploration and progression game in one continu
 
 ## Play loop
 
-Walk with WASD or click land. Click a resource or press E nearby to work continuously until the pack fills. Walk to interrupt. Carry goods to buildings, invest in tools and carrying capacity, construct freely on clear discovered land and improve the settlement. Right drag or arrows pan, wheel zooms, F follows the protagonist, Esc cancels or pauses.
+Walk with WASD or click land. Click a resource or press E nearby to work continuously until the pack fills. Walk to interrupt. A fresh source gives a quick first return. Continuous work earns an optional extra strike with E or another click. Keep that opportunity available until used, including between sources. Vary local supply, recovery and focus through visible traits. Carry goods to buildings, invest in tools and carrying capacity, construct freely on clear discovered land and improve the settlement. Right drag or arrows pan, wheel zooms, F follows the protagonist, Esc cancels or pauses.
 
-Automation is earned. Aim for roughly 20–40 minutes of ordinary active play to qualify for initial recruitment, then require a substantial separate payment. Tune through playtesting. Use work milestones, choices and physical deliveries. Avoid clock gates, timed rewards, repetitive clicks, exponential inflation and offline income. Each hand assists one task. Capacity, travel and training matter without scheduling or transport networks.
+Automation is earned. Make a first paid helper practical before exploration while keeping larger workforce investments dependent on settlement development. Tune through playtesting. Use work milestones, choices and physical deliveries. Avoid clock gates, timed rewards, repetitive clicks, exponential inflation and offline income. Each hand assists one task. Capacity, travel and training matter without scheduling or transport networks.
 
 ## Exploration and presentation
 
@@ -26,7 +26,7 @@ The protagonist and workers draw from the same finite sources. Workers seek anot
 
 ## Personal and economic progression
 
-Offer frequent small decisions between larger milestones. Aim for useful skills in the opening 5–10 minutes, first equipment within several minutes and larger construction choices over 10–30 minutes, and possible limited help around 30–60 minutes. These are playtest targets. Eligibility follows gameplay achievements, and the player still pays for recruitment.
+Offer frequent small decisions between larger milestones. Aim for useful skills in the opening 5–10 minutes, first equipment within several minutes and larger construction choices over 10–30 minutes, and an early choice between independent assistance and further personal upgrades. These are playtest targets. Eligibility follows gameplay achievements, and the player still pays for recruitment.
 
 Keep several spending paths viable. Use fixed difficulty-adjusted prices, diminishing skill gains, bounded personal output and complementary infrastructure. Preserve the value of earlier investments. Additional capabilities can depend on actual deliveries and completed exploration. Only show discovered choices and their effects.
 

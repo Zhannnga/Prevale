@@ -109,6 +109,17 @@ try {
     null,
     { timeout: 6000 },
   );
+  await p.waitForFunction(
+    () => document.querySelector(".hint").textContent.includes("Extra strike"),
+    null,
+    { timeout: 13000 },
+  );
+  await p.keyboard.press("e");
+  await p.waitForFunction(
+    () => document.querySelector(".harvest-gain").textContent.includes("✦"),
+    null,
+    { timeout: 4000 },
+  );
   await p.screenshot({ path: "/private/tmp/ka-gather.png" });
   await click("pause");
   await click("settings");
@@ -197,6 +208,27 @@ try {
   const restored = await readWorld();
   assert(restored.posts.includes("-4,2") && !restored.finds["-4,2"]);
   assert(restored.plans.includes("commons"));
+  await click("pause");
+  await click("exit");
+  await p.evaluate((world) => {
+    world.stock = { wood: 210, stone: 130, food: 130 };
+    localStorage["kingdom.world.2"] = JSON.stringify(world);
+  }, initial);
+  await p.reload();
+  await click("load:2");
+  await click("upgrade");
+  await click("gear");
+  await click("craft:wood:broadAxe");
+  await click("settlement");
+  await click("improve:0");
+  await click("crew");
+  assert.equal(await p.locator('[data-id="scout"]').count(), 0);
+  await click("hire:forester:0");
+  assert.equal(
+    (await p.evaluate(() => JSON.parse(localStorage["kingdom.world.2"]))).hands
+      .length,
+    1,
+  );
   assert.equal(errors.length, 0);
 } finally {
   await browser.close();
