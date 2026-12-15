@@ -91,7 +91,7 @@ test("transactions, discovery, terrain and occupancy", () => {
   assert(water);
   assert(!build(g, "shed", water));
   const q = place(g, "shed");
-  assert.equal(g.stock.wood, 4916);
+  assert.equal(g.stock.wood, 5000 - buildings.shed.price.wood);
   assert(!build(g, "shed", q));
   assert(improve(g, 1));
   assert(!improve(g, 1));
@@ -107,6 +107,7 @@ test("milestones, paid hiring, visible travel, deliveries, training and worker r
   place(s, "shed");
   assert(improve(s, 0));
   assert(craft(s, "wood", "broadAxe"));
+  assert(craft(s, "wood", "socketAxe"));
   assert(craft(s, "wood", "ironAxe"));
   s.effort = buildings.hall.effort! - 1;
   assert(!unlocked(s, buildings.hall));
@@ -183,6 +184,7 @@ test("frontier is closed until a paid expedition surveys it and returns", () => 
   s.effort = survey.effort;
   place(s, "shed");
   craft(s, "wood", "broadAxe");
+  craft(s, "wood", "socketAxe");
   craft(s, "wood", "ironAxe");
   craft(s, "pack", "basket");
   improve(s, 0);

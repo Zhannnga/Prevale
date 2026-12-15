@@ -9,13 +9,13 @@ export const balance = {
   speed: 3.45,
   workerSpeed: 1.55,
   pack: 10,
-  work: 2.2,
-  workerWork: 2.55,
+  work: 2.1,
+  workerWork: 2.36,
   workerRest: 1.6,
   workerStorage: 240,
   trainedRate: 0.35,
   extraLoad: 3,
-  maxPack: 32,
+  maxPack: 40,
   maxYield: 2,
   maxGather: 0.2,
   maxStride: 0.18,
@@ -128,69 +128,123 @@ export type Item = Requirements & {
   yield?: number;
   capacity?: number;
 };
+// Compare rates as yield per stroke divided by stroke duration. The two
+// middle purchases split the previous jump to a double harvest.
+const cutting = [
+  { seconds: balance.work },
+  { seconds: 1.4 },
+  { seconds: 1.14 },
+  { seconds: 1.85, yield: 2, needs: ["shed"] },
+  {
+    seconds: 1.54,
+    yield: 2,
+    needs: ["shed+", "hall"],
+    deliveries: 60,
+    expeditions: 2,
+  },
+];
 export const equipment: Registry<Item> = {
-  stoneAxe: { name: "Flint axe", price: {}, seconds: balance.work },
+  stoneAxe: { name: "Flint axe", price: {}, ...cutting[0] },
   broadAxe: {
     name: "Bronze axe",
     price: { wood: 38, stone: 25 },
-    seconds: 1.45,
+    ...cutting[1],
   },
-  ironAxe: {
-    name: "Iron axe",
-    needs: ["shed"],
-    price: { wood: 75, stone: 68 },
-    seconds: 2,
-    yield: 2,
+  socketAxe: {
+    name: "Socketed axe",
+    price: { wood: 36, stone: 32 },
+    ...cutting[2],
   },
-  stonePick: { name: "Stone pick", price: {}, seconds: balance.work },
+  ironAxe: { name: "Iron axe", price: { wood: 48, stone: 40 }, ...cutting[3] },
+  steelAxe: {
+    name: "Steel felling axe",
+    price: { wood: 96, stone: 78, food: 32 },
+    ...cutting[4],
+  },
+  stonePick: { name: "Stone pick", price: {}, ...cutting[0] },
   bronzePick: {
     name: "Bronze pick",
     price: { wood: 34, stone: 30 },
-    seconds: 1.45,
+    ...cutting[1],
+  },
+  socketPick: {
+    name: "Socketed pick",
+    price: { wood: 30, stone: 38 },
+    ...cutting[2],
   },
   ironPick: {
     name: "Iron pick",
-    needs: ["shed"],
-    price: { wood: 90, stone: 56 },
-    seconds: 2,
-    yield: 2,
+    price: { wood: 52, stone: 38 },
+    ...cutting[3],
   },
-  hook: { name: "Flint hook", price: {}, seconds: balance.work },
+  steelPick: {
+    name: "Steel quarry pick",
+    price: { wood: 85, stone: 94, food: 30 },
+    ...cutting[4],
+  },
+  hook: { name: "Flint hook", price: {}, ...cutting[0] },
   sickle: {
     name: "Bronze sickle",
-    price: { food: 32, wood: 24 },
-    seconds: 1.4,
+    price: { food: 36, wood: 28 },
+    ...cutting[1],
+  },
+  socketHook: {
+    name: "Socketed billhook",
+    price: { food: 38, stone: 26 },
+    ...cutting[2],
   },
   ironSickle: {
     name: "Iron sickle",
-    needs: ["shed"],
-    price: { food: 84, stone: 58 },
-    seconds: 2,
-    yield: 2,
+    price: { food: 50, stone: 36 },
+    ...cutting[3],
+  },
+  steelSickle: {
+    name: "Steel reaping hook",
+    price: { food: 90, stone: 68, wood: 40 },
+    ...cutting[4],
   },
   pouch: { name: "Cloth bag", price: {}, capacity: balance.pack },
   basket: { name: "Wicker pack", price: { wood: 45, food: 27 }, capacity: 16 },
   satchel: {
     name: "Leather pack",
-    price: { food: 75, wood: 70 },
+    price: { food: 52, wood: 54 },
     capacity: 22,
+  },
+  roll: {
+    name: "Traveller’s roll",
+    needs: ["home+"],
+    price: { wood: 70, food: 52, stone: 25 },
+    capacity: 26,
   },
   frame: {
     name: "Framed pack",
     needs: ["shed+"],
     deliveries: 40,
     expeditions: 1,
-    price: { wood: 140, food: 110, stone: 80 },
-    capacity: 28,
+    price: { wood: 92, food: 72, stone: 50 },
+    capacity: 30,
+  },
+  pannier: {
+    name: "Braced panniers",
+    needs: ["hall+"],
+    deliveries: 240,
+    expeditions: 4,
+    price: { wood: 132, food: 90, stone: 80 },
+    capacity: 36,
   },
 };
 export const lines: Registry<string[]> = {
-  wood: ["stoneAxe", "broadAxe", "ironAxe"],
-  stone: ["stonePick", "bronzePick", "ironPick"],
-  food: ["hook", "sickle", "ironSickle"],
-  pack: ["pouch", "basket", "satchel", "frame"],
+  wood: ["stoneAxe", "broadAxe", "socketAxe", "ironAxe", "steelAxe"],
+  stone: ["stonePick", "bronzePick", "socketPick", "ironPick", "steelPick"],
+  food: ["hook", "sickle", "socketHook", "ironSickle", "steelSickle"],
+  pack: ["pouch", "basket", "satchel", "roll", "frame", "pannier"],
 };
-export const finishes = [0x89847b, 0xd58b3d, 0xbdd3e0, 0xe3bd70];
+export const finishes = [
+  0x89847b, 0xd58b3d, 0xb47a35, 0x98a7b1, 0x486782, 0xe3bd70,
+];
+export const hides = [
+  0xb39868, 0xd8a04e, 0x954522, 0x536944, 0x663a25, 0x793632,
+];
 export const upgrades: Registry<Upgrade> = {
   ...skills,
 
@@ -247,7 +301,7 @@ export const buildings: Registry<
     name: "Storehouse",
     model: "shed",
     storage: [200, 480],
-    price: { wood: 84, stone: 42 },
+    price: { wood: 76, stone: 40 },
     radius: 1,
     beds: 0,
     description:
@@ -337,7 +391,7 @@ export const workers: Registry<
     deliveries: 60,
     expeditions: 1,
     kit: { wood: 140, stone: 100, food: 90 },
-    workFactor: 1.02,
+    workFactor: 0.95,
     price: { wood: 380, food: 310, stone: 210 },
     resource: "stone",
     station: "hall",
@@ -356,9 +410,9 @@ export const startingNodes: Registry<string> = {
   "-1,-4": "wood",
 };
 export const ecology: Registry<{ capacity: number; recovery: number }> = {
-  wood: { capacity: 30, recovery: 95 },
-  stone: { capacity: 36, recovery: 135 },
-  food: { capacity: 20, recovery: 62 },
+  wood: { capacity: 30, recovery: 89 },
+  stone: { capacity: 36, recovery: 126 },
+  food: { capacity: 20, recovery: 58 },
 };
 export const harvest = {
   jitter: 0.3,

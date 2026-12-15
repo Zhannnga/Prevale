@@ -1,3 +1,4 @@
+import type { InstancedMesh } from "three";
 import { amount } from "../src/economy";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -129,7 +130,9 @@ test("equipment, infrastructure and mixed spending remain viable", () => {
         "bronzePick",
         "sickle",
         "shed",
+        "socketAxe",
         "ironAxe",
+        "socketPick",
         "ironPick",
         "home",
         "hall",
@@ -249,60 +252,72 @@ test("workshop is sequential, independent, and honors old purchases", () => {
 test("delivered output includes depletion, walking, rest and unloading", () => {
   for (const profession of Object.keys(workers)) {
     const type = workers[profession].resource;
-    for (const seed of [52, 12, 99]) {
-      const base = funded();
-      base.seed = seed;
-      assert(improve(base, 0));
-      assert(build(base, "shed", { x: 4, z: -2 }));
-      assert(improve(base, 1));
-      assert(build(base, "hall", { x: -4, z: -2 }));
-      base.expeditions = 2;
-      base.deliveries = 100;
-      assert(craft(base, "pack", "basket"));
-      for (const id of lines[type].slice(1, seed === 12 ? 2 : 3))
-        assert(craft(base, type, id));
-      const auto = structuredClone(base);
-      auto.plans.push("commons");
-      base.plans.push("commons");
-      assert(
-        hire(
-          auto,
-          profession,
-          base.sites.findIndex((t) => t.id === workers[profession].station),
-        ),
-      );
-      auto.stock[type] = 0;
-      const manual = new Simulation(base),
-        worker = new Simulation(auto);
-      const initial = base.stock[type],
-        paid = auto.stock[type];
-      let delay = 0;
-      for (let i = 0; i < 12000; i++) {
-        worker.tick(0.05, idle);
-        if (!manual.target && !manual.path.length && --delay <= 0) {
-          if (amount(base.bag)) {
-            manual.select({ x: 0, z: 2 });
-            delay = 25;
-          } else {
-            const opts = [...base.seen]
-              .map(point)
-              .filter((p) => resource(base, p) === type && quantity(base, p))
-              .sort((a, b) => distance(a, base.hero) - distance(b, base.hero));
-            for (const p of opts) {
-              manual.select(p);
-              if (manual.target) break;
+    for (const largerPack of [false, true])
+      for (const seed of [52, 12, 99]) {
+        const base = funded();
+        base.seed = seed;
+        assert(improve(base, 0));
+        assert(build(base, "shed", { x: 4, z: -2 }));
+        assert(improve(base, 1));
+        assert(build(base, "hall", { x: -4, z: -2 }));
+        base.expeditions = 2;
+        base.deliveries = 100;
+        assert(craft(base, "pack", "basket"));
+        if (largerPack) assert(craft(base, "pack", "satchel"));
+        const rank = largerPack ? 3 : seed === 12 ? 1 : seed === 52 ? 2 : 3;
+        for (const id of lines[type].slice(1, rank + 1))
+          assert(craft(base, type, id));
+        const auto = structuredClone(base);
+        auto.plans.push("commons");
+        base.plans.push("commons");
+        assert(
+          hire(
+            auto,
+            profession,
+            base.sites.findIndex((t) => t.id === workers[profession].station),
+          ),
+        );
+        auto.stock[type] = 0;
+        const manual = new Simulation(base),
+          worker = new Simulation(auto);
+        const initial = base.stock[type],
+          paid = auto.stock[type];
+        let delay = 0;
+        for (let i = 0; i < 12000; i++) {
+          worker.tick(0.05, idle);
+          if (!manual.target && !manual.path.length && --delay <= 0) {
+            if (amount(base.bag)) {
+              manual.select({ x: 0, z: 2 });
+              delay = 25;
+            } else {
+              const opts = [...base.seen]
+                .map(point)
+                .filter((p) => resource(base, p) === type && quantity(base, p))
+                .sort(
+                  (a, b) => distance(a, base.hero) - distance(b, base.hero),
+                );
+              for (const p of opts) {
+                manual.select(p);
+                if (manual.target) break;
+              }
+              if (!manual.target) delay = 20;
             }
-            if (!manual.target) delay = 20;
           }
+          manual.tick(0.05, idle);
         }
-        manual.tick(0.05, idle);
+        const output = auto.stock[type] - paid,
+          personal = base.stock[type] - initial,
+          ratio = output / personal;
+        console.log(
+          type,
+          seed,
+          capacity(base),
+          personal,
+          output,
+          Math.round(ratio * 100) + "%",
+        );
+        assert(personal > 0 && ratio >= 0.3 && ratio <= 0.5);
       }
-      const output = auto.stock[type] - paid,
-        personal = base.stock[type] - initial,
-        ratio = output / personal;
-      console.log(type, seed, personal, output, Math.round(ratio * 100) + "%");
-      assert(personal > 0 && ratio >= 0.3 && ratio <= 0.5);
-    }
   }
 });
 import { storageLimit } from "../src/workers";
@@ -326,4 +341,63 @@ test("warehouse limits stop accumulation, then release workers without losing go
   const before = s.stock.wood;
   for (let i = 0; i < 600; i++) sim.tick(0.1, idle);
   assert(s.stock.wood > before);
+});
+
+import { packModel, toolModel, dispose } from "../src/art";
+test("all tiers improve effective stats, have distinct models and persist by ID", () => {
+  const s = funded();
+  assert(
+    improve(s, 0) &&
+      build(s, "shed", { x: 4, z: -2 }) &&
+      build(s, "hall", { x: -4, z: -2 }),
+  );
+  assert(improve(s, 1));
+  s.expeditions = 4;
+  s.deliveries = 240;
+  assert(improve(s, 2));
+  for (const [slot, line] of Object.entries(lines)) {
+    const models = new Set<string>();
+    let previous = 0;
+    assert(line.length >= 5);
+    for (const [rank, id] of line.entries()) {
+      const html = drawer(s, "gear");
+      assert(html.includes(equipment[id].name));
+      for (const later of line.slice(Math.max(rank, 1) + 1))
+        assert(!html.includes(equipment[later].name));
+      if (rank) assert(craft(s, slot, id));
+      const model = slot === "pack" ? packModel(rank) : toolModel(slot, rank);
+      models.add(
+        JSON.stringify(
+          model.children.map((m) => (m as InstancedMesh).instanceMatrix.array),
+        ),
+      );
+      dispose(model);
+      let output = capacity(s);
+      if (slot !== "pack") {
+        const copy = structuredClone(s),
+          sim = new Simulation(copy);
+        const node = [...copy.seen]
+          .map(point)
+          .find((p) => resource(copy, p) === slot)!;
+        copy.hero = { ...node };
+        sim.select(node);
+        let ticks = 0;
+        while (amount(copy.bag) < 8 && ticks < 900) {
+          sim.tick(1 / 30, idle);
+          ticks++;
+        }
+        assert.equal(amount(copy.bag), 8);
+        output = (8 * 30) / ticks;
+      }
+      assert(output >= previous * 1.14);
+      previous = output;
+      assert.deepEqual(
+        decode(JSON.stringify({ ...s, version: 6, seen: [...s.seen] })),
+        s,
+      );
+    }
+    assert.equal(models.size, line.length);
+  }
+  assert(buy(s, "packing") && buy(s, "packing2"));
+  assert.equal(capacity(s), balance.maxPack);
 });

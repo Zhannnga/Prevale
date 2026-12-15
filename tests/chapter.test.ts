@@ -13,7 +13,7 @@ import {
   Goods,
 } from "../src/content";
 import { build, improve } from "../src/construction";
-import { beds, buy, craft, unlocked } from "../src/progression";
+import { tier, beds, buy, craft, unlocked } from "../src/progression";
 import { point, key, distance, tile } from "../src/world";
 import { quantity, resource } from "../src/ecology";
 import { route, open } from "../src/navigation";
@@ -205,9 +205,12 @@ for (const seed of [52, 12, 99])
           "bronzePick",
           "rhythm",
           "shed",
+          "socketAxe",
           "ironAxe",
+          "socketPick",
           "ironPick",
           "home",
+          "socketHook",
           "ironSickle",
           "scout",
           "satchel",
@@ -220,12 +223,15 @@ for (const seed of [52, 12, 99])
           "home",
           "broadAxe",
           "sickle",
+          "socketAxe",
           "ironAxe",
           "bronzePick",
           "hall",
           "forester",
           "scout",
+          "socketPick",
           "ironPick",
+          "socketHook",
           "ironSickle",
           "satchel",
         ],
@@ -237,10 +243,13 @@ for (const seed of [52, 12, 99])
           "scout",
           "shed",
           "bronzePick",
+          "socketHook",
           "ironSickle",
+          "socketAxe",
           "ironAxe",
           "hall",
           "forester",
+          "socketPick",
           "ironPick",
           "satchel",
         ],
@@ -250,6 +259,7 @@ for (const seed of [52, 12, 99])
         "packing",
         "stride",
         "shed+",
+        ...(focus === "equipment" ? ["roll", "steelPick", "frame"] : []),
         "train",
         "gleaner",
         "outfit",
@@ -258,7 +268,8 @@ for (const seed of [52, 12, 99])
         "training",
         "mason",
         "kit",
-        "frame",
+        ...(focus === "equipment" ? [] : ["roll", "frame"]),
+        "pannier",
         "rhythm2",
         "stride2",
         "packing2",
@@ -315,6 +326,13 @@ for (const seed of [52, 12, 99])
         }
         const order = [...queue].find((id) => {
           if (arrived.has(id)) return false;
+          if (equipment[id]) {
+            const slot = Object.keys(lines).find((k) => lines[k].includes(id))!;
+            return (
+              lines[slot][tier(s, slot) + 1] === id &&
+              unlocked(s, equipment[id])
+            );
+          }
           if (id === "scout") return unlocked(s, survey);
           if (id === "hall") return unlocked(s, buildings.hall);
           if (id === "hall+")
@@ -325,7 +343,7 @@ for (const seed of [52, 12, 99])
             return (
               base >= 0 && unlocked(s, workers[id]) && s.hands.length < beds(s)
             );
-          return unlocked(s, equipment[id] ?? upgrades[id] ?? {});
+          return unlocked(s, upgrades[id] ?? {});
         });
         if (!order) {
           tick(5);
@@ -406,7 +424,13 @@ for (const seed of [52, 12, 99])
         events.filter((e) => Math.floor(e.at / 1800) === i),
       );
       const variety = windows.map((w) => new Set(w.map((e) => e.kind)).size);
+      const first = events.find((e) => e.kind === "gear")!.at;
+      assert(first >= 165 && first <= 300);
+      assert(events.filter((e) => e.kind === "gear").length >= 10);
       console.log(focus, {
+        firstGear: Math.round(first),
+        firstHire: Math.round(events.find((e) => e.kind === "hire")!.at / 60),
+        gear: events.filter((e) => e.kind === "gear").length,
         decisions: windows.map((w) => w.length),
         variety,
         manual: Math.round(gather / 72),

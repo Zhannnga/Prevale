@@ -1,4 +1,4 @@
-import { finishes } from "./content";
+import { finishes, hides } from "./content";
 import * as T from "three";
 const shapes = {
   box: new T.BoxGeometry(),
@@ -308,7 +308,7 @@ export function actor(color: number) {
 }
 export function packModel(level: number) {
   const b = new Batch(),
-    color = [0xb39868, 0xd8a04e, 0x954522, 0x663a25][level];
+    color = hides[level];
   b.box(color, 0, 0.48, -0.27, 0.35, 0.32, 0.21);
   b.box(brown, 0, 0.54, -0.27, 0.37, 0.045, 0.235);
   if (level === 1)
@@ -318,7 +318,24 @@ export function packModel(level: number) {
     for (const sign of [-1, 1]) {
       b.box(color, 0.208 * sign, 0.43, -0.26, 0.103, 0.19, 0.19);
       b.box(0xf1b540, 0.107 * sign, 0.52, -0.389, 0.047, 0.062, 0.025);
-      if (level === 3) b.box(brown, 0.17 * sign, 0.48, -0.4, 0.04, 0.55, 0.04);
+      if (sign === 1 && (level === 3 || level === 5)) {
+        b.box(
+          level === 5 ? 0xd9ad64 : 0xb2bd82,
+          0,
+          0.69,
+          -0.285,
+          0.51,
+          0.125,
+          0.19,
+        );
+        for (const side of [-1, 1])
+          b.box(brown, side * 0.125, 0.69, -0.285, 0.038, 0.135, 0.2);
+      }
+      if (level === 5) {
+        b.box(color, 0.247 * sign, 0.415, -0.29, 0.15, 0.27, 0.26);
+        b.box(0xe3bd70, 0.247 * sign, 0.45, -0.43, 0.15, 0.04, 0.025);
+      }
+      if (level >= 4) b.box(brown, 0.17 * sign, 0.48, -0.4, 0.04, 0.55, 0.04);
     }
   return b.finish();
 }
@@ -327,28 +344,49 @@ export function toolModel(slot: string, level: number) {
     metal = finishes[level];
   b.box(brown, 0, 0, 0.18, 0.055, 0.055, 0.64);
   if (level) b.box(metal, 0, 0, 0.08, 0.074, 0.074, 0.1);
+  // A cast socket, forged collar and bound grip distinguish the later tools.
+  if (level >= 2) b.box(metal, 0, 0, 0.305, 0.09, 0.09, 0.18);
+  if (level >= 3) b.box(0xe9d7ab, 0, 0, 0.24, 0.105, 0.105, 0.045);
+  if (level === 4) {
+    for (const z of [-0.105, -0.045, 0.015])
+      b.box(0xb7582c, 0, 0, z, 0.078, 0.078, 0.04);
+    b.box(0xe1ac49, 0, 0, 0.35, 0.1, 0.1, 0.035);
+  }
   if (slot === "wood") {
     b.box(metal, 0, -0.06, 0.45, 0.096, 0.24, 0.14);
     b.box(
-      level === 2 ? 0xf6f2db : metal,
+      level >= 3 ? 0xf6f2db : metal,
       0,
       -0.19,
       0.45,
       0.08,
       0.075,
-      level === 2 ? 0.27 : 0.19,
+      level >= 3 ? 0.27 : 0.19,
     );
+    if (level === 4) b.box(metal, 0, -0.13, 0.35, 0.095, 0.095, 0.14);
   } else if (slot === "stone") {
+    if (level >= 3)
+      b.box(
+        level === 4 ? 0xeae4d4 : metal,
+        0,
+        0.31,
+        0.4,
+        0.105,
+        0.09,
+        level === 4 ? 0.17 : 0.1,
+      );
     b.box(metal, 0, 0, 0.45, 0.087, 0.43, 0.09);
     for (const sign of [-1, 1])
       b.box(metal, 0, 0.26 * sign, 0.403, 0.07, 0.17, 0.064);
   } else {
+    if (level >= 3)
+      b.box(0xf6f2db, 0, -0.265, 0.38, 0.05, 0.035, level === 4 ? 0.29 : 0.19);
     b.box(metal, 0, -0.11, 0.46, 0.07, 0.27, 0.08);
     b.box(metal, 0, -0.23, 0.38, 0.06, 0.07, 0.2);
     b.box(metal, 0, -0.18, 0.28, 0.05, 0.13, 0.05);
   }
   const g = b.finish();
-  g.scale.setScalar(0.9 + level * 0.12);
+  g.scale.setScalar(0.9 + level * 0.065);
   return g;
 }
 export function dispose(g: T.Group) {

@@ -95,6 +95,9 @@ try {
   assert((await p.locator(".gear-row").count()) === 4);
   await p.screenshot({ path: "/private/tmp/ka-workshop.png" });
   await click("craft:wood:broadAxe");
+  assert.equal(await p.locator('[data-id="craft:wood:ironAxe"]').count(), 0);
+  await click("craft:wood:socketAxe");
+  assert.equal((await readWorld()).gear.wood, "socketAxe");
   await click("craft:wood:ironAxe");
   await click("craft:pack:basket");
   await click("craft:food:sickle");
