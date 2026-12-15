@@ -1,3 +1,5 @@
+import { contribute, policy } from "./relations";
+import { frontier } from "./frontier";
 import { balance, buildings, Point, resources } from "./content";
 import { projects, landmarks, field } from "./chapter";
 import type { Game } from "./state";
@@ -35,10 +37,18 @@ export function relay(s: Game) {
 }
 export const atHome = (s: Game) =>
   distance(s.hero, s.sites[0]) <= balance.deposit + buildings.home.radius;
+export const nearPost = (s: Game, except = "") =>
+  s.posts.some(
+    (k) => k !== except && distance(point(k), s.hero) <= field.reach,
+  );
+export const marketAccess = (s: Game) =>
+  atHome(s) || (policy(s, "caravans") && nearPost(s));
+export const tradeYield = (s: Game) =>
+  field.tradeReturn + (policy(s, "caravans") ? frontier.caravanGoods : 0);
 export function trade(s: Game, from: string, to: string) {
   if (
     !benefit(s, "market") ||
-    !atHome(s) ||
+    !marketAccess(s) ||
     !Object.hasOwn(resources, from) ||
     !Object.hasOwn(resources, to) ||
     from === to ||
@@ -47,7 +57,7 @@ export function trade(s: Game, from: string, to: string) {
   )
     return false;
   s.trades++;
-  add(s.stock, to, field.tradeReturn);
+  add(s.stock, to, tradeYield(s));
   return true;
 }
 export function bridge(s: Game, p: Point) {
@@ -132,6 +142,10 @@ export function resolve(s: Game, id: string, choice: string) {
     for (const [r, n] of Object.entries(option.grant)) add(s.stock, r, n);
   if (option.post) s.posts.push(id);
   if (option.plant) s.plants[id] = option.plant;
+  if (s.guided.includes(id)) {
+    contribute(s, "investigate", 1);
+    s.guided = s.guided.filter((k) => k !== id);
+  }
   delete s.finds[id];
   s.resolved++;
   return true;
@@ -139,9 +153,7 @@ export function resolve(s: Game, id: string, choice: string) {
 export function passage(s: Game, id: string) {
   if (!benefit(s, "travel") || s.trip || amount(s.bag)) return false;
   const home = id === "home";
-  const atPost = s.posts.some(
-    (k) => k !== id && distance(point(k), s.hero) <= field.reach,
-  );
+  const atPost = nearPost(s, id);
   if (
     home
       ? !atPost

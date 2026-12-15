@@ -10,13 +10,13 @@ import { key, point } from "../src/world";
 import { open } from "../src/navigation";
 import { drawer, hud } from "../src/ui";
 import { quantity, take, recover, resource } from "../src/ecology";
-import { decode } from "../src/persistence";
+import { decode, saveVersion } from "../src/persistence";
 import { price } from "../src/economy";
 import { survey } from "../src/content";
 import { landmarks } from "../src/chapter";
 
 const roundTrip = (s: Game) =>
-  decode(JSON.stringify({ ...s, seen: [...s.seen], version: 8 }));
+  decode(JSON.stringify({ ...s, seen: [...s.seen], version: saveVersion }));
 function ready() {
   const s = create(52, "hard");
   s.stock = { wood: 5000, food: 5000, stone: 5000 };
@@ -257,7 +257,7 @@ test("real v7 save defaults preserve an active order, old sites, stock and achie
     decode(
       JSON.stringify({
         ...migrated,
-        version: 8,
+        version: saveVersion,
         seen: [...migrated.seen],
         company: { linn: { recruited: false, developed: true, uses: 2 } },
       }),

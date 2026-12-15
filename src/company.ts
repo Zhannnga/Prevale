@@ -1,5 +1,7 @@
 import { companions, frontier, techniques } from "./frontier";
+import { trusted } from "./relations";
 import { field } from "./chapter";
+import { unlocked } from "./progression";
 import { metrics } from "./development";
 import { amount, spend } from "./economy";
 import { resource } from "./ecology";
@@ -10,27 +12,58 @@ import type { Point } from "./content";
 import type { Game } from "./state";
 
 // The collection, journal links and simulation use the same current offer.
-export function contract(s: Game, id: string) {
+export function contract(s: Game, id: string, host = false) {
   const member = s.company[id],
     def = companions[id];
-  if (!Object.hasOwn(s.company, id) || !def || member.developed) return;
-  const step = member.recruited ? def.develop : def.join;
+  if (
+    !Object.hasOwn(s.company, id) ||
+    !def ||
+    member.developed ||
+    (host && member.recruited)
+  )
+    return;
+  const step = member.recruited
+    ? def.develop
+    : host
+      ? def.hospitality
+      : def.join;
   const progress = metrics[step.metric](s);
   const practice = member.recruited ? def.develop.practice : 0;
   return {
     ...step,
     progress,
     practice,
-    action: member.recruited ? "develop" : "join",
-    ready: progress >= step.target && member.uses >= practice,
+    action: member.recruited ? "develop" : host ? "host" : "join",
+    ready:
+      progress >= step.target &&
+      member.uses >= practice &&
+      (!host || atHome(s)),
   };
 }
 export function enlist(s: Game, id: string, action: string) {
-  const deal = contract(s, id);
+  const deal = contract(s, id, action === "host");
   if (!deal?.ready || deal.action !== action || !spend(s, deal.price))
     return false;
-  if (action === "join") s.company[id].recruited = true;
+  if (action === "join" || action === "host") s.company[id].recruited = true;
   else s.company[id].developed = true;
+  return true;
+}
+export function supportsOffice(s: Game, id: string) {
+  const seat = companions[id]?.counsel;
+  return !!seat && unlocked(s, seat.needs ?? {});
+}
+export function canAppoint(s: Game, id: string) {
+  return (
+    s.adviser !== id &&
+    trusted(s, id) &&
+    supportsOffice(s, id) &&
+    atHome(s) &&
+    !s.trip
+  );
+}
+export function appoint(s: Game, id: string) {
+  if (!canAppoint(s, id) || !spend(s, frontier.councilPrice)) return false;
+  s.adviser = id;
   return true;
 }
 export function available(s: Game, id: string) {

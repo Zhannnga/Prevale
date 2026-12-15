@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { contract, enlist, placeWork } from "../src/company";
-import { techniques } from "../src/frontier";
+import {
+  appoint,
+  canAppoint,
+  contract,
+  enlist,
+  placeWork,
+} from "../src/company";
+import { frontier as tuning, techniques } from "../src/frontier";
 import { create } from "../src/state";
 import { Simulation } from "../src/simulation";
 import { projects, field, landmarks } from "../src/chapter";
@@ -32,7 +38,7 @@ import {
   relay,
   passage,
 } from "../src/settlement";
-import { decode } from "../src/persistence";
+import { decode, saveVersion } from "../src/persistence";
 import { development, atStage } from "../src/development";
 import { overview } from "../src/opportunities";
 import { drawer } from "../src/ui";
@@ -532,7 +538,8 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
             walk({ x: 0, z: 2 });
           }
           for (const id of Object.keys(s.company)) {
-            const offer = contract(s, id);
+            const feast = contract(s, id, true);
+            const offer = !strikes && feast?.ready ? feast : contract(s, id);
             if (offer?.ready) {
               fund(offer.price);
               assert(enlist(s, id, offer.action));
@@ -580,6 +587,15 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
           assert(!s.trip);
         }
         assert(s.plans.includes("roads"));
+        if (!strikes) assert(events.some((e) => e.kind === "host"));
+        if (s.scout === 1) {
+          fund(survey.upgrade);
+          assert(equip(s));
+        }
+        assert(canAppoint(s, "linn"), "resolve guided sites to build trust");
+        fund(tuning.councilPrice);
+        assert(appoint(s, "linn"));
+        assert(overview(s).earned.includes("adviser"));
         assert.equal(
           Object.values(s.company).filter((m) => m.developed).length,
           3,
@@ -591,7 +607,9 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
           s.expeditions,
         );
         assert.deepEqual(
-          decode(JSON.stringify({ ...s, version: 8, seen: [...s.seen] })),
+          decode(
+            JSON.stringify({ ...s, version: saveVersion, seen: [...s.seen] }),
+          ),
           s,
         );
       }

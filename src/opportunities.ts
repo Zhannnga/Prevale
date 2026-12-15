@@ -1,8 +1,7 @@
 import { siteChoice } from "./settlement";
-import { landmarks } from "./chapter";
-import { contract } from "./company";
-import { companions } from "./frontier";
-import { field, milestones, projects, stages } from "./chapter";
+import { contract, canAppoint } from "./company";
+import { companions, frontier } from "./frontier";
+import { field, landmarks, milestones, projects, stages } from "./chapter";
 import {
   buildings,
   resources,
@@ -129,6 +128,23 @@ export function opportunities(s: Game) {
       });
   }
   for (const id of Object.keys(s.company)) {
+    if (canAppoint(s, id))
+      list.push({
+        action: "appoint:" + id,
+        page: "company",
+        name: "Appoint " + companions[id].name,
+        cost: frontier.councilPrice,
+        note: companions[id].counsel.effect,
+      });
+    const hosted = contract(s, id, true);
+    if (hosted?.ready)
+      list.push({
+        action: "host:" + id,
+        page: "company",
+        name: "Host and recruit " + companions[id].name,
+        cost: hosted.price,
+        note: "An alternative to the usual recruitment fee.",
+      });
     const offer = contract(s, id);
     if (offer?.ready)
       list.push({

@@ -3,8 +3,9 @@ import { route, follow, open } from "./navigation";
 import { disk, key, point, distance, tile } from "./world";
 import { Game } from "./state";
 import { quantity, resource, take, recover, patch } from "./ecology";
-import { field, projects } from "./chapter";
-import { unload } from "./settlement";
+import { workHistoryLimit } from "./chapter";
+import { contribute } from "./relations";
+import { unload, nearPost } from "./settlement";
 import { travel } from "./exploration";
 import { add, amount } from "./economy";
 import { bonus, capacity, seconds, item } from "./progression";
@@ -119,7 +120,7 @@ export class Simulation {
     if (
       this.moving &&
       amount(s.bag) &&
-      (s.posts.some((id) => distance(point(id), h) <= field.reach) ||
+      (nearPost(s) ||
         s.sites.some((t) => {
           const def = buildings[t.id],
             u = def.upgrade;
@@ -131,6 +132,7 @@ export class Simulation {
           );
         }))
     ) {
+      if (nearPost(s)) contribute(s, "deliver", amount(s.bag));
       this.feedback("Stored +" + amount(s.bag));
       unload(s);
     }
@@ -172,7 +174,7 @@ export class Simulation {
       this.changed.add(k);
       add(s.bag, id, n);
       s.effort++;
-      if (s.worked.length < projects.commons.target && !s.worked.includes(k))
+      if (s.worked.length < workHistoryLimit && !s.worked.includes(k))
         s.worked.push(k);
       const depleted = !quantity(s, target);
       this.feedback(

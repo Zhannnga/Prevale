@@ -1,5 +1,12 @@
-import { companions, techniques } from "./frontier";
-import { available, allowance, contract } from "./company";
+import { atHome } from "./settlement";
+import { companions, frontier, techniques } from "./frontier";
+import {
+  available,
+  allowance,
+  contract,
+  canAppoint,
+  supportsOffice,
+} from "./company";
 import type { Game } from "./state";
 import type { Entry } from "./journal";
 
@@ -71,6 +78,52 @@ export function collection(s: Game, entry: Entry) {
           : t.kind === "survey"
             ? "Plan expedition"
             : "Return",
+      );
+    }
+    const hosted = contract(s, id, true);
+    if (hosted) {
+      html += entry(
+        "Host at the farmhouse",
+        hosted.task +
+          " · " +
+          hosted.progress +
+          "/" +
+          hosted.target +
+          ". Offer a welcome feast instead of the usual fee." +
+          (atHome(s) ? "" : " Return home to host."),
+        hosted.price,
+        hosted.ready ? "host:" + id : "",
+        "Host and recruit",
+      );
+    }
+    if (m.recruited) {
+      const seat = c.counsel;
+      const active = s.adviser === id;
+      const ready = canAppoint(s, id);
+      const supported = supportsOffice(s, id);
+      const details = !m.developed
+        ? "Develop this companion to advise the settlement."
+        : !supported
+          ? seat.hint
+          : seat.effect +
+            (active
+              ? ""
+              : " Appoint one adviser at home while the explorer is idle." +
+                (s.adviser
+                  ? " Replaces " + companions[s.adviser].name + "."
+                  : ""));
+      html += entry(
+        active ? "Serving as adviser" : "Trust",
+        seat.task +
+          " · " +
+          (m.service ?? 0) +
+          "/" +
+          seat.target +
+          ". " +
+          details,
+        !active && m.developed && supported ? frontier.councilPrice : undefined,
+        ready ? "appoint:" + id : "",
+        "Appoint adviser",
       );
     }
     if (offer) {

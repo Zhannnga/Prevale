@@ -7,10 +7,16 @@ import {
   upgrades,
   workers,
 } from "./content";
-import { emptyFrontier, companions, techniques } from "./frontier";
+import {
+  emptyRelations,
+  emptyFrontier,
+  companions,
+  techniques,
+} from "./frontier";
 import { landmarks, projects } from "./chapter";
 import { accepts } from "./workers";
 import { Game } from "./state";
+export const saveVersion = 9;
 export const slots = [1, 2, 3];
 type Save = Omit<Game, "seen"> & { seen: string[]; version: number };
 export function decode(raw: string): Game {
@@ -63,6 +69,28 @@ export function decode(raw: string): Game {
   }
   if (data.version === 7) Object.assign(data, emptyFrontier(), { version: 8 });
   if (data.version === 8) {
+    Object.assign(data, emptyRelations(), { version: 9 });
+    // Retain locations we actually know. Never reconstruct resolved sites by
+    // rerolling old terrain, or credit work whose outcome wasn't recorded.
+    data.specialPlaces = Object.keys(data.finds).filter(
+      (k) => landmarks[data.finds[k]]?.once,
+    );
+  }
+  if (data.version === 9) {
+    if (
+      !data.waiting ||
+      typeof data.waiting !== "object" ||
+      Array.isArray(data.waiting) ||
+      !Array.isArray(data.specialPlaces) ||
+      !Array.isArray(data.guided) ||
+      typeof data.adviser !== "string"
+    )
+      throw Error("Invalid exploration state");
+    for (const [id, n] of Object.entries(data.waiting)) {
+      if (!landmarks[id]?.once) delete data.waiting[id];
+      else if (!Number.isSafeInteger(n) || n < 0)
+        throw Error("Invalid discovery counter");
+    }
     if (
       !data.company ||
       Array.isArray(data.company) ||
@@ -83,11 +111,24 @@ export function decode(raw: string): Game {
         !m ||
         typeof m.recruited !== "boolean" ||
         typeof m.developed !== "boolean" ||
+        (m.service !== undefined &&
+          (!m.recruited ||
+            !Number.isSafeInteger(m.service) ||
+            m.service < 0 ||
+            m.service > companions[id].counsel.target)) ||
         !Number.isSafeInteger(m.uses) ||
         m.uses < 0 ||
         (!m.recruited && (m.developed || m.uses))
       )
         throw Error("Invalid companion");
+    }
+    if (data.adviser) {
+      const member = data.company[data.adviser];
+      if (
+        !member?.developed ||
+        (member.service ?? 0) < companions[data.adviser].counsel.target
+      )
+        data.adviser = "";
     }
     if (data.trip?.technique) {
       const mode = techniques[data.trip.technique],
@@ -125,10 +166,14 @@ export function decode(raw: string): Game {
     ];
     const surveyed = new Set(data.seen);
     const knownTile = (k: string) => /^-?\d+,-?\d+$/.test(k) && surveyed.has(k);
+    data.specialPlaces = [...new Set(data.specialPlaces.filter(knownTile))];
     data.posts = data.posts.filter(knownTile);
     data.bridges = data.bridges.filter(knownTile);
     for (const [k, id] of Object.entries(data.finds))
       if (!Object.hasOwn(landmarks, id) || !knownTile(k)) delete data.finds[k];
+    data.guided = [
+      ...new Set(data.guided.filter((k) => knownTile(k) && data.finds[k])),
+    ];
     if (
       ![data.resolved, data.trades].every(
         (n) => Number.isSafeInteger(n) && n >= 0,
@@ -139,7 +184,7 @@ export function decode(raw: string): Game {
   for (const slot of Object.keys(data.gear ?? {}))
     if (!lines[slot]?.includes(data.gear[slot])) delete data.gear[slot];
   if (
-    data.version !== 8 ||
+    data.version !== saveVersion ||
     !data.gear ||
     !Number.isSafeInteger(data.deliveries) ||
     !Number.isSafeInteger(data.expeditions) ||
@@ -195,7 +240,7 @@ export class Saves {
   save(i: number, s: Game) {
     this.store.setItem(
       this.key(i),
-      JSON.stringify({ ...s, version: 8, seen: [...s.seen] }),
+      JSON.stringify({ ...s, version: saveVersion, seen: [...s.seen] }),
     );
   }
   remove(i: number) {

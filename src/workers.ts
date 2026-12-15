@@ -126,7 +126,7 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
       continue;
     }
     if (h.target && (!quantity(s, h.target) || resource(s, h.target) !== id)) {
-      h.target = undefined;
+      delete h.target;
       h.work = 0;
       routes.delete(h);
     }
@@ -136,7 +136,9 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
         retry.set(h, wait);
         continue;
       }
-      h.target = source(s, h.id, h.base);
+      const next = source(s, h.id, h.base);
+      if (next) h.target = next;
+      else delete h.target;
       if (!h.target) {
         retry.set(h, harvest.retry);
         continue;
@@ -156,7 +158,7 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
       if (!path) {
         routes.delete(h);
         h.work = 0;
-        h.target = undefined;
+        delete h.target;
         continue;
       }
       plan = { sites: s.sites.length, path, returning: full };
@@ -170,7 +172,9 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
       s.deliveries += delivered;
       h.load -= delivered;
       h.rest = b.workerRest;
-      h.target = source(s, h.id, h.base);
+      const next = source(s, h.id, h.base);
+      if (next) h.target = next;
+      else delete h.target;
     } else if (
       (h.work +=
         dt * (1 + bonus(s, "training") + (h.level - 1) * b.trainedRate)) >=

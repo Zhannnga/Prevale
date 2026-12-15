@@ -1,5 +1,7 @@
+import { contribute, policy } from "./relations";
+import { frontier } from "./frontier";
 import { benefit } from "./development";
-import { ecology, harvest, patches, Point } from "./content";
+import { ecology, harvest, patches, Point, startingNodes } from "./content";
 import type { Game } from "./state";
 import { hash, key, point, tile } from "./world";
 
@@ -24,6 +26,12 @@ export function quantity(s: Game, p: Point) {
   const type = resource(s, p);
   return type ? (s.nodes[key(p)]?.left ?? supply(s, p)) : 0;
 }
+function managedPlot(s: Game, id: string) {
+  return (
+    (s.plants[id] === "food" || s.plants[id] === "wood") &&
+    !Object.hasOwn(startingNodes, id)
+  );
+}
 export function take(s: Game, p: Point, request: number) {
   const id = key(p),
     type = resource(s, p);
@@ -37,6 +45,7 @@ export function take(s: Game, p: Point, request: number) {
     def.recovery *
     patch(s, q)!.recovery *
     (1 + harvest.jitter * hash(s.seed + 123, q.x, q.z));
+  if (managedPlot(s, id)) contribute(s, "harvest", n);
   s.nodes[id] = { left: left - n, duration, remaining: duration };
   return n;
 }
@@ -49,6 +58,9 @@ export function recover(s: Game, dt: number, changed: Set<string>) {
     const prev = stage(node);
     node.remaining -=
       dt *
+      (managedPlot(s, id) && policy(s, "nurseries")
+        ? frontier.nurseryRate
+        : 1) *
       (resource(s, point(id)) !== "stone" ? 1 + benefit(s, "recovery") : 1);
     if (node.remaining <= 0) {
       delete s.nodes[id];

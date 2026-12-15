@@ -1,6 +1,6 @@
 # Kingdom Ascension
 
-Read GAME_DESIGN.md before changing gameplay. Stay within Phase 2C unless explicitly directed. Preserve saved worlds and any original prototype. Never list undiscovered content in UI, release notes or development summaries.
+Read GAME_DESIGN.md and INTERNAL_DESIGN.md before changing gameplay. Stay within the current milestone. Preserve saved worlds and any original prototype. Never list undiscovered content in UI, release notes or development summaries.
 
 - Use TypeScript, Vite and Three.js. Run `npm ci` and `npm run dev -- --host 127.0.0.1`. Keep each feature group runnable.
 - Keep simulation independent of Three.js and the DOM. World generation is deterministic. Only ordered explorer expeditions extend the starting map. Camera motion must never mutate discovery.
@@ -12,3 +12,13 @@ Read GAME_DESIGN.md before changing gameplay. Stay within Phase 2C unless explic
 - Use the shared ecology ledger for every harvest. Keep recovery on simulation time and refresh affected chunks. Preserve renewable starting supplies, legacy placements and discovered land across migrations.
 - Keep early skill purchases accessible and major milestones earned. Define requirements, effects, production rates, equipment and prices in content registries. Enforce prerequisites in the simulation and hide unmet branches from menus.
 - Check several spending patterns with accelerated play, including inefficient decisions. Preserve purchased abilities, worker development and active expeditions when migrating saves.
+
+## Permanent design responsibility
+
+Act as the game's systems designer and engineer. Treat requests as desired experiences and major features. Identify, implement and test the supporting rules needed for a coherent playable whole without waiting for an exhaustive specification. Use familiar genre patterns as design references, preserve the medieval light-fantasy setting and justify additions by the current milestone. Keep management light and defer unrelated scope.
+
+Read INTERNAL_DESIGN.md alongside GAME_DESIGN.md before gameplay work. Maintain that internal roadmap with each systemic change. Record current dependencies, intended choices, unverified assumptions, gaps and the next validation work. Keep its undiscovered details out of player assets, release notes and reports.
+
+- Trace each change from discovery and readiness through payment, use, feedback, recovery and lasting value. Consider alternative routes, difficulty, geographic fit, rarity, opportunity costs, exploits and softlocks wherever relevant. Avoid adding subsystems without a meaningful decision.
+- Put content and tuning in registries, including src/frontier.ts. Keep stable simulation rules and a single source of truth for journal, interface and action checks. Protect hidden content, earned progress and procedural consistency.
+- Verify interacting systems on multiple seeds and investment paths, including poor preparation, scarce resources and save/resume. Distinguish automated balance evidence from human playtesting.

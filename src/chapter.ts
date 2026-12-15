@@ -1,4 +1,4 @@
-import { frontierSites } from "./frontier";
+import { companions, frontierSites } from "./frontier";
 import type { Metric } from "./development";
 export type Benefit =
   | "roads"
@@ -156,10 +156,11 @@ export type Choice = Requirements & {
   plant?: string;
   post?: boolean;
 };
-export type Landmark = {
+export type Landmark = (
+  { once: true; rarity: { chance: number; limit: number } } | { once?: false }
+) & {
   terrain?: string;
   appears?: Requirements;
-  once?: boolean;
   shape?: "tent" | "arch" | "cart" | "thorns" | "dial";
   name: string;
   story: string;
@@ -171,6 +172,7 @@ export const landmarks: Registry<Landmark> = {
   ...frontierSites,
   orchard: {
     name: "Wild orchard",
+    terrain: "food",
     story: "An old orchard has survived beneath the brambles.",
     color: 0xc24323,
     choices: {
@@ -199,6 +201,7 @@ export const landmarks: Registry<Landmark> = {
   slide: {
     blocked: true,
     name: "Rockfall",
+    terrain: "stone",
     story: "Loose boulders bar this trail. Work from an adjacent tile.",
     color: 0xd98420,
     choices: {
@@ -217,6 +220,7 @@ export const landmarks: Registry<Landmark> = {
   },
   grove: {
     name: "Coppice",
+    terrain: "wood",
     story: "An abandoned woodland plot lies under the moss.",
     color: 0x338150,
     choices: {
@@ -259,6 +263,14 @@ export const milestones: Registry<{
     metric: "masters",
     target: 1,
     show: { minimum: { recruits: 1 } },
+    page: "company",
+  },
+  adviser: {
+    name: "A trusted voice",
+    task: "Appoint an adviser at home",
+    metric: "appointed",
+    target: 1,
+    show: { minimum: { masters: 1 } },
     page: "company",
   },
   archive: {
@@ -395,6 +407,22 @@ export const milestones: Registry<{
     show: projects.charter,
   },
 };
+// Keep enough unique harvest locations for all current objectives.
+export const workHistoryLimit = Math.max(
+  ...Object.values(projects)
+    .filter((p) => p.progress === "variety")
+    .map((p) => p.target),
+  ...[
+    ...Object.values(milestones),
+    ...Object.values(companions).flatMap((c) => [
+      c.join,
+      c.hospitality,
+      c.develop,
+    ]),
+  ]
+    .filter((goal) => goal.metric === "variety")
+    .map((goal) => goal.target),
+);
 export const stages: {
   id: string;
   name: string;

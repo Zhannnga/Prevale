@@ -1,8 +1,10 @@
 import { landmarks } from "./chapter";
-import { frontier, techniques } from "./frontier";
+import { encounter, neighbors } from "./distribution";
+import { policy } from "./relations";
+import { techniques } from "./frontier";
 import { available } from "./company";
 import { resource } from "./ecology";
-import { disk, key, point, hash, tile } from "./world";
+import { disk, key, point } from "./world";
 import { balance, Point, survey } from "./content";
 import type { Game } from "./state";
 import { open, route, follow } from "./navigation";
@@ -31,12 +33,6 @@ export function equip(s: Game) {
   s.scout++;
   return true;
 }
-const neighbors = ({ x, z }: Point) => [
-  { x: x + 1, z },
-  { x: x - 1, z },
-  { x, z: z + 1 },
-  { x, z: z - 1 },
-];
 export function send(s: Game, p: Point, method = "") {
   const mode = available(s, method);
   if (method && mode?.kind !== "survey") return false;
@@ -61,51 +57,6 @@ export function send(s: Game, p: Point, method = "") {
   }
   return false;
 }
-// One-off events wait for a suitable survey and never displace an existing
-// object. Ordinary sites have a short exclusion window across reloads.
-function encounter(s: Game, p: Point, search: boolean, ground: Point[]) {
-  const eligible = Object.keys(landmarks).filter((id) =>
-    unlocked(s, landmarks[id].appears ?? {}),
-  );
-  const draw = (ids: string[]) =>
-    ids[Math.floor(hash(s.seed + 132, p.x, p.z) * ids.length)];
-  if (s.expeditions - s.lastSpecial >= frontier.spacing) {
-    // Prefer fitting surroundings, but never strand a world on a terrain roll.
-    const local = new Set<string>();
-    for (const q of ground.flatMap(neighbors)) {
-      if (s.seen.has(key(q)))
-        local.add(tile(s.seed, q.x, q.z).water ? "water" : resource(s, q));
-    }
-    const rare = eligible.filter((id) => {
-      const def = landmarks[id];
-      return (
-        def.once &&
-        !s.history.includes(id) &&
-        (!def.terrain ||
-          local.has(def.terrain) ||
-          s.expeditions >=
-            (def.appears?.expeditions ?? 0) + frontier.terrainGrace)
-      );
-    });
-    if (rare.length) {
-      const id = draw(rare);
-      s.history.push(id);
-      s.lastSpecial = s.expeditions;
-      return id;
-    }
-  }
-  if (
-    !search &&
-    s.resolved + Object.keys(s.finds).length >= frontier.first &&
-    hash(s.seed + 91, p.x, p.z) >= frontier.chance
-  )
-    return;
-  const common = eligible.filter((id) => !landmarks[id].once);
-  const pool = common.filter((id) => !s.recent.includes(id));
-  const id = draw(pool.length ? pool : common);
-  if (id) s.recent = [...s.recent, id].slice(-frontier.recent);
-  return id;
-}
 export function travel(s: Game, dt: number, feedback: (text: string) => void) {
   const t = s.trip;
   if (
@@ -124,32 +75,40 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
     return;
   }
   // Survey from the last reachable tile. Only expand through adjoining fog.
-  const queue = [t.destination];
+  // A blocking encounter may occupy only a leaf of this survey. Keep the
+  // established approach to every newly mapped tile intact.
+  const queue = [{ p: t.destination, from: "" }];
+  const approaches = new Set<string>();
   const fresh: Point[] = [];
   const method = t.technique && techniques[t.technique];
   const mode = method && method.kind === "survey" ? method : undefined;
   let left = survey.counts[s.scout - 1] + (mode?.extra ?? 0);
-  if (mode) s.company[mode.owner].uses++;
+
   while (queue.length && left > 0) {
-    const next = queue.shift()!,
+    const { p: next, from } = queue.shift()!,
       id = key(next);
     if (s.seen.has(id)) continue;
+    if (from) approaches.add(from);
     s.seen.add(id);
     left--;
     if (open(s, next)) {
       if (!resource(s, next)) fresh.push(next);
-      if (t.heading)
-        queue.push({ x: next.x + t.heading.x, z: next.z + t.heading.z });
-      else queue.push(...neighbors(next));
+      const adjacent = t.heading
+        ? [{ x: next.x + t.heading.x, z: next.z + t.heading.z }]
+        : neighbors(next);
+      for (const p of adjacent) queue.push({ p, from: id });
     }
   }
   // Only place an encounter on ground actually surveyed in this trip.
-  const type =
-    fresh.length && encounter(s, t.destination, !!mode?.search, fresh);
-  if (type) {
-    const p = landmarks[type].blocked ? fresh[fresh.length - 1] : fresh[0];
-    s.finds[key(p)] = type;
-    feedback(landmarks[type].name + " · See journal");
+  // Training requires reaching land. A paid survey of water still maps it.
+  if (mode && open(s, t.destination)) s.company[mode.owner].uses++;
+  const guided = !!mode?.search || (!mode && s.scout > 1 && policy(s, "maps"));
+  const site = encounter(s, t.destination, guided, fresh, approaches);
+  if (site) {
+    const k = key(site.position);
+    s.finds[k] = site.id;
+    if (mode) s.guided.push(k);
+    feedback(landmarks[site.id].name + " · See journal");
   } else feedback("Survey complete · Returning");
   t.path = t.back;
   t.back = [];

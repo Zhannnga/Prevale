@@ -1,8 +1,16 @@
+import { companions } from "./frontier";
+import { policy } from "./relations";
 import { benefit, metrics } from "./development";
 import { field, projects, landmarks, milestones } from "./chapter";
 import { resources, Goods } from "./content";
 import { distance, point } from "./world";
-import { progress, atHome, surveyedSides, siteChoice } from "./settlement";
+import {
+  progress,
+  marketAccess,
+  tradeYield,
+  surveyedSides,
+  siteChoice,
+} from "./settlement";
 import { unlocked } from "./progression";
 import { overview } from "./opportunities";
 import { price } from "./economy";
@@ -98,6 +106,7 @@ export function journal(
         " met",
       "paper",
     );
+  if (s.adviser) html += "<p>Adviser · " + companions[s.adviser].name + "</p>";
   if (stage.storage)
     html += "<p>+" + stage.storage + " automatic storage per resource</p>";
   if (fresh.size) html += button("review", "Mark updates as seen", "text");
@@ -136,6 +145,7 @@ export function journal(
     const heading =
       (changed ? "Ready to revisit · " : mark("site:" + key)) +
       find.name +
+      (s.guided.includes(key) ? " · Guided" : "") +
       " · " +
       key;
     if (!near) {
@@ -255,9 +265,13 @@ export function journal(
         " trades available. Each " +
         field.service +
         " goods delivered by workers supports one trade. " +
-        (atHome(s) ? "" : "Return home to trade."),
+        (marketAccess(s)
+          ? ""
+          : policy(s, "caravans")
+            ? "Trade at home or a post."
+            : "Return home to trade."),
     );
-    if (trades > 0 && atHome(s))
+    if (trades > 0 && marketAccess(s))
       for (const [from, r] of Object.entries(resources))
         for (const [to, t] of Object.entries(resources))
           if (from !== to)
@@ -266,7 +280,7 @@ export function journal(
               "",
               { [from]: field.tradeSize },
               "trade:" + from + ":" + to,
-              "Receive " + field.tradeReturn + " " + t.label,
+              "Receive " + tradeYield(s) + " " + t.label,
             );
   }
   html += services;

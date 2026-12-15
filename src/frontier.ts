@@ -18,11 +18,37 @@ type Companion = {
   hair: number;
   dress: "brim" | "wreath" | "hood";
   join: Contract;
+  hospitality: Contract;
+  counsel: {
+    needs?: Requirements;
+    hint?: string;
+    service: "investigate" | "harvest" | "deliver";
+    task: string;
+    target: number;
+    effect: string;
+    policy: "maps" | "nurseries" | "caravans";
+  };
   develop: Contract & { practice: number; effect: string };
 };
 export const companions: Registry<Companion> = {
   linn: {
     name: "Linn · Chart keeper",
+    hospitality: {
+      task: "Complete settlement projects",
+      metric: "projects",
+      target: 3,
+      price: { food: 106, wood: 42, stone: 12 },
+    },
+    counsel: {
+      service: "investigate",
+      needs: { minimum: { surveyKit: 1 } },
+      hint: "Improve the explorer’s equipment to make use of this advice.",
+      task: "Resolve sites found on guided expeditions",
+      target: 2,
+      policy: "maps",
+      effect:
+        "With the survey kit, ordinary expeditions find a site whenever they uncover clear ground.",
+    },
     story:
       "I’ve followed these ridges since I was a child. Give me a bearing and I can lead your explorer farther in that direction.",
     coat: 0x315890,
@@ -46,6 +72,20 @@ export const companions: Registry<Companion> = {
   },
   oswin: {
     name: "Oswin · Groundskeeper",
+    hospitality: {
+      task: "Work different gathering sites",
+      metric: "variety",
+      target: 9,
+      price: { food: 130, wood: 54, stone: 24 },
+    },
+    counsel: {
+      service: "harvest",
+      task: "Harvest food or timber from planted or restored plots",
+      target: 32,
+      policy: "nurseries",
+      effect:
+        "Planted and restored fruit and timber plots recover twice as fast.",
+    },
     story:
       "The roots held when the bank gave way. I saved a few cuttings for land we can tend together.",
     coat: 0x32754b,
@@ -69,6 +109,22 @@ export const companions: Registry<Companion> = {
   },
   bren: {
     name: "Bren · Road warden",
+    hospitality: {
+      task: "Establish field posts",
+      metric: "posts",
+      target: 2,
+      price: { food: 168, wood: 94, stone: 55 },
+    },
+    counsel: {
+      service: "deliver",
+      needs: { needs: ["fair"] },
+      hint: "Continue developing local trade.",
+      task: "Deliver goods by hand to posts",
+      target: 24,
+      policy: "caravans",
+      effect:
+        "Use the market from posts. Each exchange returns four extra goods.",
+    },
     story:
       "I used to keep the passes open. With steady deliveries we could run a string of shelters all the way to the hills.",
     coat: 0x993d32,
@@ -162,7 +218,15 @@ export const frontier = {
   chance: 0.62,
   recent: 3,
   spacing: 3,
-  terrainGrace: 3,
+  region: 6,
+  separation: 4,
+  affinity: 0.28,
+  regionalBias: 0.32,
+  searchBonus: 0.16,
+  commonAffinity: 2.4,
+  councilPrice: { wood: 30, food: 38 },
+  nurseryRate: 2,
+  caravanGoods: 4,
   first: 2,
   plotLimit: 3,
   trainedLimit: 6,
@@ -175,6 +239,8 @@ export const frontierSites: Registry<Landmark> = {
     color: 0xeba139,
     shape: "tent",
     appears: { expeditions: 2 },
+    rarity: { chance: 0.39, limit: 4 },
+    terrain: "stone",
     once: true,
     choices: { visit: { name: "Share a fire", cost: {}, meet: "linn" } },
   },
@@ -184,7 +250,8 @@ export const frontierSites: Registry<Landmark> = {
     color: 0x48945a,
     shape: "cart",
     terrain: "wood",
-    appears: { expeditions: 6, minimum: { resolve: 3 } },
+    appears: { expeditions: 2, minimum: { resolve: 1 } },
+    rarity: { chance: 0.32, limit: 5 },
     once: true,
     choices: {
       visit: { name: "Help lift the cart", cost: { wood: 8 }, meet: "oswin" },
@@ -196,7 +263,8 @@ export const frontierSites: Registry<Landmark> = {
     color: 0x903723,
     shape: "arch",
     terrain: "stone",
-    appears: { expeditions: 10, deliveries: 48, stage: "village" },
+    appears: { expeditions: 6, deliveries: 48, stage: "village" },
+    rarity: { chance: 0.24, limit: 5 },
     once: true,
     choices: {
       visit: { name: "Answer the signal", cost: { food: 10 }, meet: "bren" },
@@ -208,6 +276,7 @@ export const frontierSites: Registry<Landmark> = {
     color: 0xa24875,
     shape: "thorns",
     blocked: true,
+    terrain: "wood",
     appears: { expeditions: 4 },
     choices: {
       clear: {
@@ -220,6 +289,34 @@ export const frontierSites: Registry<Landmark> = {
         companion: "oswin",
         plant: "food",
         cost: { stone: 10 },
+      },
+    },
+  },
+  den: {
+    name: "Wolves at the storehouse",
+    story:
+      "A pack guards the stores. The trail stays open. Leave safely, bring provisions to draw the pack away or return with a trained worker or a companion.",
+    terrain: "wood",
+    shape: "cart",
+    color: 0x923823,
+    appears: { expeditions: 7, minimum: { resolve: 3 } },
+    choices: {
+      lure: {
+        name: "Draw the pack away · recover 26 stone",
+        cost: { food: 16 },
+        grant: { stone: 26 },
+      },
+      watch: {
+        name: "Organise a watch · secure a field post",
+        cost: { wood: 32, food: 18 },
+        routes: [{ minimum: { crew: 1 } }, { minimum: { recruits: 1 } }],
+        post: true,
+      },
+      quiet: {
+        name: "Recover supplies quietly · 30 food and 12 timber",
+        cost: { stone: 8 },
+        minimum: { outfitted: 1 },
+        grant: { food: 30, wood: 12 },
       },
     },
   },
@@ -251,7 +348,8 @@ export const frontierSites: Registry<Landmark> = {
     color: 0x4a86b7,
     shape: "arch",
     terrain: "water",
-    appears: { expeditions: 12, minimum: { resolve: 5, contacts: 1 } },
+    appears: { expeditions: 11, minimum: { resolve: 5, contacts: 1 } },
+    rarity: { chance: 0.24, limit: 5 },
     once: true,
     choices: {
       drain: {
@@ -268,7 +366,9 @@ export const frontierSites: Registry<Landmark> = {
       "Develop a companion to interpret the markings. For a full reading, survey all four adjoining tiles.",
     color: 0xcc832c,
     shape: "dial",
-    appears: { minimum: { records: 1 }, expeditions: 18 },
+    appears: { minimum: { records: 1 }, expeditions: 17 },
+    terrain: "stone",
+    rarity: { chance: 0.27, limit: 5 },
     once: true,
     choices: {
       align: {
@@ -293,7 +393,9 @@ export const frontierSites: Registry<Landmark> = {
       "The bearing leads to an ancient way station. Establish a town and recruit two companions to restore it.",
     color: 0xd4ac53,
     shape: "arch",
-    appears: { expeditions: 25, minimum: { records: 2, contacts: 2 } },
+    appears: { expeditions: 23, minimum: { records: 2, contacts: 2 } },
+    terrain: "wood",
+    rarity: { chance: 0.2, limit: 6 },
     once: true,
     choices: {
       restore: {
@@ -308,8 +410,20 @@ export const frontierSites: Registry<Landmark> = {
   },
 };
 
-export type Member = { recruited: boolean; developed: boolean; uses: number };
+export type Member = {
+  recruited: boolean;
+  developed: boolean;
+  uses: number;
+  service?: number;
+};
+export const emptyRelations = () => ({
+  adviser: "",
+  waiting: {} as Record<string, number>,
+  specialPlaces: [] as string[],
+  guided: [] as string[],
+});
 export const emptyFrontier = () => ({
+  ...emptyRelations(),
   company: {} as Record<string, Member>,
   history: [] as string[],
   recent: [] as string[],

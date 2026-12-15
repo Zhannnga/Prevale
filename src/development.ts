@@ -7,6 +7,9 @@ import type { Game } from "./state";
 export const tier = (s: Game, slot: string) =>
   Math.max(0, lines[slot].indexOf(s.gear[slot]));
 export const metrics = {
+  surveyKit: (s: Game) => Number(s.scout > 1),
+  appointed: (s: Game) => Number(!!s.adviser),
+  posts: (s: Game) => s.posts.length,
   contacts: (s: Game) => Object.keys(s.company).length,
   recruits: (s: Game) =>
     Object.values(s.company).filter((m) => m.recruited).length,

@@ -233,6 +233,9 @@ try {
     world.finds["1,2"] = "canvas";
     world.history.push("canvas");
     world.resolved = 4;
+    world.finds["-1,2"] = "raft";
+    world.history.push("raft");
+    world.worked = world.seen.slice(0, 10);
     localStorage["kingdom.world.1"] = JSON.stringify(world);
   });
   await click("load:1");
@@ -241,6 +244,11 @@ try {
   await click("resolve:1,2:visit");
   assert.equal(await p.locator(".drawer svg").count(), 1);
   await click("join:linn");
+  await click("book");
+  await click("resolve:-1,2:visit");
+  await click("host:oswin");
+  assert((await readWorld()).company.oswin.recruited);
+  assert.equal(await p.locator('[data-id="join:oswin"]').count(), 0);
   await click("technique:ridge");
   await p.keyboard.press("Escape");
   await click("pause");
@@ -250,6 +258,24 @@ try {
   assert((await readWorld()).company.linn.recruited);
   assert(await p.locator('[data-id="technique:ridge"]').isVisible());
   assert.equal(await p.locator('[data-id="technique:search"]').count(), 0);
+  await click("pause");
+  await click("exit");
+  await p.evaluate(() => {
+    const world = JSON.parse(localStorage["kingdom.world.1"]);
+    world.company.oswin = {
+      recruited: true,
+      developed: true,
+      uses: 2,
+      service: 32,
+    };
+    localStorage["kingdom.world.1"] = JSON.stringify(world);
+  });
+  await click("load:1");
+  await click("book");
+  await p.locator('details[data-key="options"] summary').click();
+  await click("go:company:appoint:oswin");
+  await click("appoint:oswin");
+  assert.equal((await readWorld()).adviser, "oswin");
   await click("pause");
   await click("exit");
   await p.evaluate((world) => {

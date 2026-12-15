@@ -1,5 +1,5 @@
 import "./style.css";
-import { available, enlist, escort, placeWork } from "./company";
+import { appoint, available, enlist, escort, placeWork } from "./company";
 import {
   approachFind,
   resolve,
@@ -405,11 +405,18 @@ main.onclick = (e) => {
         ?.scrollIntoView({ block: "center" });
     return;
   }
-  if (id === "join" || id === "develop") {
+  if (id === "appoint") {
+    if (!appoint(s, arg)) return notify("Check trust, location and supplies");
+    show("company");
+    save();
+    notify("Adviser appointed");
+    return;
+  }
+  if (id === "join" || id === "develop" || id === "host") {
     if (!enlist(s, arg, id)) return notify("Check requirements and supplies");
     show("company");
     save();
-    notify(id === "join" ? "Companion recruited" : "Development complete");
+    notify(id !== "develop" ? "Companion recruited" : "Development complete");
     return;
   }
   if (id === "technique") {
