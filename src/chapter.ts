@@ -1,5 +1,7 @@
+import { frontierSites } from "./frontier";
 import type { Metric } from "./development";
 export type Benefit =
+  | "roads"
   | "recovery"
   | "bridge"
   | "relay"
@@ -106,6 +108,18 @@ export const projects: Registry<Project> = {
     price: { food: 160, wood: 110, stone: 65 },
     effect: "Workers bring two more goods per trip.",
   },
+  roads: {
+    name: "Road council",
+    task: "Develop companions",
+    progress: "masters",
+    target: 2,
+    stage: "town",
+    needs: ["trail"],
+    minimum: { records: 3 },
+    price: { stone: 180, wood: 200, food: 165 },
+    effect: "Travel directly between posts without going home.",
+    grants: { roads: 1 },
+  },
   charter: {
     grants: { workplaces: 1 },
     name: "Town charter",
@@ -132,21 +146,29 @@ export const field = {
   tradeReturn: 18,
   service: 24,
 };
-export type Choice = {
+export type Choice = Requirements & {
+  surround?: boolean;
+  meet?: string;
+  record?: boolean;
   name: string;
   cost: Goods;
   grant?: Goods;
   plant?: string;
   post?: boolean;
-  needs?: string[];
 };
-export const landmarks: Registry<{
+export type Landmark = {
+  terrain?: string;
+  appears?: Requirements;
+  once?: boolean;
+  shape?: "tent" | "arch" | "cart" | "thorns" | "dial";
   name: string;
   story: string;
   color: number;
   blocked?: boolean;
   choices: Registry<Choice>;
-}> = {
+};
+export const landmarks: Registry<Landmark> = {
+  ...frontierSites,
   orchard: {
     name: "Wild orchard",
     story: "An old orchard has survived beneath the brambles.",
@@ -213,9 +235,6 @@ export const landmarks: Registry<{
   },
 };
 
-export const findChance = 0.62;
-export const findsOrder = ["tower", "orchard", "slide", "grove"];
-
 // Visibility and credit are separate. A player who satisfies a goal out of
 // order gets credit immediately. Only open branches are offered as guidance.
 export const milestones: Registry<{
@@ -226,6 +245,29 @@ export const milestones: Registry<{
   show?: Requirements;
   page?: string;
 }> = {
+  welcome: {
+    name: "A place by the fire",
+    task: "Recruit a companion",
+    metric: "recruits",
+    target: 1,
+    show: { minimum: { contacts: 1 } },
+    page: "company",
+  },
+  teaching: {
+    name: "Shared expertise",
+    task: "Develop a companion",
+    metric: "masters",
+    target: 1,
+    show: { minimum: { recruits: 1 } },
+    page: "company",
+  },
+  archive: {
+    name: "The old roads",
+    task: "Follow the trail on new expeditions and recover records",
+    metric: "records",
+    target: 3,
+    show: { minimum: { records: 1 } },
+  },
   tools: {
     name: "Tools of the trade",
     task: "Improve a gathering tool",

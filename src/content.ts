@@ -53,6 +53,7 @@ export const factions: Registry<unknown> = {};
 export type Effect =
   "gather" | "stride" | "carry" | "pace" | "training" | "beds" | "range";
 export type Requirements = {
+  companion?: string;
   needs?: string[];
   achievement?: string;
   stage?: string;

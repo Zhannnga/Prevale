@@ -1,4 +1,5 @@
 import "./style.css";
+import { available, enlist, escort, placeWork } from "./company";
 import {
   approachFind,
   resolve,
@@ -26,7 +27,8 @@ import { Simulation } from "./simulation";
 import { create, Game } from "./state";
 import { button, counters, drawer, hud, menu, message } from "./ui";
 import { hire, source, train, outfit } from "./workers";
-let ordering = false,
+let method = "",
+  ordering = false,
   crossing = false,
   visiting = "",
   panelHTML = "";
@@ -98,7 +100,11 @@ function update() {
       button.textContent =
         (id === "build" ? "Build" : "Workers") + (unseen ? " •" : "");
   }
-  if (["book", "crew", "settlement", "build", "site", "gear"].includes(page)) {
+  if (
+    ["company", "book", "crew", "settlement", "build", "site", "gear"].includes(
+      page,
+    )
+  ) {
     const panel = main.querySelector<HTMLElement>(".drawer")!;
     const next = drawer(s, page, viewState);
     if (panelHTML !== next) {
@@ -133,33 +139,40 @@ function update() {
   if (book) book.textContent = updates ? "Journal •" : "Journal";
   hint.textContent = crossing
     ? "Click surveyed water next to you · Esc to cancel"
-    : ordering
-      ? "Click fog next to reachable land · Esc to cancel"
-      : placing
-        ? "Click to build · Esc to cancel"
-        : sim.path.length
-          ? "Walking · WASD to take control"
-          : sim.target
-            ? patch(s, sim.target)!.detail +
-              " · " +
-              quantity(s, sim.target) +
-              " left · " +
-              Math.floor(sim.phase * 100) +
-              "% · " +
-              (sim.ready
-                ? "E or click again · Extra strike"
-                : "Focus " + s.focus + "/" + harvest.focus + " · Walk to stop")
-            : amount(s.bag) >= capacity(s)
-              ? "Pack full · Walk to a building to unload"
-              : !input.follow
-                ? "F · Return to character"
-                : s.effort < 4
-                  ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Pinch or +/− to zoom"
-                  : "E · Gather nearby    ｜    Journal · Progress    ｜    Esc · Pause";
+    : method && !ordering
+      ? "Choose nearby clear surveyed ground · Esc to cancel"
+      : ordering
+        ? "Click fog next to reachable land · Esc to cancel"
+        : placing
+          ? "Click to build · Esc to cancel"
+          : sim.path.length
+            ? "Walking · WASD to take control"
+            : sim.target
+              ? patch(s, sim.target)!.detail +
+                " · " +
+                quantity(s, sim.target) +
+                " left · " +
+                Math.floor(sim.phase * 100) +
+                "% · " +
+                (sim.ready
+                  ? "E or click again · Extra strike"
+                  : "Focus " +
+                    s.focus +
+                    "/" +
+                    harvest.focus +
+                    " · Walk to stop")
+              : amount(s.bag) >= capacity(s)
+                ? "Pack full · Walk to a building to unload"
+                : !input.follow
+                  ? "F · Return to character"
+                  : s.effort < 4
+                    ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Pinch or +/− to zoom"
+                    : "E · Gather nearby    ｜    Journal · Progress    ｜    Esc · Pause";
 }
 function show(name = "") {
   visiting = "";
   crossing = false;
+  method = "";
   ordering = false;
   paused = false;
   page = name;
@@ -173,6 +186,7 @@ function show(name = "") {
 function pause() {
   visiting = "";
   crossing = false;
+  method = "";
   ordering = false;
   paused = true;
   input.keys.clear();
@@ -205,11 +219,20 @@ const input = new Input(
   (p) => {
     const s = sim!.s;
     if (ordering) {
-      if (!send(s, p))
+      if (!send(s, p, method))
         return notify("Check supplies and choose fog beside reachable land");
       show();
       notify("Explorer departed");
       save();
+      return;
+    }
+    if (method) {
+      if (!placeWork(s, method, p))
+        return notify("Choose clear ground beside you and check supplies");
+      sim!.changed.add(key(p));
+      show();
+      save();
+      notify("Fieldwork complete");
       return;
     }
     if (crossing) {
@@ -246,7 +269,16 @@ const input = new Input(
   (k) => {
     if (!sim) return;
     if (k === "escape") {
-      if (paused || page || placing || ordering || crossing || visiting) show();
+      if (
+        paused ||
+        page ||
+        placing ||
+        ordering ||
+        crossing ||
+        method ||
+        visiting
+      )
+        show();
       else pause();
     }
     if (paused) return;
@@ -256,7 +288,7 @@ const input = new Input(
       sim.nearest();
     }
   },
-  () => !placing && !ordering && !crossing,
+  () => !placing && !ordering && !crossing && !method,
 );
 function visit(id: string) {
   if (!sim) return;
@@ -346,7 +378,17 @@ main.onclick = (e) => {
     input.follow = true;
     return show();
   }
-  if (["build", "book", "crew", "upgrade", "gear", "settlement"].includes(id))
+  if (
+    [
+      "company",
+      "build",
+      "book",
+      "crew",
+      "upgrade",
+      "gear",
+      "settlement",
+    ].includes(id)
+  )
     return show(id === page && !target.closest("nav") ? "" : id);
   if (id === "review" && page === "book") {
     review(s);
@@ -361,6 +403,32 @@ main.onclick = (e) => {
       main
         .querySelector<HTMLElement>('.drawer [data-id="' + action + '"]')
         ?.scrollIntoView({ block: "center" });
+    return;
+  }
+  if (id === "join" || id === "develop") {
+    if (!enlist(s, arg, id)) return notify("Check requirements and supplies");
+    show("company");
+    save();
+    notify(id === "join" ? "Companion recruited" : "Development complete");
+    return;
+  }
+  if (id === "technique") {
+    const t = available(s, arg);
+    if (!t) return;
+    if (t.kind === "return") {
+      if (!escort(s, arg))
+        return notify("Check pack, supplies, location and explorer");
+      sim.stop();
+      input.follow = true;
+      show();
+      save();
+      return;
+    }
+    show();
+    sim.stop();
+    method = arg;
+    ordering = t.kind === "survey";
+    update();
     return;
   }
   if (id === "visit") return visit(arg);
@@ -380,6 +448,7 @@ main.onclick = (e) => {
     return;
   }
   if (["resolve", "complete", "trade", "passage"].includes(id)) {
+    const known = Object.keys(s.company).length;
     const ok =
       id === "resolve"
         ? resolve(s, arg, n)
@@ -397,7 +466,7 @@ main.onclick = (e) => {
       sim.stop();
       input.follow = true;
       show();
-    } else show("book");
+    } else show(Object.keys(s.company).length > known ? "company" : "book");
     save();
     notify("Completed");
     return;

@@ -94,16 +94,40 @@ export function approachFind(s: Game, id: string) {
     if (path) return path;
   }
 }
+export function surveyedSides(s: Game, id: string) {
+  const p = point(id);
+  return [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ].filter(([dx, dz]) => s.seen.has(key({ x: p.x + dx, z: p.z + dz }))).length;
+}
+// Site readiness is independent of walking distance and current stock.
+// Reuse it when marking a previously investigated site worth revisiting.
+export function siteChoice(s: Game, id: string, choice: string) {
+  const choices = landmarks[s.finds[id]]?.choices;
+  if (!choices || !Object.hasOwn(choices, choice) || !s.seen.has(id)) return;
+  const option = choices[choice];
+  if (
+    (option.meet && s.company[option.meet]) ||
+    !unlocked(s, option) ||
+    (option.surround && surveyedSides(s, id) < 4)
+  )
+    return;
+  return option;
+}
 export function resolve(s: Game, id: string, choice: string) {
-  const option = landmarks[s.finds[id]]?.choices[choice];
+  const option = siteChoice(s, id, choice);
   if (
     !option ||
-    !s.seen.has(id) ||
     distance(s.hero, point(id)) > field.reach ||
-    !unlocked(s, option) ||
     !spend(s, option.cost)
   )
     return false;
+  if (option.meet)
+    s.company[option.meet] = { recruited: false, developed: false, uses: 0 };
+  if (option.record) s.records++;
   if (option.grant)
     for (const [r, n] of Object.entries(option.grant)) add(s.stock, r, n);
   if (option.post) s.posts.push(id);
@@ -115,21 +139,26 @@ export function resolve(s: Game, id: string, choice: string) {
 export function passage(s: Game, id: string) {
   if (!benefit(s, "travel") || s.trip || amount(s.bag)) return false;
   const home = id === "home";
+  const atPost = s.posts.some(
+    (k) => k !== id && distance(point(k), s.hero) <= field.reach,
+  );
   if (
     home
-      ? !s.posts.some((k) => distance(point(k), s.hero) <= field.reach)
-      : !atHome(s) || !s.posts.includes(id)
+      ? !atPost
+      : !s.posts.includes(id) ||
+        (!atHome(s) && !(benefit(s, "roads") && atPost))
   )
     return false;
-  const p = home
-    ? [
-        { x: 0, z: 2 },
-        { x: 0, z: -2 },
-        { x: 2, z: 0 },
-        { x: -2, z: 0 },
-      ].find((q) => open(s, q))
-    : point(id);
+  const p = home ? landing(s) : point(id);
   if (!p || !open(s, p) || !spend(s, field.travel)) return false;
   Object.assign(s.hero, p);
   return true;
+}
+export function landing(s: Game) {
+  return [
+    { x: 0, z: 2 },
+    { x: 0, z: -2 },
+    { x: 2, z: 0 },
+    { x: -2, z: 0 },
+  ].find((q) => open(s, q));
 }

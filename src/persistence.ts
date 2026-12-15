@@ -7,6 +7,7 @@ import {
   upgrades,
   workers,
 } from "./content";
+import { emptyFrontier, companions, techniques } from "./frontier";
 import { landmarks, projects } from "./chapter";
 import { accepts } from "./workers";
 import { Game } from "./state";
@@ -60,7 +61,53 @@ export function decode(raw: string): Game {
     data.reviewed = [];
     data.version = 7;
   }
-  if (data.version === 7) {
+  if (data.version === 7) Object.assign(data, emptyFrontier(), { version: 8 });
+  if (data.version === 8) {
+    if (
+      !data.company ||
+      Array.isArray(data.company) ||
+      typeof data.company !== "object" ||
+      !Array.isArray(data.history) ||
+      !Array.isArray(data.recent) ||
+      !Number.isSafeInteger(data.lastSpecial) ||
+      !Number.isSafeInteger(data.records) ||
+      data.records < 0
+    )
+      throw Error("Invalid frontier");
+    for (const [id, m] of Object.entries(data.company)) {
+      if (!Object.hasOwn(companions, id)) {
+        delete data.company[id];
+        continue;
+      }
+      if (
+        !m ||
+        typeof m.recruited !== "boolean" ||
+        typeof m.developed !== "boolean" ||
+        !Number.isSafeInteger(m.uses) ||
+        m.uses < 0 ||
+        (!m.recruited && (m.developed || m.uses))
+      )
+        throw Error("Invalid companion");
+    }
+    if (data.trip?.technique) {
+      const mode = techniques[data.trip.technique],
+        member = mode && data.company[mode.owner];
+      if (
+        mode?.kind !== "survey" ||
+        !member?.recruited ||
+        (mode.advanced && !member.developed)
+      )
+        throw Error("Invalid survey");
+    }
+    const heading = data.trip?.heading;
+    if (
+      heading &&
+      (!data.trip?.technique ||
+        !Number.isInteger(heading.x) ||
+        !Number.isInteger(heading.z) ||
+        Math.abs(heading.x) + Math.abs(heading.z) !== 1)
+    )
+      throw Error("Invalid heading");
     if (
       !Array.isArray(data.reviewed) ||
       data.reviewed.some((id) => typeof id !== "string")
@@ -92,7 +139,7 @@ export function decode(raw: string): Game {
   for (const slot of Object.keys(data.gear ?? {}))
     if (!lines[slot]?.includes(data.gear[slot])) delete data.gear[slot];
   if (
-    data.version !== 7 ||
+    data.version !== 8 ||
     !data.gear ||
     !Number.isSafeInteger(data.deliveries) ||
     !Number.isSafeInteger(data.expeditions) ||
@@ -148,7 +195,7 @@ export class Saves {
   save(i: number, s: Game) {
     this.store.setItem(
       this.key(i),
-      JSON.stringify({ ...s, version: 7, seen: [...s.seen] }),
+      JSON.stringify({ ...s, version: 8, seen: [...s.seen] }),
     );
   }
   remove(i: number) {

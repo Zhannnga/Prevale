@@ -1,3 +1,4 @@
+import { companions } from "./frontier";
 import { landmarks } from "./chapter";
 import * as T from "three";
 import { tier } from "./progression";
@@ -229,7 +230,8 @@ export class View {
         if (s && (s.finds[id] || s.posts.includes(id))) {
           batch.selectable = true;
           const find = landmarks[s.finds[id]];
-          if (find?.blocked) batch.node("rock", r, 0.9);
+          if (find?.shape) batch.landmark(find.shape, find.color);
+          else if (find?.blocked) batch.node("rock", r, 0.9);
           else {
             batch.box(0x70452c, 0, 0.25, 0, 0.63, 0.45, 0.52);
             batch.box(0xd0a05c, 0, 0.49, 0, 0.7, 0.09, 0.57);
@@ -527,7 +529,10 @@ export class View {
       );
       const size = Math.max(1, h / 28);
       this.marker.scale.set(size, size * 1.45, size);
-      const ver = JSON.stringify(s.sites);
+      const roster = Object.entries(s.company)
+        .filter(([, m]) => m.recruited)
+        .map(([id, m]) => [id, m.developed] as const);
+      const ver = JSON.stringify([s.sites, roster]);
       if (this.version !== ver) {
         dispose(this.village);
         const batch = new Batch();
@@ -537,6 +542,12 @@ export class View {
           batch.z = t.z;
           batch.house(buildings[t.id].model, t.level);
         }
+        batch.selectable = false;
+        roster.forEach(([id, master], i) => {
+          batch.x = i === 0 ? -0.99 : i === 1 ? 0.99 : 1.48;
+          batch.z = i < 2 ? 1.29 : 0.25;
+          batch.companion(companions[id], master);
+        });
         this.village = batch.finish();
         this.scene.add(this.village);
         this.version = ver;

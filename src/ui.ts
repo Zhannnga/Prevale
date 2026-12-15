@@ -10,6 +10,7 @@ import {
   workers,
 } from "./content";
 import type { overview } from "./opportunities";
+import { collection } from "./collection";
 import { journal } from "./journal";
 import { field } from "./chapter";
 import { offer } from "./workers";
@@ -99,6 +100,7 @@ export function hud(s: Game) {
       ["build", "Build"],
       ["upgrade", "Upgrades"],
       ["crew", "Workers"],
+      ...(Object.keys(s.company).length ? [["company", "Company"]] : []),
       ["book", Object.keys(s.finds).length ? "Journal •" : "Journal"],
       ...(benefit(s, "relay")
         ? [["relay", "Send pack · " + price(s, field.relay).food + " food"]]
@@ -137,7 +139,9 @@ export function drawer(
               '" data-price="' +
               n +
               '">' +
-              (page === "book" ? Math.min(n, s.stock[key]) + "/" : "") +
+              (page === "book" || page === "company"
+                ? Math.min(n, s.stock[key]) + "/"
+                : "") +
               n +
               " " +
               resources[key].label +
@@ -151,6 +155,10 @@ export function drawer(
   const list = Object.entries(buildings).filter(([, r]) => unlocked(s, r));
   let title = "",
     body = "";
+  if (page === "company") {
+    title = "Company";
+    body = collection(s, entry);
+  }
   if (page === "build") {
     title = "Construction";
     body = list

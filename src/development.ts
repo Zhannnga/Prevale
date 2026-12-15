@@ -7,6 +7,12 @@ import type { Game } from "./state";
 export const tier = (s: Game, slot: string) =>
   Math.max(0, lines[slot].indexOf(s.gear[slot]));
 export const metrics = {
+  contacts: (s: Game) => Object.keys(s.company).length,
+  recruits: (s: Game) =>
+    Object.values(s.company).filter((m) => m.recruited).length,
+  masters: (s: Game) =>
+    Object.values(s.company).filter((m) => m.developed).length,
+  records: (s: Game) => s.records,
   variety: (s: Game) => s.worked.length,
   craft: (s: Game) =>
     Object.keys(lines).filter((k) => k !== "pack" && tier(s, k) > 0).length,

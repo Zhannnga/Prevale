@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { contract, enlist, placeWork } from "../src/company";
+import { techniques } from "../src/frontier";
 import { create } from "../src/state";
 import { Simulation } from "../src/simulation";
 import { projects, field, landmarks } from "../src/chapter";
@@ -512,5 +514,85 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
         const effort = s.effort;
         trip("stone");
         assert(s.effort > effort);
+        // Keep playing on the same economy, with no injected goods or goals.
+        limit = 4 * 3600;
+        for (let step = 0; step < 30 && !s.plans.includes("roads"); step++) {
+          for (const [k, type] of Object.entries(s.finds)) {
+            const choices = landmarks[type].choices;
+            const choice = Object.keys(choices)
+              .reverse()
+              .find((id) => unlocked(s, choices[id]));
+            if (!choice) continue;
+            fund(choices[choice].cost);
+            const path = approachFind(s, k);
+            if (!path) continue;
+            sim.path = path;
+            tick(18);
+            if (resolve(s, k, choice)) act("investigate");
+            walk({ x: 0, z: 2 });
+          }
+          for (const id of Object.keys(s.company)) {
+            const offer = contract(s, id);
+            if (offer?.ready) {
+              fund(offer.price);
+              assert(enlist(s, id, offer.action));
+              act(offer.action);
+            }
+          }
+          for (const id of ["fruit", "wayhouse"]) {
+            const t = techniques[id],
+              m = s.company[t.owner];
+            if (!m?.recruited || m.uses >= 2) continue;
+            fund(t.cost);
+            const choices = [...s.seen]
+              .map(point)
+              .filter((p) => distance(s.sites[0], p) > 3)
+              .sort((a, b) => distance(s.hero, a) - distance(s.hero, b));
+            for (const p of choices) {
+              if (resource(s, p) || !open(s, p) || s.posts.includes(key(p)))
+                continue;
+              walk(p);
+              if (placeWork(s, id, p)) {
+                act("fieldwork");
+                break;
+              }
+            }
+            walk({ x: 0, z: 2 });
+          }
+          if (s.records === 3 && progress(s, "roads") >= 2) {
+            fund(projects.roads.price);
+            assert(complete(s, "roads"));
+            break;
+          }
+          const method = !s.company.linn?.recruited
+            ? ""
+            : s.company.linn.developed
+              ? "search"
+              : "ridge";
+          fund(method ? techniques[method].cost : survey.supplies);
+          const frontier = [...s.seen]
+            .map(point)
+            .filter((p) => open(s, p) && !s.seen.has(key({ ...p, z: p.z - 1 })))
+            .sort((a, b) => distance(s.hero, a) - distance(s.hero, b));
+
+          assert(frontier.some((p) => send(s, { ...p, z: p.z - 1 }, method)));
+          tick(45);
+          assert(!s.trip);
+        }
+        assert(s.plans.includes("roads"));
+        assert.equal(
+          Object.values(s.company).filter((m) => m.developed).length,
+          3,
+        );
+        console.log(
+          "Extended simulation minutes",
+          Math.round(time / 60),
+          "orders",
+          s.expeditions,
+        );
+        assert.deepEqual(
+          decode(JSON.stringify({ ...s, version: 8, seen: [...s.seen] })),
+          s,
+        );
       }
     });

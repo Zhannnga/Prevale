@@ -26,6 +26,7 @@ try {
   const readWorld = () =>
     p.evaluate(() => JSON.parse(localStorage["kingdom.world.1"]));
   const initial = await readWorld();
+  assert.equal(await p.locator('[data-id="company"]').count(), 0);
   await click("book");
   assert((await p.locator(".development").innerText()).includes("Homestead"));
   await p.screenshot({ path: "/private/tmp/ka-journal.png" });
@@ -224,6 +225,31 @@ try {
   const restored = await readWorld();
   assert(restored.posts.includes("-4,2") && !restored.finds["-4,2"]);
   assert(restored.plans.includes("commons"));
+  await click("pause");
+  await click("exit");
+  await p.evaluate(() => {
+    const world = JSON.parse(localStorage["kingdom.world.1"]);
+    world.hero = { x: 0, z: 2 };
+    world.finds["1,2"] = "canvas";
+    world.history.push("canvas");
+    world.resolved = 4;
+    localStorage["kingdom.world.1"] = JSON.stringify(world);
+  });
+  await click("load:1");
+  await click("book");
+  assert(!(await p.locator(".drawer").innerText()).includes("Linn"));
+  await click("resolve:1,2:visit");
+  assert.equal(await p.locator(".drawer svg").count(), 1);
+  await click("join:linn");
+  await click("technique:ridge");
+  await p.keyboard.press("Escape");
+  await click("pause");
+  await click("exit");
+  await click("load:1");
+  await click("company");
+  assert((await readWorld()).company.linn.recruited);
+  assert(await p.locator('[data-id="technique:ridge"]').isVisible());
+  assert.equal(await p.locator('[data-id="technique:search"]').count(), 0);
   await click("pause");
   await click("exit");
   await p.evaluate((world) => {

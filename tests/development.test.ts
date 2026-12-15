@@ -117,7 +117,7 @@ test("journal announcements survive a round trip with a working crew and expedit
   assert(!overview(restored).fresh.has("earned:tools"));
   links(restored);
   assert.throws(() =>
-    decode(JSON.stringify({ ...s, version: 8, seen: [...s.seen] })),
+    decode(JSON.stringify({ ...s, version: 9, seen: [...s.seen] })),
   );
 });
 test("diverse development can replace repeated manual labour but cannot skip infrastructure", () => {

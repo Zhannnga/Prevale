@@ -1,0 +1,318 @@
+// Frontier content is part of the chapter registry. Site descriptions are
+// public on survey. Company records are private until a personal introduction.
+import type { Goods, Registry, Requirements } from "./content";
+import type { Metric } from "./development";
+import type { Landmark } from "./chapter";
+
+type Contract = {
+  task: string;
+  metric: Metric;
+  target: number;
+  price: Goods;
+};
+type Companion = {
+  name: string;
+  story: string;
+  coat: number;
+  trim: number;
+  hair: number;
+  dress: "brim" | "wreath" | "hood";
+  join: Contract;
+  develop: Contract & { practice: number; effect: string };
+};
+export const companions: Registry<Companion> = {
+  linn: {
+    name: "Linn · Chart keeper",
+    story:
+      "I’ve followed these ridges since I was a child. Give me a bearing and I can lead your explorer farther in that direction.",
+    coat: 0x315890,
+    trim: 0xeeb446,
+    hair: 0x632b1f,
+    dress: "brim",
+    join: {
+      task: "Resolve surveyed sites",
+      metric: "resolve",
+      target: 4,
+      price: { food: 64, wood: 60, stone: 30 },
+    },
+    develop: {
+      practice: 3,
+      task: "Complete expeditions",
+      metric: "survey",
+      target: 14,
+      price: { wood: 110, food: 95, stone: 52 },
+      effect: "Search a wider patch for a site on every suitable survey.",
+    },
+  },
+  oswin: {
+    name: "Oswin · Groundskeeper",
+    story:
+      "The roots held when the bank gave way. I saved a few cuttings for land we can tend together.",
+    coat: 0x32754b,
+    trim: 0xd86e36,
+    hair: 0xe3d4ae,
+    dress: "wreath",
+    join: {
+      task: "Equip improved tools in different trades",
+      metric: "craft",
+      target: 2,
+      price: { wood: 65, stone: 55, food: 82 },
+    },
+    develop: {
+      practice: 2,
+      task: "Improve buildings",
+      metric: "improvements",
+      target: 2,
+      price: { food: 105, wood: 125, stone: 85 },
+      effect: "Raise renewable timber plots as well as fruit.",
+    },
+  },
+  bren: {
+    name: "Bren · Road warden",
+    story:
+      "I used to keep the passes open. With steady deliveries we could run a string of shelters all the way to the hills.",
+    coat: 0x993d32,
+    trim: 0x93bdc8,
+    hair: 0x432f26,
+    dress: "hood",
+    join: {
+      task: "Receive goods from workers",
+      metric: "service",
+      target: 120,
+      price: { stone: 102, wood: 128, food: 75 },
+    },
+    develop: {
+      practice: 2,
+      task: "Train workers",
+      metric: "crew",
+      target: 2,
+      price: { stone: 155, wood: 130, food: 125 },
+      effect: "Guide the party home from the field without a post.",
+    },
+  },
+};
+export type Technique = {
+  owner: string;
+  advanced?: boolean;
+  name: string;
+  description: string;
+  cost: Goods;
+} & (
+  | { kind: "survey"; extra: number; search?: boolean }
+  | { kind: "place"; plant?: string }
+  | { kind: "return" }
+);
+export const techniques: Registry<Technique> = {
+  ridge: {
+    owner: "linn",
+    kind: "survey",
+    extra: 2,
+    name: "Trace a ridge",
+    description:
+      "Order a narrow expedition straight into the chosen frontier. Water cuts the trail short.",
+    cost: { food: 20, wood: 10 },
+  },
+  search: {
+    owner: "linn",
+    advanced: true,
+    kind: "survey",
+    extra: 3,
+    search: true,
+    name: "Search the surrounds",
+    description:
+      "Order a broad expedition. Find a site if there is clear new ground.",
+    cost: { food: 30, wood: 16, stone: 4 },
+  },
+  fruit: {
+    owner: "oswin",
+    kind: "place",
+    plant: "food",
+    name: "Plant fruit",
+    description: "Grow a renewable food source for you or nearby workers.",
+    cost: { wood: 32, stone: 22, food: 12 },
+  },
+  coppice: {
+    owner: "oswin",
+    advanced: true,
+    kind: "place",
+    plant: "wood",
+    name: "Plant coppice",
+    description: "Establish a renewable timber source.",
+    cost: { stone: 36, food: 38 },
+  },
+  wayhouse: {
+    owner: "bren",
+    kind: "place",
+    name: "Raise a wayhouse",
+    description:
+      "Build a field drop-off for supplies. Connect it to the post roads once established.",
+    cost: { wood: 68, stone: 45, food: 20 },
+  },
+  escort: {
+    owner: "bren",
+    advanced: true,
+    kind: "return",
+    name: "Guide home",
+    description: "Return home with an empty pack while the explorer is idle.",
+    cost: { food: 16, wood: 5 },
+  },
+};
+
+export const frontier = {
+  chance: 0.62,
+  recent: 3,
+  spacing: 3,
+  terrainGrace: 3,
+  first: 2,
+  plotLimit: 3,
+  trainedLimit: 6,
+  postLimit: 5,
+};
+export const frontierSites: Registry<Landmark> = {
+  canvas: {
+    name: "Wind-torn tent",
+    story: "A light still burns under the torn canvas.",
+    color: 0xeba139,
+    shape: "tent",
+    appears: { expeditions: 2 },
+    once: true,
+    choices: { visit: { name: "Share a fire", cost: {}, meet: "linn" } },
+  },
+  raft: {
+    name: "Stranded handcart",
+    story: "A wheel has sunk in the mud. Someone is calling for help.",
+    color: 0x48945a,
+    shape: "cart",
+    terrain: "wood",
+    appears: { expeditions: 6, minimum: { resolve: 3 } },
+    once: true,
+    choices: {
+      visit: { name: "Help lift the cart", cost: { wood: 8 }, meet: "oswin" },
+    },
+  },
+  shelter: {
+    name: "Abandoned watch",
+    story: "There are fresh footprints beneath the old arch.",
+    color: 0x903723,
+    shape: "arch",
+    terrain: "stone",
+    appears: { expeditions: 10, deliveries: 48, stage: "village" },
+    once: true,
+    choices: {
+      visit: { name: "Answer the signal", cost: { food: 10 }, meet: "bren" },
+    },
+  },
+  thorn: {
+    name: "Thorn brake",
+    story: "A living wall seals the trail. Work from the edge.",
+    color: 0xa24875,
+    shape: "thorns",
+    blocked: true,
+    appears: { expeditions: 4 },
+    choices: {
+      clear: {
+        name: "Cut a passage · 12 timber",
+        cost: { food: 4 },
+        grant: { wood: 12 },
+      },
+      hedge: {
+        name: "Weave a fruit hedge",
+        companion: "oswin",
+        plant: "food",
+        cost: { stone: 10 },
+      },
+    },
+  },
+  convoy: {
+    name: "Overturned wagon",
+    story: "Only one load can be saved from the wreck.",
+    color: 0x418593,
+    shape: "cart",
+    appears: { expeditions: 5 },
+    choices: {
+      tools: {
+        name: "Recover masonry · 24 stone",
+        cost: { wood: 5 },
+        grant: { stone: 24 },
+      },
+      grain: { name: "Rescue grain · 26 food", cost: {}, grant: { food: 26 } },
+      repair: {
+        name: "Convert to a field depot",
+        companion: "bren",
+        cost: { stone: 16, wood: 26 },
+        post: true,
+      },
+    },
+  },
+  ford: {
+    name: "Flooded vault",
+    story:
+      "The stairwell is full of water. Bring two trained hands or a developed companion to direct the work.",
+    color: 0x4a86b7,
+    shape: "arch",
+    terrain: "water",
+    appears: { expeditions: 12, minimum: { resolve: 5, contacts: 1 } },
+    once: true,
+    choices: {
+      drain: {
+        name: "Drain the vault and copy the inscription",
+        cost: { stone: 65, wood: 74, food: 38 },
+        routes: [{ minimum: { crew: 2 } }, { minimum: { masters: 1 } }],
+        record: true,
+      },
+    },
+  },
+  dial: {
+    name: "Fractured sundial",
+    story:
+      "Develop a companion to interpret the markings. For a full reading, survey all four adjoining tiles.",
+    color: 0xcc832c,
+    shape: "dial",
+    appears: { minimum: { records: 1 }, expeditions: 18 },
+    once: true,
+    choices: {
+      align: {
+        name: "Reconstruct the missing bearing",
+        surround: true,
+        cost: { stone: 114, food: 70, wood: 62 },
+        minimum: { masters: 1 },
+        record: true,
+      },
+      read: {
+        name: "Read the shadows with Linn",
+        companion: "linn",
+        minimum: { masters: 1 },
+        cost: { food: 85, wood: 35 },
+        record: true,
+      },
+    },
+  },
+  gate: {
+    name: "Hilltop refuge",
+    story:
+      "The bearing leads to an ancient way station. Establish a town and recruit two companions to restore it.",
+    color: 0xd4ac53,
+    shape: "arch",
+    appears: { expeditions: 25, minimum: { records: 2, contacts: 2 } },
+    once: true,
+    choices: {
+      restore: {
+        name: "Restore the refuge as a post and recover its register",
+        cost: { wood: 160, stone: 128, food: 95 },
+        stage: "town",
+        minimum: { recruits: 2 },
+        record: true,
+        post: true,
+      },
+    },
+  },
+};
+
+export type Member = { recruited: boolean; developed: boolean; uses: number };
+export const emptyFrontier = () => ({
+  company: {} as Record<string, Member>,
+  history: [] as string[],
+  recent: [] as string[],
+  lastSpecial: -frontier.spacing,
+  records: 0,
+});

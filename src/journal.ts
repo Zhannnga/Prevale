@@ -2,13 +2,13 @@ import { benefit, metrics } from "./development";
 import { field, projects, landmarks, milestones } from "./chapter";
 import { resources, Goods } from "./content";
 import { distance, point } from "./world";
-import { progress, atHome } from "./settlement";
+import { progress, atHome, surveyedSides, siteChoice } from "./settlement";
 import { unlocked } from "./progression";
 import { overview } from "./opportunities";
 import { price } from "./economy";
 import type { Game } from "./state";
 
-type Entry = (
+export type Entry = (
   name: string,
   text: string,
   cost?: Goods,
@@ -18,6 +18,7 @@ type Entry = (
 type Button = (id: string, label: string, style?: string) => string;
 
 const pages: Record<string, string> = {
+  company: "Company",
   gear: "Workshop",
   upgrade: "Skills",
   build: "Build",
@@ -87,6 +88,16 @@ export function journal(
       " · Sites resolved " +
       s.resolved +
       "</p>";
+  if (metrics.contacts(s))
+    html += button(
+      "go:company",
+      "Company · " +
+        metrics.recruits(s) +
+        " recruited · " +
+        metrics.contacts(s) +
+        " met",
+      "paper",
+    );
   if (stage.storage)
     html += "<p>+" + stage.storage + " automatic storage per resource</p>";
   if (fresh.size) html += button("review", "Mark updates as seen", "text");
@@ -101,9 +112,7 @@ export function journal(
         upcoming.map(goal).join(""),
       true,
     );
-  else if (!next)
-    html +=
-      "<p>Current development complete. Continue building and exploring freely.</p>";
+  else if (!next) html += "<p>Continue building and exploring freely.</p>";
   else if (active.length)
     html += section(
       "paths",
@@ -119,22 +128,37 @@ export function journal(
   )) {
     const find = landmarks[id],
       near = distance(s.hero, point(key)) <= field.reach;
+    const changed =
+      !fresh.has("site:" + key) &&
+      Object.keys(find.choices).some((action) =>
+        fresh.has("site:" + key + ":" + action),
+      );
+    const heading =
+      (changed ? "Ready to revisit · " : mark("site:" + key)) +
+      find.name +
+      " · " +
+      key;
     if (!near) {
       remote +=
-        entry(mark("site:" + key) + find.name + " · " + key, find.story) +
-        button("visit:" + key, "Walk there");
+        entry(heading, find.story) + button("visit:" + key, "Walk there");
       continue;
     }
-    nearby += entry(find.name + " · " + key, find.story + " Choose once.");
+    nearby += entry(heading, find.story);
+    if (!Object.values(find.choices).some((option) => unlocked(s, option)))
+      nearby += "<p>Return when prepared. This site will remain here.</p>";
     for (const [action, option] of Object.entries(find.choices)) {
-      if (unlocked(s, option))
-        nearby += entry(
-          option.name,
-          "",
-          option.cost,
-          "resolve:" + key + ":" + action,
-          "Choose",
-        );
+      if (!siteChoice(s, key, action)) {
+        if (option.surround && unlocked(s, option))
+          nearby += "<p>Surveyed sides · " + surveyedSides(s, key) + "/4</p>";
+        continue;
+      }
+      nearby += entry(
+        option.name,
+        "",
+        option.cost,
+        "resolve:" + key + ":" + action,
+        "Choose",
+      );
     }
   }
   html =
@@ -211,13 +235,17 @@ export function journal(
   if (benefit(s, "travel") && s.posts.length) {
     services += entry(
       "Post roads",
-      "Travel empty-handed from home or a restored post while no expedition is underway.",
+      "Travel empty-handed while no expedition is underway.",
       field.travel,
       "passage:home",
       "Return from post",
     );
     for (const id of s.posts)
-      services += button("passage:" + id, "From home to " + id, "paper");
+      services += button(
+        "passage:" + id,
+        (benefit(s, "roads") ? "Travel to " : "From home to ") + id,
+        "paper",
+      );
   }
   if (benefit(s, "market")) {
     const trades = Math.floor(s.deliveries / field.service) - s.trades;

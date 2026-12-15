@@ -1,3 +1,7 @@
+import { siteChoice } from "./settlement";
+import { landmarks } from "./chapter";
+import { contract } from "./company";
+import { companions } from "./frontier";
 import { field, milestones, projects, stages } from "./chapter";
 import {
   buildings,
@@ -124,6 +128,18 @@ export function opportunities(s: Game) {
         cost: survey.upgrade,
       });
   }
+  for (const id of Object.keys(s.company)) {
+    const offer = contract(s, id);
+    if (offer?.ready)
+      list.push({
+        action: offer.action + ":" + id,
+        page: "company",
+        name:
+          (offer.action === "join" ? "Recruit " : "Develop ") +
+          companions[id].name,
+        cost: offer.price,
+      });
+  }
   return list;
 }
 export function overview(s: Game) {
@@ -151,9 +167,25 @@ export function overview(s: Game) {
   }
   const actions = opportunities(s);
   keys.push(
+    ...Object.entries(s.company).map(
+      ([id, m]) =>
+        "member:" +
+        id +
+        ":" +
+        (m.developed ? "master" : m.recruited ? "joined" : "known"),
+    ),
     ...actions.map((a) => a.action),
     ...s.plans.map((id) => "done:" + id),
-    ...Object.keys(s.finds).map((id) => "site:" + id),
+    ...Object.entries(s.finds).flatMap(([k, id]) => {
+      const base = "site:" + k;
+      if (!landmarks[id].once) return [base];
+      return [
+        base,
+        ...Object.keys(landmarks[id].choices)
+          .filter((action) => siteChoice(s, k, action))
+          .map((action) => base + ":" + action),
+      ];
+    }),
   );
   const read = new Set(s.reviewed);
   const fresh = new Set(keys.filter((id) => !read.has(id)));
