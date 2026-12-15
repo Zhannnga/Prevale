@@ -1,4 +1,4 @@
-import { field } from "./chapter";
+import { benefit } from "./development";
 import { ecology, harvest, patches, Point } from "./content";
 import type { Game } from "./state";
 import { hash, key, point, tile } from "./world";
@@ -49,9 +49,7 @@ export function recover(s: Game, dt: number, changed: Set<string>) {
     const prev = stage(node);
     node.remaining -=
       dt *
-      (s.plans.includes("commons") && resource(s, point(id)) !== "stone"
-        ? 1 + field.recovery
-        : 1);
+      (resource(s, point(id)) !== "stone" ? 1 + benefit(s, "recovery") : 1);
     if (node.remaining <= 0) {
       delete s.nodes[id];
       changed.add(id);

@@ -109,7 +109,7 @@ test("milestones, paid hiring, visible travel, deliveries, training and worker r
   assert(craft(s, "wood", "broadAxe"));
   assert(craft(s, "wood", "socketAxe"));
   assert(craft(s, "wood", "ironAxe"));
-  s.effort = buildings.hall.effort! - 1;
+  s.effort = balance.hallEffort - 1;
   assert(!unlocked(s, buildings.hall));
   s.effort++;
   assert(unlocked(s, buildings.hall));

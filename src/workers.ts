@@ -6,7 +6,7 @@ import {
   Point,
   workers,
 } from "./content";
-import { field } from "./chapter";
+import { benefit, development } from "./development";
 import { take, resource, quantity } from "./ecology";
 import { route, follow } from "./navigation";
 import { Hand, Game } from "./state";
@@ -57,13 +57,11 @@ export function source(s: Game, id: string, i: number) {
     );
 }
 export const roomAt = (s: Game, base: number) =>
-  (s.plans.includes("charter") ? 1 : 0) +
+  (s.sites[base].id === "home" ? 0 : benefit(s, "workplaces")) +
   b.stationSlots[s.sites[base].level - 1] -
   s.hands.filter((h) => h.base === base).length;
 export const loadLimit = (h: Hand, s?: Game) =>
-  (s?.plans.includes("festival") ? field.bonusLoad : 0) +
-  b.load +
-  (h.kit ? b.extraLoad : 0);
+  (s ? benefit(s, "load") : 0) + b.load + (h.kit ? b.extraLoad : 0);
 export function outfit(s: Game, i: number) {
   const h = s.hands[i];
   if (!h || h.kit || h.level < 2 || !spend(s, workers[h.id].kit)) return false;
@@ -110,7 +108,7 @@ const retry = new WeakMap<Hand, number>();
 export const storageLimit = (s: Game) =>
   s.sites.reduce(
     (sum, t) => sum + (buildings[t.id].storage?.[t.level - 1] ?? 0),
-    b.workerStorage,
+    b.workerStorage + development(s).storage,
   );
 export function automate(s: Game, dt: number, changed = new Set<string>()) {
   if (!s.hands.length) return;

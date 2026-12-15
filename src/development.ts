@@ -1,0 +1,52 @@
+// Permanent facts come from authoritative world records. Reading the journal,
+// loading a save or rebuilding a view cannot pay a reward or advance a counter.
+import { lines, skills } from "./content";
+import { milestones, stages, projects, type Benefit } from "./chapter";
+import type { Game } from "./state";
+
+export const tier = (s: Game, slot: string) =>
+  Math.max(0, lines[slot].indexOf(s.gear[slot]));
+export const metrics = {
+  variety: (s: Game) => s.worked.length,
+  craft: (s: Game) =>
+    Object.keys(lines).filter((k) => k !== "pack" && tier(s, k) > 0).length,
+  kit: (s: Game) => Object.keys(lines).reduce((n, k) => n + tier(s, k), 0),
+  skills: (s: Game) => s.owned.filter((k) => skills[k]).length,
+  buildings: (s: Game) => new Set(s.sites.map((t) => t.id)).size - 1,
+  improvements: (s: Game) => s.sites.filter((t) => t.level > 1).length,
+  projects: (s: Game) => s.plans.length,
+  workers: (s: Game) => s.hands.length,
+  service: (s: Game) => s.deliveries,
+  crew: (s: Game) => s.hands.filter((h) => h.level > 1).length,
+  outfitted: (s: Game) => s.hands.filter((h) => h.kit).length,
+  survey: (s: Game) => s.expeditions,
+  discoveries: (s: Game) => s.resolved + Object.keys(s.finds).length,
+  resolve: (s: Game) => s.resolved,
+  trade: (s: Game) => s.trades,
+  bridges: (s: Game) => s.bridges.length,
+  charter: (s: Game) => Number(s.plans.includes("charter")),
+};
+export type Metric = keyof typeof metrics;
+export function achieved(s: Game, id: string) {
+  const m = milestones[id];
+  return !!m && metrics[m.metric](s) >= m.target;
+}
+export function development(s: Game) {
+  // A later earned rank also covers imported worlds missing older counters.
+  for (let i = stages.length - 1; i >= 0; i--) {
+    const stage = stages[i];
+    const done = stage.goals.filter((id) => achieved(s, id)).length;
+    if (done >= stage.required) return stage;
+  }
+  return stages[0];
+}
+export function atStage(s: Game, id: string) {
+  const index = stages.findIndex((t) => t.id === id);
+  return index >= 0 && stages.indexOf(development(s)) >= index;
+}
+export function benefit(s: Game, key: Benefit) {
+  return s.plans.reduce(
+    (total, id) => total + (projects[id]?.grants?.[key] ?? 0),
+    0,
+  );
+}

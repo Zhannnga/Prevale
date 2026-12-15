@@ -57,6 +57,15 @@ export function decode(raw: string): Game {
     });
   }
   if (data.version === 6) {
+    data.reviewed = [];
+    data.version = 7;
+  }
+  if (data.version === 7) {
+    if (
+      !Array.isArray(data.reviewed) ||
+      data.reviewed.some((id) => typeof id !== "string")
+    )
+      throw Error("Invalid journal");
     data.focus ??= 0;
     if (
       !Number.isSafeInteger(data.focus) ||
@@ -64,7 +73,9 @@ export function decode(raw: string): Game {
       data.focus > harvest.focus
     )
       throw Error("Invalid focus");
-    data.plans = data.plans.filter((id) => Object.hasOwn(projects, id));
+    data.plans = [
+      ...new Set(data.plans.filter((id) => Object.hasOwn(projects, id))),
+    ];
     const surveyed = new Set(data.seen);
     const knownTile = (k: string) => /^-?\d+,-?\d+$/.test(k) && surveyed.has(k);
     data.posts = data.posts.filter(knownTile);
@@ -81,7 +92,7 @@ export function decode(raw: string): Game {
   for (const slot of Object.keys(data.gear ?? {}))
     if (!lines[slot]?.includes(data.gear[slot])) delete data.gear[slot];
   if (
-    data.version !== 6 ||
+    data.version !== 7 ||
     !data.gear ||
     !Number.isSafeInteger(data.deliveries) ||
     !Number.isSafeInteger(data.expeditions) ||
@@ -137,7 +148,7 @@ export class Saves {
   save(i: number, s: Game) {
     this.store.setItem(
       this.key(i),
-      JSON.stringify({ ...s, version: 6, seen: [...s.seen] }),
+      JSON.stringify({ ...s, version: 7, seen: [...s.seen] }),
     );
   }
   remove(i: number) {

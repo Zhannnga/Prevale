@@ -440,3 +440,35 @@ canvas {
     0 1px 3px #312619,
     1px 1px 2px #312619;
 }
+
+.drawer summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--ink);
+  padding: 9px 0;
+}
+.drawer details {
+  border-top: 1px solid var(--line);
+}
+.drawer .development {
+  margin: 10px 0;
+}
+.drawer .objective {
+  display: block;
+  width: 100%;
+}
+.drawer .objective,
+.drawer .text {
+  text-align: left;
+  color: var(--ink);
+  font-size: 14px;
+  padding: 5px 0;
+  min-height: 0;
+}
+.drawer .objective::after,
+.drawer .text::after {
+  content: " ›";
+}
+.drawer .entry .new {
+  display: inline;
+}

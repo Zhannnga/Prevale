@@ -1,3 +1,4 @@
+import { benefit } from "./development";
 import {
   survey,
   balance,
@@ -8,6 +9,7 @@ import {
   upgrades,
   workers,
 } from "./content";
+import type { overview } from "./opportunities";
 import { journal } from "./journal";
 import { field } from "./chapter";
 import { offer } from "./workers";
@@ -98,7 +100,7 @@ export function hud(s: Game) {
       ["upgrade", "Upgrades"],
       ["crew", "Workers"],
       ["book", Object.keys(s.finds).length ? "Journal •" : "Journal"],
-      ...(s.plans.includes("relay")
+      ...(benefit(s, "relay")
         ? [["relay", "Send pack · " + price(s, field.relay).food + " food"]]
         : []),
       ["focus", "◎ Follow [F]"],
@@ -108,7 +110,11 @@ export function hud(s: Game) {
     '</div><div class="hint"></div>'
   );
 }
-export function drawer(s: Game, page: string) {
+export function drawer(
+  s: Game,
+  page: string,
+  snapshot?: ReturnType<typeof overview>,
+) {
   const entry = (
     name: string,
     desc: string,
@@ -131,6 +137,7 @@ export function drawer(s: Game, page: string) {
               '" data-price="' +
               n +
               '">' +
+              (page === "book" ? Math.min(n, s.stock[key]) + "/" : "") +
               n +
               " " +
               resources[key].label +
@@ -138,7 +145,7 @@ export function drawer(s: Game, page: string) {
           )
           .join(" · ") +
         "</small>" +
-        button(id, label)
+        (id ? button(id, label) : "")
       : "") +
     "</div>";
   const list = Object.entries(buildings).filter(([, r]) => unlocked(s, r));
@@ -153,7 +160,7 @@ export function drawer(s: Game, page: string) {
       )
       .join("");
   }
-  if (page === "build" && s.plans.includes("ferry"))
+  if (page === "build" && benefit(s, "bridge"))
     body += entry(
       "Footbridge",
       "Stand by the shore. Place one span per surveyed water tile.",
@@ -162,9 +169,10 @@ export function drawer(s: Game, page: string) {
       "Place span",
     );
   if (page === "book") {
-    title = "Field journal";
+    title = "Progression journal";
     body =
-      journal(s, entry, button) +
+      journal(s, entry, button, snapshot) +
+      '<details data-key="handbook"><summary>Controls and building guide</summary>' +
       "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Fresh sites give a quick first harvest. When the ring glows, press E or click the same site for an extra strike. Focus carries between sites. Gold marks larger supplies, green faster recovery and blue faster focus. Walk to stop. Bring your pack to a building. Supplies are finite. Leave depleted sites to recover while you work elsewhere. Only surveyed ground is accessible.</p><p>Pan with two fingers, right drag or arrows. Zoom with a pinch, mouse wheel or +/−. F follows your character. Click a building to improve it.</p>" +
       list
         .map(([, r]) =>
@@ -177,7 +185,8 @@ export function drawer(s: Game, page: string) {
               (unlocked(s, r.upgrade) ? r.upgrade.text : "Undiscovered"),
           ),
         )
-        .join("");
+        .join("") +
+      "</details>";
   }
   if (["upgrade", "gear", "settlement", "site"].includes(page)) {
     const group =

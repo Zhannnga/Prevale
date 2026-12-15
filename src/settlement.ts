@@ -1,31 +1,14 @@
-import { balance, buildings, lines, skills, Point, resources } from "./content";
+import { balance, buildings, Point, resources } from "./content";
 import { projects, landmarks, field } from "./chapter";
 import type { Game } from "./state";
 import { add, amount, spend } from "./economy";
-import { unlocked, tier } from "./progression";
+import { metrics, benefit } from "./development";
+import { unlocked } from "./progression";
 import { distance, key, point, tile } from "./world";
 import { open, route } from "./navigation";
 
 export function progress(s: Game, id: string) {
-  switch (projects[id].progress) {
-    case "variety":
-      return s.worked.length;
-    case "craft":
-      return Object.keys(lines).filter((k) => k !== "pack" && tier(s, k) > 0)
-        .length;
-    case "skills":
-      return s.owned.filter((k) => skills[k]).length;
-    case "survey":
-      return s.expeditions;
-    case "service":
-      return s.deliveries;
-    case "resolve":
-      return s.resolved;
-    case "trade":
-      return s.trades;
-    case "crew":
-      return s.hands.filter((h) => h.level > 1).length;
-  }
+  return metrics[projects[id].progress](s);
 }
 export function complete(s: Game, id: string) {
   const def = projects[id];
@@ -45,7 +28,7 @@ export function unload(s: Game) {
   s.bag = {};
 }
 export function relay(s: Game) {
-  if (!s.plans.includes("relay") || !amount(s.bag) || !spend(s, field.relay))
+  if (!benefit(s, "relay") || !amount(s.bag) || !spend(s, field.relay))
     return false;
   unload(s);
   return true;
@@ -54,7 +37,7 @@ export const atHome = (s: Game) =>
   distance(s.hero, s.sites[0]) <= balance.deposit + buildings.home.radius;
 export function trade(s: Game, from: string, to: string) {
   if (
-    !s.plans.includes("fair") ||
+    !benefit(s, "market") ||
     !atHome(s) ||
     !Object.hasOwn(resources, from) ||
     !Object.hasOwn(resources, to) ||
@@ -71,7 +54,7 @@ export function bridge(s: Game, p: Point) {
   const id = key(p),
     q = point(id);
   if (
-    !s.plans.includes("ferry") ||
+    !benefit(s, "bridge") ||
     !s.seen.has(id) ||
     !tile(s.seed, q.x, q.z).water ||
     s.bridges.includes(id) ||
@@ -130,7 +113,7 @@ export function resolve(s: Game, id: string, choice: string) {
   return true;
 }
 export function passage(s: Game, id: string) {
-  if (!s.plans.includes("trail") || s.trip || amount(s.bag)) return false;
+  if (!benefit(s, "travel") || s.trip || amount(s.bag)) return false;
   const home = id === "home";
   if (
     home

@@ -1,8 +1,11 @@
-import { field, projects, landmarks } from "./chapter";
+import { benefit, metrics } from "./development";
+import { field, projects, landmarks, milestones } from "./chapter";
 import { resources, Goods } from "./content";
 import { distance, point } from "./world";
 import { progress, atHome } from "./settlement";
 import { unlocked } from "./progression";
+import { overview } from "./opportunities";
+import { price } from "./economy";
 import type { Game } from "./state";
 
 type Entry = (
@@ -13,9 +16,104 @@ type Entry = (
   label?: string,
 ) => string;
 type Button = (id: string, label: string, style?: string) => string;
-export function journal(s: Game, entry: Entry, button: Button) {
-  let html = "",
-    remote = "";
+
+const pages: Record<string, string> = {
+  gear: "Workshop",
+  upgrade: "Skills",
+  build: "Build",
+  crew: "Workers",
+  settlement: "Settlement",
+};
+function section(
+  key: string,
+  title: string,
+  content: string,
+  expanded = false,
+) {
+  return content
+    ? '<details data-key="' +
+        key +
+        '"' +
+        (expanded ? " open" : "") +
+        "><summary>" +
+        title +
+        "</summary>" +
+        content +
+        "</details>"
+    : "";
+}
+export function journal(
+  s: Game,
+  entry: Entry,
+  button: Button,
+  snapshot = overview(s),
+) {
+  const { stage, next, earned, active, plans, actions, fresh } = snapshot;
+  const mark = (id: string) =>
+    fresh.has(id) ? '<small class="new">New ·</small> ' : "";
+  const remaining = next
+    ? next.required - next.goals.filter((id) => earned.includes(id)).length
+    : 0;
+  const upcoming = active.filter((id) => next?.goals.includes(id));
+  const goal = (id: string) => {
+    const m = milestones[id];
+    const label =
+      (fresh.has("goal:" + id) && m.show ? "New · " : "") +
+      m.task +
+      " · " +
+      metrics[m.metric](s) +
+      "/" +
+      m.target;
+    return m.page
+      ? button("go:" + m.page, label, "objective")
+      : "<p>" + label + "</p>";
+  };
+  let html =
+    '<div class="development"><h3>' +
+    (stage.storage && fresh.has("stage:" + stage.id) ? "New · " : "") +
+    stage.name +
+    "</h3><p>Buildings " +
+    s.sites.length +
+    " · Workers " +
+    s.hands.length +
+    " · Projects " +
+    s.plans.length +
+    "</p>";
+  if (s.hands.length) html += "<p>Goods delivered " + s.deliveries + "</p>";
+  if (s.scout)
+    html +=
+      "<p>Expeditions " +
+      s.expeditions +
+      " · Sites resolved " +
+      s.resolved +
+      "</p>";
+  if (stage.storage)
+    html += "<p>+" + stage.storage + " automatic storage per resource</p>";
+  if (fresh.size) html += button("review", "Mark updates as seen", "text");
+  html += "</div>";
+  if (upcoming.length)
+    html += section(
+      "goals",
+      "Development · " + (next!.required - remaining) + "/" + next!.required,
+      "<p>Complete " +
+        remaining +
+        " more to advance. Choose your own path.</p>" +
+        upcoming.map(goal).join(""),
+      true,
+    );
+  else if (!next)
+    html +=
+      "<p>Current development complete. Continue building and exploring freely.</p>";
+  else if (active.length)
+    html += section(
+      "paths",
+      "Open objectives",
+      active.map(goal).join(""),
+      true,
+    );
+  else html += "<p>Continue with the opportunities and projects below.</p>";
+  let remote = "",
+    nearby = "";
   for (const [key, id] of Object.entries(s.finds).sort(
     ([a], [b]) => distance(s.hero, point(a)) - distance(s.hero, point(b)),
   )) {
@@ -23,14 +121,14 @@ export function journal(s: Game, entry: Entry, button: Button) {
       near = distance(s.hero, point(key)) <= field.reach;
     if (!near) {
       remote +=
-        entry(find.name + " · " + key, find.story) +
+        entry(mark("site:" + key) + find.name + " · " + key, find.story) +
         button("visit:" + key, "Walk there");
       continue;
     }
-    html += entry(find.name + " · " + key, find.story + " Choose once.");
+    nearby += entry(find.name + " · " + key, find.story + " Choose once.");
     for (const [action, option] of Object.entries(find.choices)) {
       if (unlocked(s, option))
-        html += entry(
+        nearby += entry(
           option.name,
           "",
           option.cost,
@@ -39,13 +137,79 @@ export function journal(s: Game, entry: Entry, button: Button) {
         );
     }
   }
-  if (remote)
-    html +=
-      "<details><summary>Surveyed sites · Walk to investigate</summary>" +
-      remote +
-      "</details>";
-  if (s.plans.includes("trail") && s.posts.length) {
+  html =
+    nearby +
+    html +
+    section("sites", "Surveyed sites · Walk to investigate", remote);
+  const updates = actions.filter((a) => fresh.has(a.action)).length;
+  const choices = actions
+    .sort((a, b) => Number(fresh.has(b.action)) - Number(fresh.has(a.action)))
+    .map((a) => {
+      const amounts = Object.entries(price(s, a.cost))
+        .map(([r, n]) => {
+          const stored = s.stock[r];
+          return (
+            '<span class="' +
+            (stored >= n ? "funded" : "") +
+            '">' +
+            Math.min(n, stored) +
+            "/" +
+            n +
+            " " +
+            resources[r].label +
+            "</span>"
+          );
+        })
+        .join(" · ");
+      return (
+        '<div class="entry">' +
+        mark(a.action) +
+        "<strong>" +
+        a.name +
+        "</strong><small>" +
+        amounts +
+        "</small>" +
+        (a.note ? "<p>" + a.note + "</p>" : "") +
+        button(
+          "go:" + a.page + ":" + a.action,
+          "Open " + pages[a.page],
+          "text",
+        ) +
+        "</div>"
+      );
+    })
+    .join("");
+  html += section(
+    "options",
+    "Opportunities · " +
+      actions.length +
+      (updates ? " · " + updates + " new" : ""),
+    choices,
+  );
+  const other =
+    !upcoming.length && next
+      ? []
+      : active.filter((id) => !upcoming.includes(id));
+  html += section(
+    "other",
+    "More objectives · " + other.length,
+    other.map(goal).join(""),
+  );
+  if (plans.length) html += "<h3>Settlement projects</h3>";
+  for (const id of plans) {
+    const p = projects[id],
+      n = Math.min(progress(s, id), p.target);
     html += entry(
+      (mark("ready:" + id) || mark("project:" + id)) + p.name,
+      p.task + " · " + n + "/" + p.target + ". " + p.effect,
+      p.price,
+      n === p.target ? "complete:" + id : "",
+      "Complete",
+    );
+  }
+  let services = "";
+  if (benefit(s, "travel") && s.posts.length) {
+    services += entry(
       "Post roads",
       "Travel empty-handed from home or a restored post while no expedition is underway.",
       field.travel,
@@ -53,11 +217,11 @@ export function journal(s: Game, entry: Entry, button: Button) {
       "Return from post",
     );
     for (const id of s.posts)
-      html += button("passage:" + id, "From home to " + id, "paper");
+      services += button("passage:" + id, "From home to " + id, "paper");
   }
-  if (s.plans.includes("fair")) {
+  if (benefit(s, "market")) {
     const trades = Math.floor(s.deliveries / field.service) - s.trades;
-    html += entry(
+    services += entry(
       "Market",
       trades +
         " trades available. Each " +
@@ -69,7 +233,7 @@ export function journal(s: Game, entry: Entry, button: Button) {
       for (const [from, r] of Object.entries(resources))
         for (const [to, t] of Object.entries(resources))
           if (from !== to)
-            html += entry(
+            services += entry(
               r.label + " → " + t.label,
               "",
               { [from]: field.tradeSize },
@@ -77,20 +241,28 @@ export function journal(s: Game, entry: Entry, button: Button) {
               "Receive " + field.tradeReturn + " " + t.label,
             );
   }
-  const available = Object.entries(projects).filter(([, p]) => unlocked(s, p));
-  html += "<h3>Settlement projects</h3>";
-  for (const [id, p] of available) {
-    if (s.plans.includes(id)) continue;
-    const n = Math.min(progress(s, id), p.target);
-    html += entry(
-      p.name,
-      p.task + " · " + n + "/" + p.target + ". " + p.effect,
-      n === p.target ? p.price : undefined,
-      "complete:" + id,
-      "Complete",
-    );
-  }
-  for (const [id, p] of available)
-    if (s.plans.includes(id)) html += entry("✓ " + p.name, p.effect);
+  html += services;
+  const history =
+    earned
+      .map((id) =>
+        entry(
+          mark("earned:" + id) + "✓ " + milestones[id].name,
+          milestones[id].task + " · " + milestones[id].target,
+        ),
+      )
+      .join("") +
+    s.plans
+      .map((id) =>
+        entry(
+          mark("done:" + id) + "✓ " + projects[id].name,
+          projects[id].effect,
+        ),
+      )
+      .join("");
+  html += section(
+    "earned",
+    "Completed · " + (earned.length + s.plans.length),
+    history || "<p>Completed milestones and projects will appear here.</p>",
+  );
   return html;
 }

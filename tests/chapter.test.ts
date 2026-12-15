@@ -31,6 +31,8 @@ import {
   passage,
 } from "../src/settlement";
 import { decode } from "../src/persistence";
+import { development, atStage } from "../src/development";
+import { overview } from "../src/opportunities";
 import { drawer } from "../src/ui";
 
 test("isolated diagonal ground cannot strand a returning gatherer", () => {
@@ -129,7 +131,10 @@ test("settlement progression requires independent work, field visits and trained
   assert(!complete(s, "festival"));
   for (let i = 0; i < 5; i++) assert(trade(s, "wood", "food"));
   assert(complete(s, "festival"));
-  assert.equal(loadLimit(s.hands[0], s), load + field.bonusLoad);
+  assert.equal(
+    loadLimit(s.hands[0], s),
+    load + projects.festival.grants!.load!,
+  );
   assert(train(s, 0) && !complete(s, "charter"));
   assert(improve(s, 1) && hire(s, "mason", 2) && train(s, 1));
   const before = beds(s),
@@ -150,17 +155,18 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
       const s = create(seed),
         sim = new Simulation(s);
       const active = [0, 0, 0, 0];
-      let time = 0,
+      let limit = 7200,
+        time = 0,
         gather = 0,
         trips = 0,
         shortage = 0,
         visits = 0;
       const events: { at: number; kind: string }[] = [];
       function tick(seconds: number) {
-        for (let i = 0; i < Math.round(seconds * 10) && time < 7200; i++) {
+        for (let i = 0; i < Math.round(seconds * 10) && time < limit; i++) {
           if (sim.target && !sim.path.length) {
             gather += 0.1;
-            active[Math.floor(time / 1800)] += 0.1;
+            if (time < 7200) active[Math.floor(time / 1800)] += 0.1;
           }
           if (strikes && sim.target && !sim.path.length && sim.ready)
             sim.nearest();
@@ -475,4 +481,36 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
       assert(variety.every((v) => v >= 3));
       assert(active[3] < active[0]);
       assert(shortage < 360);
+      assert(atStage(s, "village"));
+      assert(overview(s).earned.length >= 7);
+      // Continue the workforce runs beyond the timing sample. Finish from
+      // real earnings and verify the world remains playable afterward.
+      if (focus === "settlement") {
+        limit = 10800;
+        function fund(cost: Goods) {
+          while (time < limit && !affordable(cost)) {
+            const missing = Object.keys(cost).find(
+              (id) => s.stock[id] < cost[id],
+            )!;
+            trip(missing);
+          }
+          assert(affordable(cost));
+        }
+        const second = s.hands[1];
+        fund(workers[second.id].training);
+        assert(train(s, 1));
+        for (const id of ["guild", "festival", "charter"]) {
+          if (s.plans.includes(id)) continue;
+          fund(projects[id].price);
+          assert(complete(s, id), id);
+        }
+        assert.equal(development(s).id, "town");
+        console.log(
+          "Current scope completed in minutes",
+          Math.round(time / 60),
+        );
+        const effort = s.effort;
+        trip("stone");
+        assert(s.effort > effort);
+      }
     });

@@ -1,6 +1,5 @@
 import "./style.css";
 import {
-  progress,
   approachFind,
   resolve,
   trade,
@@ -9,47 +8,31 @@ import {
   complete,
   bridge,
 } from "./settlement";
-import { projects, field } from "./chapter";
+import { overview, review } from "./opportunities";
+import { field } from "./chapter";
 import { key, point, distance } from "./world";
 
 import { recruit, send, equip } from "./exploration";
 import { patch, quantity } from "./ecology";
 
-import {
-  harvest,
-  balance,
-  buildings,
-  difficulties,
-  Point,
-  survey,
-  workers,
-} from "./content";
+import { harvest, balance, buildings, difficulties, Point } from "./content";
 import { build, improve, valid } from "./construction";
 import { amount, price } from "./economy";
 import { Input } from "./input";
 import { Saves } from "./persistence";
-import { unlocked, buy, capacity, craft } from "./progression";
+import { buy, capacity, craft } from "./progression";
 import { View } from "./render";
 import { Simulation } from "./simulation";
 import { create, Game } from "./state";
 import { button, counters, drawer, hud, menu, message } from "./ui";
-import { offer, hire, source, train, outfit } from "./workers";
+import { hire, source, train, outfit } from "./workers";
 let ordering = false,
   crossing = false,
   visiting = "",
   panelHTML = "";
-function choices(s: Game) {
-  return {
-    build: Object.values(buildings).filter((b) => unlocked(s, b)).length,
-    crew:
-      Number(unlocked(s, survey)) +
-      Object.entries(workers).filter(([id]) =>
-        s.sites.some((_, i) => offer(s, id, i)),
-      ).length,
-  };
-}
-let known: ReturnType<typeof choices>;
-
+// Local menu hints clear as each menu is visited. The journal retains
+// unread entries across sessions until the player acknowledges them.
+const menuSeen = new Set<string>();
 const main = document.querySelector("main")!,
   aside = document.querySelector("aside")!;
 const saves = new Saves(localStorage),
@@ -90,7 +73,8 @@ function home() {
   dirty = true;
 }
 function start(s: Game) {
-  known = choices(s);
+  menuSeen.clear();
+  for (const a of overview(s).actions) menuSeen.add(a.action);
   sim = new Simulation(s, notify);
   view.reset(sim);
   input.reset();
@@ -103,27 +87,33 @@ function update() {
   const bar = main.querySelector(".bar")!,
     hint = main.querySelector(".hint")!;
 
-  const goals = Object.entries(projects).filter(
-    ([id, p]) => !s.plans.includes(id) && unlocked(s, p),
-  );
-  const ready = goals.some(([id, p]) => progress(s, id) >= p.target);
-  const current = choices(s);
-  for (const id of ["build", "crew"] as const) {
-    if (page === id) known[id] = current[id];
+  const viewState = overview(s);
+  const updates = viewState.fresh.size;
+  for (const id of ["build", "crew"]) {
+    const items = viewState.actions.filter((a) => a.page === id);
+    if (page === id) for (const a of items) menuSeen.add(a.action);
     const button = main.querySelector('[data-id="' + id + '"]');
-    if (button && current[id] > known[id])
-      button.textContent = (id === "build" ? "Build" : "Workers") + " •";
+    const unseen = items.some((a) => !menuSeen.has(a.action));
+    if (button)
+      button.textContent =
+        (id === "build" ? "Build" : "Workers") + (unseen ? " •" : "");
   }
-  if (["book", "crew", "settlement", "build", "site"].includes(page)) {
+  if (["book", "crew", "settlement", "build", "site", "gear"].includes(page)) {
     const panel = main.querySelector<HTMLElement>(".drawer")!;
-    const next = drawer(s, page);
+    const next = drawer(s, page, viewState);
     if (panelHTML !== next) {
       const top = panel.scrollTop;
-      const expanded = panel.querySelector("details")?.open;
+      const sections = new Map(
+        [...panel.querySelectorAll("details")].map((d) => [
+          d.dataset.key,
+          d.open,
+        ]),
+      );
       panel.outerHTML = next;
       const replacement = main.querySelector<HTMLElement>(".drawer")!;
-      const details = replacement.querySelector("details");
-      if (details && expanded) details.open = true;
+      for (const d of replacement.querySelectorAll("details")) {
+        if (sections.has(d.dataset.key)) d.open = sections.get(d.dataset.key)!;
+      }
       replacement.scrollTop = top;
       panelHTML = next;
       bar.removeAttribute("data-cache");
@@ -140,9 +130,7 @@ function update() {
     bar.setAttribute("data-cache", html);
   }
   const book = main.querySelector('[data-id="book"]');
-  if (book)
-    book.textContent =
-      ready || Object.keys(s.finds).length ? "Journal •" : "Journal";
+  if (book) book.textContent = updates ? "Journal •" : "Journal";
   hint.textContent = crossing
     ? "Click surveyed water next to you · Esc to cancel"
     : ordering
@@ -167,7 +155,7 @@ function update() {
                 ? "F · Return to character"
                 : s.effort < 4
                   ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Pinch or +/− to zoom"
-                  : "E · Gather nearby    ｜    Journal · Projects    ｜    Esc · Pause";
+                  : "E · Gather nearby    ｜    Journal · Progress    ｜    Esc · Pause";
 }
 function show(name = "") {
   visiting = "";
@@ -360,6 +348,21 @@ main.onclick = (e) => {
   }
   if (["build", "book", "crew", "upgrade", "gear", "settlement"].includes(id))
     return show(id === page && !target.closest("nav") ? "" : id);
+  if (id === "review" && page === "book") {
+    review(s);
+    update();
+    save();
+    return;
+  }
+  if (id === "go" && page === "book") {
+    const action = target.dataset.id!.split(":").slice(2).join(":");
+    show(arg);
+    if (action)
+      main
+        .querySelector<HTMLElement>('.drawer [data-id="' + action + '"]')
+        ?.scrollIntoView({ block: "center" });
+    return;
+  }
   if (id === "visit") return visit(arg);
   if (id === "cross") {
     show();

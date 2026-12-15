@@ -1,3 +1,14 @@
+import type { Metric } from "./development";
+export type Benefit =
+  | "recovery"
+  | "bridge"
+  | "relay"
+  | "travel"
+  | "surveyPace"
+  | "rooms"
+  | "market"
+  | "load"
+  | "workplaces";
 import type { Goods, Registry, Requirements } from "./content";
 
 // The discovery gate controls when a goal can be shown. The objective uses
@@ -7,19 +18,13 @@ type Project = Requirements & {
   task: string;
   effect: string;
   price: Goods;
-  progress:
-    | "variety"
-    | "skills"
-    | "craft"
-    | "survey"
-    | "service"
-    | "resolve"
-    | "trade"
-    | "crew";
+  progress: Metric;
+  grants?: Partial<Record<Benefit, number>>;
   target: number;
 };
 export const projects: Registry<Project> = {
   commons: {
+    grants: { recovery: 0.25 },
     name: "Common ground",
     task: "Gather from different sites",
     progress: "variety",
@@ -28,6 +33,7 @@ export const projects: Registry<Project> = {
     effect: "Resting trees and bushes recover 25% faster.",
   },
   ferry: {
+    grants: { bridge: 1 },
     name: "River works",
     needs: ["shed"],
     task: "Equip improved gathering tools in different trades",
@@ -37,6 +43,7 @@ export const projects: Registry<Project> = {
     effect: "Use Build at the shore to cross surveyed water.",
   },
   relay: {
+    grants: { relay: 1 },
     name: "Pack relay",
     needs: ["basket", "shed"],
     task: "Learn personal skills",
@@ -46,15 +53,18 @@ export const projects: Registry<Project> = {
     effect: "Send a loaded pack to storage from the field for food.",
   },
   trail: {
+    grants: { travel: 1, surveyPace: 0.15 },
     name: "Wayfarers’ compact",
     expeditions: 1,
     task: "Complete expeditions",
     progress: "survey",
     target: 4,
     price: { wood: 70, food: 55 },
-    effect: "Enable fast travel home from restored sites and back.",
+    effect:
+      "Expeditions travel 15% faster. Restored sites also support return journeys.",
   },
   quarters: {
+    grants: { rooms: 1 },
     name: "Shared quarters",
     needs: ["shed+", "hall"],
     deliveries: 1,
@@ -65,6 +75,7 @@ export const projects: Registry<Project> = {
     effect: "Make room for one more worker at home.",
   },
   fair: {
+    grants: { market: 1 },
     name: "Market charter",
     deliveries: 1,
     needs: ["hall"],
@@ -86,6 +97,7 @@ export const projects: Registry<Project> = {
     effect: "Unlock a new workplace with accommodation.",
   },
   festival: {
+    grants: { load: 2 },
     name: "Harvest fair",
     needs: ["fair", "trail"],
     task: "Trade at the market",
@@ -95,8 +107,13 @@ export const projects: Registry<Project> = {
     effect: "Workers bring two more goods per trip.",
   },
   charter: {
+    grants: { workplaces: 1 },
     name: "Town charter",
-    needs: ["guild", "festival"],
+    needs: ["guild"],
+    routes: [
+      { needs: ["festival"] },
+      { achievement: "craftsmanship", needs: ["paths", "quarters"] },
+    ],
     task: "Train workers",
     progress: "crew",
     target: 2,
@@ -110,11 +127,10 @@ export const field = {
   bridge: { wood: 16, stone: 6 },
   relay: { food: 3 },
   travel: { food: 5 },
-  recovery: 0.25,
+
   tradeSize: 32,
   tradeReturn: 18,
   service: 24,
-  bonusLoad: 2,
 };
 export type Choice = {
   name: string;
@@ -199,3 +215,171 @@ export const landmarks: Registry<{
 
 export const findChance = 0.62;
 export const findsOrder = ["tower", "orchard", "slide", "grove"];
+
+// Visibility and credit are separate. A player who satisfies a goal out of
+// order gets credit immediately. Only open branches are offered as guidance.
+export const milestones: Registry<{
+  name: string;
+  task: string;
+  metric: Metric;
+  target: number;
+  show?: Requirements;
+  page?: string;
+}> = {
+  tools: {
+    name: "Tools of the trade",
+    task: "Improve a gathering tool",
+    metric: "craft",
+    target: 1,
+    page: "gear",
+  },
+  learner: {
+    name: "First lesson",
+    task: "Learn a personal skill",
+    metric: "skills",
+    target: 1,
+    page: "upgrade",
+  },
+  builder: {
+    name: "New foundations",
+    task: "Construct a new type of building",
+    metric: "buildings",
+    target: 1,
+    page: "build",
+  },
+  upkeep: {
+    name: "Room to grow",
+    task: "Improve a building",
+    metric: "improvements",
+    target: 1,
+    page: "settlement",
+  },
+  publicWorks: {
+    name: "Common purpose",
+    task: "Complete a settlement project",
+    metric: "projects",
+    target: 1,
+  },
+  provisioned: {
+    name: "Well supplied",
+    task: "Craft equipment improvements",
+    metric: "kit",
+    target: 5,
+    show: { achievement: "tools" },
+    page: "gear",
+  },
+  staffed: {
+    name: "Helping hands",
+    task: "Recruit a resource worker",
+    metric: "workers",
+    target: 1,
+    show: { needs: ["home+"], achievement: "tools" },
+    page: "crew",
+  },
+  deliveries: {
+    name: "Steady supply",
+    task: "Receive goods from workers",
+    metric: "service",
+    target: 48,
+    show: { achievement: "staffed" },
+    page: "crew",
+  },
+  survey: {
+    name: "Farther afield",
+    task: "Complete expeditions",
+    metric: "survey",
+    target: 2,
+    show: { expeditions: 1 },
+    page: "crew",
+  },
+  stewardship: {
+    name: "Stewardship",
+    task: "Complete settlement projects",
+    metric: "projects",
+    target: 3,
+    show: { achievement: "publicWorks" },
+  },
+  craftsmanship: {
+    name: "Practised hands",
+    task: "Learn personal skills",
+    metric: "skills",
+    target: 4,
+    show: { achievement: "learner" },
+    page: "upgrade",
+  },
+  fieldwork: {
+    name: "Fieldwork",
+    task: "Resolve surveyed sites",
+    metric: "resolve",
+    target: 4,
+    show: { minimum: { discoveries: 1 } },
+  },
+  mentor: {
+    name: "Mentorship",
+    task: "Train workers",
+    metric: "crew",
+    target: 2,
+    show: { achievement: "staffed" },
+    page: "crew",
+  },
+  prepared: {
+    name: "Well equipped",
+    task: "Equip a trained worker",
+    metric: "outfitted",
+    target: 1,
+    show: { minimum: { crew: 1 } },
+    page: "crew",
+  },
+  crossing: {
+    name: "Across the water",
+    task: "Build a crossing",
+    metric: "bridges",
+    target: 1,
+    show: { needs: ["ferry"] },
+    page: "build",
+  },
+  exchange: {
+    name: "Fair dealings",
+    task: "Complete market exchanges",
+    metric: "trade",
+    target: 5,
+    show: { needs: ["fair"] },
+  },
+  township: {
+    name: "Township",
+    task: "Complete the town charter",
+    metric: "charter",
+    target: 1,
+    show: projects.charter,
+  },
+};
+export const stages: {
+  id: string;
+  name: string;
+  goals: string[];
+  required: number;
+  storage: number;
+}[] = [
+  { id: "home", name: "Homestead", goals: [], required: 0, storage: 0 },
+  {
+    id: "hamlet",
+    name: "Hamlet",
+    goals: ["tools", "learner", "builder", "upkeep", "publicWorks"],
+    required: 3,
+    storage: 40,
+  },
+  {
+    id: "village",
+    name: "Village",
+    goals: [
+      "provisioned",
+      "deliveries",
+      "survey",
+      "stewardship",
+      "craftsmanship",
+    ],
+    required: 3,
+    storage: 90,
+  },
+  { id: "town", name: "Town", goals: ["township"], required: 1, storage: 150 },
+];

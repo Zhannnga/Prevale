@@ -7,7 +7,7 @@ import {
   resources,
   Goods,
 } from "./content";
-import { tier, unlocked, bonus } from "./progression";
+import { tier, nextEquipment, bonus } from "./progression";
 import type { Game } from "./state";
 
 function preview(slot: string, level: number) {
@@ -68,8 +68,8 @@ export function workshop(
       .map(([slot, line]) => {
         const level = tier(s, slot),
           current = equipment[line[level]],
-          nextId = line[level + 1],
-          next = equipment[nextId];
+          nextId = nextEquipment(s, slot),
+          next = nextId ? equipment[nextId] : undefined;
         const stats = (it: typeof current) =>
           slot === "pack"
             ? it.capacity! + bonus(s, "carry") + " carrying capacity"
@@ -82,7 +82,7 @@ export function workshop(
                 (1 + Math.min(balance.maxGather, bonus(s, "gather")))
               ).toFixed(2) +
               " s";
-        const canCraft = next && unlocked(s, next);
+
         return (
           '<section class="gear-row"><div class="wearing">' +
           preview(slot, level) +
@@ -91,7 +91,7 @@ export function workshop(
           "</strong>" +
           stats(current) +
           "</div></div>" +
-          (canCraft
+          (next
             ? entry(
                 preview(slot, level + 1) + next.name,
                 stats(next),

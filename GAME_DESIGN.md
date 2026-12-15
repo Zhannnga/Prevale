@@ -43,3 +43,13 @@ Compare worker deliveries against equipped personal output over equal play windo
 Target one to two hours of varied early play. Let active objectives overlap with gathering, construction, exploration and personal development. Show progress and costs as choices become available. Keep later branches hidden. Favor useful changes to what the player can do, with local opportunities for reinvestment and tradeoffs between immediate supplies and persistent benefits.
 
 Compare multiple starting strategies in half-hour windows. Track the share of time spent gathering, the variety of decisions, shortages and the shift toward independent production. Scripted play is a pacing check. Validate enjoyment separately with human playtests.
+
+## Unified progression
+
+Design for roughly 10–20 hours of eventual authored play with an open sandbox afterward. The current objectives cover the early game. Keep the larger roadmap private. Later development should add decisions and interactions that use previously earned capabilities. Repeating purchases at higher prices does not extend the intended playtime.
+
+Use permanent world facts as the source of credit. Define counters in `src/development.ts` and milestones, development stages and project benefits in `src/chapter.ts`. Milestones recognize prior actions automatically. Each stage can accept a subset of its goals. Reaching a stage can satisfy a requirement or adjust capacity. Projects have a separate, deliberate cost paid once. Keep the game playable after the last available stage.
+
+Use the shared requirements evaluator for both availability and simulation enforcement. All conditions apply together. Any one route can satisfy a set of alternatives. Gate journal visibility separately where even naming a goal would give away undiscovered content. When extending the game, add independently testable actions with stable IDs, measurable outcomes and at least one use in another system. Preserve earlier routes for existing worlds where possible.
+
+The journal reads the same world facts and prices as the simulation. Store acknowledgement keys per world. Opening or refreshing a panel must never spend resources, grant rewards or reveal land. Check new branches with fresh starts, older worlds and alternate play styles.

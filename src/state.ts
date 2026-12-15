@@ -18,6 +18,7 @@ export function create(seed: number, difficulty = "standard") {
   reveal(seen, hero);
   return {
     seed,
+    reviewed: [] as string[],
     plans: [] as string[],
     worked: [] as string[],
     finds: {} as Record<string, string>,

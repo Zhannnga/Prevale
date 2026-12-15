@@ -1,3 +1,4 @@
+import type { Metric } from "./development";
 export type Registry<T> = Record<string, T>;
 export type Goods = Record<string, number>;
 export type Point = { x: number; z: number };
@@ -13,6 +14,7 @@ export const balance = {
   workerWork: 2.36,
   workerRest: 1.6,
   workerStorage: 240,
+  hallEffort: 640,
   trainedRate: 0.35,
   extraLoad: 3,
   maxPack: 40,
@@ -52,6 +54,10 @@ export type Effect =
   "gather" | "stride" | "carry" | "pace" | "training" | "beds" | "range";
 export type Requirements = {
   needs?: string[];
+  achievement?: string;
+  stage?: string;
+  routes?: Requirements[];
+  minimum?: Partial<Record<Metric, number>>;
   effort?: number;
   deliveries?: number;
   any?: string[];
@@ -332,7 +338,7 @@ export const buildings: Registry<
     name: "Guild hall",
     model: "hall",
     needs: ["home+", "shed"],
-    effort: 640,
+    routes: [{ effort: balance.hallEffort }, { stage: "village" }],
     price: { wood: 165, stone: 95, food: 70 },
     radius: 1.5,
     beds: 0,
@@ -419,7 +425,7 @@ export const household = {
   profession: "forester",
   station: "home",
   needs: ["home+"],
-  any: ["broadAxe", "bronzePick", "sickle"],
+  achievement: "tools",
   price: { wood: 48, food: 42, stone: 28 },
   workFactor: 1.28,
 };
@@ -459,7 +465,7 @@ export const harvest = {
 };
 export const survey = {
   needs: ["basket", "home+"],
-  any: ["broadAxe", "bronzePick", "sickle"],
+  achievement: "tools",
   effort: 340,
   price: { food: 92, stone: 52, wood: 78 },
   supplies: { food: 14, wood: 6 },

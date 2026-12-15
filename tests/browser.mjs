@@ -26,6 +26,15 @@ try {
   const readWorld = () =>
     p.evaluate(() => JSON.parse(localStorage["kingdom.world.1"]));
   const initial = await readWorld();
+  await click("book");
+  assert((await p.locator(".development").innerText()).includes("Homestead"));
+  await p.screenshot({ path: "/private/tmp/ka-journal.png" });
+  await click("review");
+  assert.equal(await p.locator('[data-id="book"]').innerText(), "Journal");
+  await p.locator('[data-key="options"] summary').click();
+  await click("go:gear:craft:wood:broadAxe");
+  assert(await p.locator('[data-id="craft:wood:broadAxe"]').isVisible());
+  await click("close");
   await p.keyboard.down("ArrowRight");
   await p.waitForTimeout(1000);
   await p.keyboard.up("ArrowRight");
@@ -54,6 +63,7 @@ try {
   const data = await p.evaluate(() =>
     JSON.parse(localStorage["kingdom.world.1"]),
   );
+  assert(data.reviewed.length > 0);
   assert(data.effort >= 1 && data.hero.x > 0);
   console.log(data.hero, data.effort);
   await click("pause");
@@ -168,6 +178,12 @@ try {
   await click("book");
   await click("complete:commons");
   assert((await readWorld()).plans.includes("commons"));
+  await p.locator('[data-key="earned"] summary').click();
+  assert(
+    (await p.locator('[data-key="earned"]').innerText()).includes(
+      "Common ground",
+    ),
+  );
   assert.equal(await p.locator('[data-id="complete:commons"]').count(), 0);
   await click("crew");
   await click("scout");
@@ -202,7 +218,7 @@ try {
   await click("outfit:0");
   assert((await readWorld()).hands[0].kit);
   await click("book");
-  await p.locator("details summary").click();
+  await p.locator('details[data-key="sites"] summary').click();
   await click("visit:-4,2");
   await click("resolve:-4,2:post");
   const restored = await readWorld();
