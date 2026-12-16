@@ -168,13 +168,14 @@ export function journal(
   )) {
     const find = landmarks[id],
       near = inReach(s, point(key));
+    const versioned = find.expansion ? "site:" + key + ":" + id : "site:" + key;
     const changed =
       !fresh.has("site:" + key) &&
       Object.keys(find.choices).some((action) =>
-        fresh.has("site:" + key + ":" + action),
+        fresh.has(versioned + ":" + action),
       );
     const heading =
-      (changed ? "Ready to revisit · " : mark("site:" + key)) +
+      (changed ? "Ready to revisit · " : mark(versioned)) +
       find.name +
       (s.guided.includes(key) ? " · Guided" : "") +
       " · " +
@@ -231,17 +232,28 @@ export function journal(
       continue;
     }
     nearby += entry(heading, find.story);
-    if (!Object.values(find.choices).some((option) => unlocked(s, option)))
+    if (!Object.keys(find.choices).some((action) => siteChoice(s, key, action)))
       nearby += "<p>Return when prepared. This site will remain here.</p>";
     for (const [action, option] of Object.entries(find.choices)) {
       if (!siteChoice(s, key, action)) {
+        const member = option.master ?? option.companion;
+        if (
+          member &&
+          s.company[member] &&
+          !unlocked(s, { master: option.master, companion: option.companion })
+        )
+          nearby +=
+            "<p>" +
+            (option.master ? "Develop " : "Recruit ") +
+            companions[member].name +
+            " to prepare another approach.</p>";
         if (option.surround && unlocked(s, option))
           nearby += "<p>Surveyed sides · " + surveyedSides(s, key) + "/4</p>";
         continue;
       }
       nearby += entry(
         option.name,
-        "",
+        option.description ?? "",
         option.cost,
         "resolve:" + key + ":" + action,
         "Choose",

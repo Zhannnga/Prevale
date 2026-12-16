@@ -1,5 +1,6 @@
 // Frontier content is part of the chapter registry. Site descriptions are
 // public on survey. Company records are private until a personal introduction.
+import { newCompany } from "./expansion";
 import type { Goods, Registry, Requirements } from "./content";
 import type { Metric } from "./development";
 import type { Landmark } from "./chapter";
@@ -10,17 +11,18 @@ type Contract = {
   target: number;
   price: Goods;
 };
-type Companion = {
+export type Companion = {
   name: string;
   story: string;
   coat: number;
   trim: number;
   hair: number;
-  dress: "brim" | "wreath" | "hood";
-  practiceTask: string;
+  dress: "brim" | "wreath" | "hood" | "apron" | "scarf" | "cap";
+  specialty?: string;
+  practiceTask?: string;
   join: Contract;
   hospitality: Contract;
-  counsel: {
+  counsel?: {
     needs?: Requirements;
     hint?: string;
     service: "investigate" | "harvest" | "deliver";
@@ -154,6 +156,7 @@ export const companions: Registry<Companion> = {
     },
   },
 };
+Object.assign(companions, newCompany);
 export type Technique = {
   owner: string;
   advanced?: boolean;
@@ -161,11 +164,43 @@ export type Technique = {
   description: string;
   cost: Goods;
 } & (
-  | { kind: "survey"; extra: number; search?: boolean }
-  | { kind: "place"; plant?: string }
+  | { kind: "survey"; extra: number; search?: boolean; regionalGuide?: boolean }
+  | { kind: "place"; plant?: string; limit?: number }
   | { kind: "return" }
 );
 export const techniques: Registry<Technique> = {
+  bank: {
+    owner: "mara",
+    kind: "survey",
+    extra: 1,
+    regionalGuide: true,
+    search: true,
+    name: "Read the banks",
+    description:
+      "Search the surrounding land for a find. Maps one extra tile. Favours local characters and landmarks.",
+    cost: { food: 23, wood: 11 },
+  },
+  windingBank: {
+    owner: "mara",
+    advanced: true,
+    kind: "survey",
+    extra: 3,
+    search: true,
+    regionalGuide: true,
+    name: "Follow the river bends",
+    description: "Map three extra tiles and favour local discoveries.",
+    cost: { food: 33, wood: 12, stone: 5 },
+  },
+  quarry: {
+    owner: "edric",
+    advanced: true,
+    kind: "place",
+    plant: "stone",
+    limit: 1,
+    name: "Open a quarry",
+    description: "Establish a renewable stone deposit on clear land.",
+    cost: { wood: 42, food: 28 },
+  },
   ridge: {
     owner: "linn",
     kind: "survey",

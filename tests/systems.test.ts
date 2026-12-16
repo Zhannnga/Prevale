@@ -81,7 +81,7 @@ test("actual field outcomes earn trust and one paid appointment changes producti
   assert(!take(s, p, 1));
   recover(s, 300, new Set());
   take(s, p, quantity(s, p));
-  assert.equal(s.company.oswin.service, companions.oswin.counsel.target);
+  assert.equal(s.company.oswin.service, companions.oswin.counsel!.target);
   assert(appoint(s, "oswin"));
   const old = s.nodes[key(p)].remaining;
   recover(s, 3, new Set());

@@ -97,6 +97,12 @@ export function clearLot(s: Game, p: Point) {
     s.sites.every((t) => distance(t, p) >= buildings[t.id].radius + 0.45)
   );
 }
+export function partPrice(s: Game, id: string) {
+  const part = parts[id];
+  const cost = { ...part.cost };
+  if (part.stone && s.company.tamsin?.developed && cost.stone > 1) cost.stone--;
+  return price(s, cost);
+}
 export function plan(s: Game, b: Brush, pos: Point) {
   const { id, level: h, turn: i, remove } = b,
     d = parts[id];
@@ -132,7 +138,7 @@ export function plan(s: Game, b: Brush, pos: Point) {
   if (old && !rotate)
     for (const [r, n] of Object.entries(old.paid))
       refund[r] = Math.floor(n * buildingRules.refund);
-  const cost = remove || rotate ? {} : price(s, d.cost);
+  const cost = remove || rotate ? {} : partPrice(s, id);
   if (remove) delete f[slot];
   else f[slot] = { id, turn: i, paid: rotate ? old.paid : cost };
   const issue = checkStack(f);

@@ -8,6 +8,18 @@ import type { Game } from "./state";
 export const tier = (s: Game, slot: string) =>
   Math.max(0, lines[slot].indexOf(s.gear[slot]));
 export const metrics = {
+  greetings: (s: Game) =>
+    Object.values(s.bonds).filter((b) => b.welcomed).length,
+  feasts: (s: Game) => Object.values(s.bonds).filter((b) => b.hosted).length,
+  passages: (s: Game) =>
+    s.cleared + Object.values(s.bonds).filter((b) => b.linked).length,
+  jointWorks: (s: Game) =>
+    Number(s.plans.includes("exchange")) * 2 +
+    Object.values(s.bonds).filter((b) => b.linked).length,
+  masonry: (s: Game) =>
+    Object.values(s.frames)
+      .flatMap(Object.values)
+      .filter((p) => ["path", "masonry", "slate"].includes(p.id)).length,
   linked: (s: Game) => Object.values(s.bonds).filter((b) => b.linked).length,
   neighbours: (s: Game) => Object.keys(s.bonds).length,
   friends: (s: Game) =>

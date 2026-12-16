@@ -1,3 +1,4 @@
+import { newCompany } from "../src/expansion";
 import { offers, deal } from "../src/diplomacy";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -598,7 +599,8 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
         assert(appoint(s, "linn"));
         assert(overview(s).earned.includes("adviser"));
         assert.equal(
-          Object.values(s.company).filter((m) => m.developed).length,
+          ["linn", "oswin", "bren"].filter((id) => s.company[id]?.developed)
+            .length,
           3,
         );
         console.log(
@@ -668,6 +670,56 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
           act("courier");
         }
         assert(overview(s).earned.includes("network"));
+        const regionalTime = time;
+        function visits(k: string) {
+          const path = approachFind(s, k);
+          assert(path);
+          sim.path = path;
+          while (sim.path.length && time < limit) tick(0.5);
+        }
+        const newMembers = () =>
+          Object.keys(s.company).filter(
+            (id) => Object.hasOwn(newCompany, id) && s.company[id].recruited,
+          );
+        for (let order = 0; order < 18 && newMembers().length < 2; order++) {
+          for (const [k, type] of Object.entries(s.finds)) {
+            const option = landmarks[type]?.choices.visit;
+            if (!option?.meet || !newCompany[option.meet]) continue;
+            visits(k);
+            assert(resolve(s, k, "visit"));
+            act("meeting");
+          }
+          walk(home);
+          for (const id of Object.keys(newCompany)) {
+            const offer = contract(s, id, !strikes)?.ready
+              ? contract(s, id, !strikes)
+              : contract(s, id);
+            if (!offer?.ready || offer.action === "develop") continue;
+            fund(offer.price);
+            assert(enlist(s, id, offer.action));
+            act(offer.action);
+            if (newMembers().length === 2) break;
+          }
+          if (newMembers().length >= 2) break;
+          const method = strikes ? "search" : "";
+          fund(method ? techniques[method].cost : survey.supplies);
+          const candidates = [...s.seen]
+            .map(point)
+            .filter((p) => open(s, p))
+            .sort((a, b) => a.z - b.z);
+          assert(candidates.some((p) => send(s, { ...p, z: p.z - 1 }, method)));
+          while (s.trip && time < limit) tick(1);
+          assert(!s.trip);
+        }
+        assert(newMembers().length >= 2);
+        console.log(
+          "Company minutes",
+          seed,
+          strikes,
+          Math.round(time / 60),
+          Math.round((time - regionalTime) / 60),
+        );
+
         console.log(
           "Regional minutes",
           seed,

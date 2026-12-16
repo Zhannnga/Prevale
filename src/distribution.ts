@@ -1,3 +1,4 @@
+import { district } from "./regions";
 import { landmarks } from "./chapter";
 import type { Point } from "./content";
 import { frontier } from "./frontier";
@@ -49,6 +50,7 @@ export function encounter(
   const eligible = Object.keys(landmarks).filter(
     (id) =>
       !landmarks[id].regional &&
+      !landmarks[id].expansion &&
       (!landmarks[id].blocked || canBlock) &&
       unlocked(s, landmarks[id].appears ?? {}),
   );
@@ -131,5 +133,59 @@ export function encounter(
     }
   }
   if (winner) s.recent = [...s.recent, winner.id].slice(-frontier.recent);
+  return winner;
+}
+
+// Give expanded stories their own opportunity after legacy and regional sites.
+export function expandedEncounter(
+  s: Game,
+  ground: Point[],
+  approaches: Set<string>,
+  guided: boolean,
+  localFocus = false,
+) {
+  if (!ground.length) return;
+  let winner: { id: string; position: Point; score: number } | undefined;
+  for (const [id, def] of Object.entries(landmarks)) {
+    if (
+      !def.expansion ||
+      !def.once ||
+      s.history.includes(id) ||
+      !unlocked(s, def.appears ?? {})
+    )
+      continue;
+    const seed = stream(s.seed, id);
+    const safe = def.blocked
+      ? ground.filter((p) => !approaches.has(key(p)))
+      : ground;
+    if (!safe.length) continue;
+    const native = safe.filter((p) => district(s.seed, p) === def.district);
+    const age = s.waiting[id] ?? 0;
+    const roll = hash(seed, ground[0].x, ground[0].z);
+    const intro = Object.values(def.choices).some((o) => o.meet);
+    s.waiting[id] = age + 1;
+    // Prefer local discoveries and meeting people before finding their work.
+    const score =
+      age >= def.rarity.limit
+        ? 2 + (age - def.rarity.limit) / 4 + roll / 5
+        : def.rarity.chance +
+          (native.length ? (localFocus ? 0.45 : 0.25) : 0) +
+          (guided ? 0.1 : 0) +
+          (intro ? 0.09 : 0) -
+          roll;
+    if (score < 0 || (winner && winner.score >= score)) continue;
+    const candidates = native.length ? native : safe;
+    winner = {
+      id,
+      position: candidates.reduce((a, b) =>
+        hash(seed, a.x, a.z) > hash(seed, b.x, b.z) ? a : b,
+      ),
+      score,
+    };
+  }
+  if (winner) {
+    s.history.push(winner.id);
+    delete s.waiting[winner.id];
+  }
   return winner;
 }

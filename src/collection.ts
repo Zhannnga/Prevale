@@ -19,6 +19,10 @@ function portrait(id: string) {
       '<path d="M11 17L9 8L20 14L24 6L29 14L39 9L36 17Z"/><path fill="' +
       ink(hair) +
       '" d="M13 25L24 31L35 25L33 36L24 41L15 35Z"/>',
+    apron: '<path d="M11 18L12 11L36 11L39 18Z"/><path d="M15 37H33V48H15Z"/>',
+    scarf:
+      '<path d="M8 20L10 14L34 10L41 19Z"/><path d="M14 30H34L38 42L29 43L27 36H15Z"/>',
+    cap: '<path d="M8 20L13 7H34L39 14L44 21H8Z"/>',
     hood:
       '<path fill="' +
       ink(coat) +
@@ -47,6 +51,7 @@ export function collection(s: Game, entry: Entry) {
         ? "Recruited"
         : "Acquaintance";
     html += entry(portrait(id) + c.name, "<b>" + status + "</b> · " + c.story);
+    if (c.specialty) html += entry("Specialty", c.specialty);
     for (const [key, t] of Object.entries(techniques)) {
       if (t.owner !== id || (!m.recruited && t.advanced)) continue;
       if (!m.recruited) {
@@ -100,7 +105,7 @@ export function collection(s: Game, entry: Entry) {
         "Host and recruit",
       );
     }
-    if (m.recruited) {
+    if (m.recruited && c.counsel) {
       const seat = c.counsel;
       const active = s.adviser === id;
       const ready = canAppoint(s, id);

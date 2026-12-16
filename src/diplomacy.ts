@@ -2,7 +2,7 @@ import { workers } from "./content";
 import { countries, district, esteem, frontierRules as rules } from "./regions";
 import { hash, key, point } from "./world";
 import { tier } from "./development";
-import { atHome, atInn, inReach } from "./settlement";
+import { atHome, atInn, inReach, nearPost } from "./settlement";
 import { unlocked } from "./progression";
 import { add, spend } from "./economy";
 import type { Game } from "./state";
@@ -86,7 +86,16 @@ export function offers(s: Game, id: string) {
     return choices;
   }
   const service = countries[s.partner]?.service;
-  const market = local || (home && service === "caravan" && esteem(b) >= 2);
+  const friendly = esteem(b) >= 2;
+  const broker = s.company.nessa;
+  const connected =
+    nearPost(s) &&
+    Object.values(s.bonds).some((t) => t.linked && inReach(s, point(t.site)));
+  const market =
+    local ||
+    (friendly &&
+      ((home && (service === "caravan" || !!broker?.developed)) ||
+        (connected && !!broker?.recruited)));
   const remaining = Math.max(
     0,
     rules.renewal -
@@ -119,8 +128,8 @@ export function offers(s: Game, id: string) {
   if (!b.hosted)
     choices.host = {
       title: "Share a feast" + earn,
-      cost: atInn(s) ? rules.lodging : rules.feast,
-      ready: home,
+      cost: atInn(s) || s.company.ivo?.recruited ? rules.lodging : rules.feast,
+      ready: home || (connected && !!s.company.ivo?.developed),
       hint:
         "Return home" +
         (s.sites.some((t) => t.id === "inn")

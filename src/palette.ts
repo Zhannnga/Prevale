@@ -1,7 +1,6 @@
 import { buildingRules, parts } from "./architecture";
-import { type Brush, plan } from "./assembly";
+import { type Brush, partPrice, plan } from "./assembly";
 import { type Goods, type Point, resources } from "./content";
-import { price } from "./economy";
 import { unlocked } from "./progression";
 import { type Game } from "./state";
 import { button } from "./ui";
@@ -59,7 +58,7 @@ export function palette(s: Game, b: Brush) {
     "</div><p><b>" +
     d.name +
     "</b> · " +
-    materials(price(s, d.cost)) +
+    materials(partPrice(s, b.id)) +
     "</p><p>" +
     hint +
     "</p>" +

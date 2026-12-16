@@ -76,11 +76,12 @@ export function allowance(s: Game, id: string) {
   if (t?.kind !== "place") return 0;
   const m = s.company[t.owner];
   return (
-    (t.plant
-      ? m.developed
-        ? frontier.trainedLimit
-        : frontier.plotLimit
-      : frontier.postLimit) - m.uses
+    (t.limit ??
+      (t.plant
+        ? m.developed
+          ? frontier.trainedLimit
+          : frontier.plotLimit
+        : frontier.postLimit)) - m.uses
   );
 }
 export function placeWork(s: Game, id: string, p: Point) {

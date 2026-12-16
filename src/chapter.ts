@@ -1,3 +1,4 @@
+import { expansionSites } from "./expansion";
 import { regionalSites } from "./regions";
 import { companions, frontierSites } from "./frontier";
 import type { Metric } from "./development";
@@ -167,6 +168,9 @@ export const field = {
 };
 export type Choice = Requirements & {
   seal?: boolean;
+  next?: string;
+  path?: boolean;
+  description?: string;
   surround?: boolean;
   meet?: string;
   record?: boolean;
@@ -180,6 +184,8 @@ export type Landmark = (
   { once: true; rarity: { chance: number; limit: number } } | { once?: false }
 ) & {
   regional?: boolean;
+  expansion?: boolean;
+  district?: string;
   terrain?: string;
   appears?: Requirements;
   shape?: "hamlet" | "tent" | "arch" | "cart" | "thorns" | "dial";
@@ -192,6 +198,7 @@ export type Landmark = (
 export const landmarks: Registry<Landmark> = {
   ...frontierSites,
   ...regionalSites,
+  ...expansionSites,
   orchard: {
     name: "Wild orchard",
     terrain: "food",

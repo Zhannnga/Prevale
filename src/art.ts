@@ -239,6 +239,15 @@ export class Batch {
           0.1,
           0.7,
         );
+    } else if (c.dress === "apron") {
+      this.box(c.trim, 0, 0.37, 0.153, 0.28, 0.43, 0.05);
+      this.box(c.hair, 0, 1.015, 0, 0.33, 0.07, 0.3);
+    } else if (c.dress === "scarf") {
+      this.box(c.trim, 0, 0.96, 0, 0.39, 0.105, 0.38);
+      this.box(c.trim, 0.16, 0.67, -0.17, 0.14, 0.37, 0.08, 0.36);
+    } else if (c.dress === "cap") {
+      this.part("cylinder", c.trim, 0, 1.02, 0, 0.32, 0.13, 0.31);
+      this.box(c.coat, 0.03, 0.99, 0.16, 0.33, 0.055, 0.22);
     } else {
       this.part("roof", c.coat, 0, 1.03, 0, 0.24, 0.23, 0.24);
       for (const side of [-1, 1])

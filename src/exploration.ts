@@ -3,7 +3,7 @@ import { countries, district, frontierRules } from "./regions";
 import { buildingRules, pathSpeed } from "./architecture";
 import { atInn } from "./settlement";
 import { landmarks } from "./chapter";
-import { encounter, neighbors } from "./distribution";
+import { encounter, expandedEncounter, neighbors } from "./distribution";
 import { policy } from "./relations";
 import { techniques } from "./frontier";
 import { available } from "./company";
@@ -137,9 +137,21 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
     s.finds[k] = site.id;
     if (mode) s.guided.push(k);
   }
-  if (regional || site)
+  const expanded = expandedEncounter(
+    s,
+    fresh.filter((p) => !s.finds[key(p)]),
+    approaches,
+    guided,
+    !!mode?.regionalGuide,
+  );
+  if (expanded) {
+    const k = key(expanded.position);
+    s.finds[k] = expanded.id;
+    if (mode) s.guided.push(k);
+  }
+  if (regional || site || expanded)
     feedback(
-      [regional, site]
+      [regional, site, expanded]
         .map((v) => v && landmarks[v.id].name)
         .filter(Boolean)
         .join(" · ") + " · See journal",

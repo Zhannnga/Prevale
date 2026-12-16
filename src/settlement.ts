@@ -156,9 +156,18 @@ export function resolve(s: Game, id: string, choice: string) {
     for (const [r, n] of Object.entries(option.grant)) add(s.stock, r, n);
   if (option.post) s.posts.push(id);
   if (option.plant) s.plants[id] = option.plant;
-  if (s.guided.includes(id)) {
+  if (!option.next && s.guided.includes(id)) {
     contribute(s, "investigate", 1);
     s.guided = s.guided.filter((k) => k !== id);
+  }
+  if (option.path)
+    s.frames = {
+      ...s.frames,
+      [id]: { "0base": { id: "path", turn: 0, paid: {} } },
+    };
+  if (option.next) {
+    s.finds[id] = option.next;
+    return true;
   }
   delete s.finds[id];
   s.resolved++;

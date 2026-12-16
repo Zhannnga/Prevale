@@ -120,7 +120,7 @@ export function decode(raw: string): Game {
           (!m.recruited ||
             !Number.isSafeInteger(m.service) ||
             m.service < 0 ||
-            m.service > companions[id].counsel.target)) ||
+            m.service > (companions[id].counsel?.target ?? 0))) ||
         !Number.isSafeInteger(m.uses) ||
         m.uses < 0 ||
         (!m.recruited && (m.developed || m.uses))
@@ -131,7 +131,8 @@ export function decode(raw: string): Game {
       const member = data.company[data.adviser];
       if (
         !member?.developed ||
-        (member.service ?? 0) < companions[data.adviser].counsel.target
+        (member.service ?? 0) <
+          (companions[data.adviser]?.counsel?.target ?? Infinity)
       )
         data.adviser = "";
     }

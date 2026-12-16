@@ -54,6 +54,7 @@ function has(s: Game, id: string) {
   );
 }
 export const unlocked = (s: Game, r: Requirements): boolean =>
+  (!r.master || !!s.company[r.master]?.developed) &&
   (!r.companion || !!s.company[r.companion]?.recruited) &&
   s.deliveries >= (r.deliveries ?? 0) &&
   s.expeditions >= (r.expeditions ?? 0) &&

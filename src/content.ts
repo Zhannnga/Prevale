@@ -54,6 +54,7 @@ export type Effect =
   "gather" | "stride" | "carry" | "pace" | "training" | "beds" | "range";
 export type Requirements = {
   companion?: string;
+  master?: string;
   needs?: string[];
   achievement?: string;
   stage?: string;

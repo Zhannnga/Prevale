@@ -134,7 +134,7 @@ export function opportunities(s: Game) {
         page: "company",
         name: "Appoint " + companions[id].name,
         cost: frontier.councilPrice,
-        note: companions[id].counsel.effect,
+        note: companions[id].counsel!.effect,
       });
     const hosted = contract(s, id, true);
     if (hosted?.ready)
@@ -194,6 +194,14 @@ export function overview(s: Game) {
     ...s.plans.map((id) => "done:" + id),
     ...Object.entries(s.finds).flatMap(([k, id]) => {
       const base = "site:" + k;
+      if (landmarks[id].expansion)
+        return [
+          base,
+          base + ":" + id,
+          ...Object.keys(landmarks[id].choices)
+            .filter((action) => siteChoice(s, k, action))
+            .map((action) => base + ":" + id + ":" + action),
+        ];
       if (!landmarks[id].once) return [base];
       return [
         base,
