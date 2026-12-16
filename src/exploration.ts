@@ -1,3 +1,4 @@
+import { surveyDeposit } from "./industry";
 import { regionalSurvey } from "./diplomacy";
 import { countries, district, frontierRules } from "./regions";
 import { buildingRules, pathSpeed } from "./architecture";
@@ -149,6 +150,7 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
     s.finds[k] = expanded.id;
     if (mode) s.guided.push(k);
   }
+  const deposit = surveyDeposit(s, fresh, t.destination);
   if (regional || site || expanded)
     feedback(
       [regional, site, expanded]
@@ -156,7 +158,12 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
         .filter(Boolean)
         .join(" · ") + " · See journal",
     );
-  else feedback("Survey complete · Returning");
+  else
+    feedback(
+      deposit
+        ? "Useful deposit charted · Returning"
+        : "Survey complete · Returning",
+    );
   t.path = t.back;
   t.back = [];
   t.returning = true;

@@ -1,3 +1,6 @@
+import { produce } from "../src/industry";
+import { recipes } from "../src/content";
+import { valid } from "../src/construction";
 import { newCompany } from "../src/expansion";
 import { offers, deal } from "../src/diplomacy";
 import { test } from "node:test";
@@ -296,7 +299,7 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
       ];
       const arrived = new Set<string>();
       const affordable = (cost: Goods) =>
-        Object.entries(cost).every(([k, n]) => s.stock[k] >= n);
+        Object.entries(cost).every(([k, n]) => (s.stock[k] ?? 0) >= n);
       let lastSurvey = -1000;
       while (time < 7200) {
         const base = s.sites.findIndex((t) => t.id === "hall"),
@@ -500,7 +503,7 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
         function fund(cost: Goods) {
           while (time < limit && !affordable(cost)) {
             const missing = Object.keys(cost).find(
-              (id) => s.stock[id] < cost[id],
+              (id) => (s.stock[id] ?? 0) < cost[id],
             )!;
             trip(missing);
           }
@@ -726,6 +729,58 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
           strikes,
           Math.round(time / 60),
           s.expeditions,
+        );
+        const industryStart = time;
+        walk(home);
+        for (const [building, prep, recipe, worker] of strikes
+          ? [
+              ["forge", "sortOre", "smelt", "smelter"],
+              ["kiln", "washClay", "fireBrick", "potter"],
+            ]
+          : [
+              ["kiln", "washClay", "fireBrick", "potter"],
+              ["forge", "sortOre", "smelt", "smelter"],
+            ]) {
+          fund(buildings[building].price);
+          const lot = [...s.seen]
+            .map(point)
+            .sort((a, b) => distance(a, home) - distance(b, home))
+            .find((p) => valid(s, building, p));
+          assert(lot);
+          assert(build(s, building, lot));
+          act("workshop");
+          const index = s.sites.length - 1;
+          const doorstep = { x: lot.x, z: lot.z + 1.55 };
+          const supplies = { ...recipes[prep].cost };
+          for (const [r, n] of Object.entries(recipes[recipe].cost)) {
+            if (r === "ore" || r === "clay") continue;
+            supplies[r] = (supplies[r] ?? 0) + n + 28;
+          }
+          for (const [r, n] of Object.entries(workers[worker].price))
+            supplies[r] = (supplies[r] ?? 0) + n;
+          fund(supplies);
+          walk(doorstep);
+          assert(produce(s, index, prep));
+          assert(produce(s, index, recipe));
+          act("trial");
+          assert(hire(s, worker, index));
+          act("hire artisan");
+          walk(home);
+          fund(recipes[prep].cost);
+          walk(doorstep);
+          assert(produce(s, index, prep));
+          tick(30);
+          assert(s.batches[recipe] >= 2);
+          walk(home);
+        }
+        fund(projects.supplyGuild.price);
+        assert(complete(s, "supplyGuild"));
+        console.log(
+          "Economic minutes",
+          seed,
+          strikes,
+          Math.round(time / 60),
+          Math.round((time - industryStart) / 60),
         );
         assert.deepEqual(
           decode(

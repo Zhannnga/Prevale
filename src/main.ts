@@ -1,3 +1,5 @@
+import { assign, produce } from "./industry";
+import { resources, workers } from "./content";
 import { deal } from "./diplomacy";
 import "./style.css";
 import { assemble, brush } from "./assembly";
@@ -132,7 +134,8 @@ function update() {
   const html = counters(s);
   if (bar.getAttribute("data-cache") !== html) {
     for (const el of main.querySelectorAll<HTMLElement>("[data-good]")) {
-      const missing = Number(el.dataset.price) - s.stock[el.dataset.good!];
+      const missing =
+        Number(el.dataset.price) - (s.stock[el.dataset.good!] ?? 0);
       el.classList.toggle("funded", missing <= 0);
       el.title = missing > 0 ? missing + " more needed" : "In storage";
     }
@@ -313,8 +316,8 @@ const input = new Input(
     if (index >= 0) {
       show("site");
       main
-        .querySelectorAll(".entry")
-        [index].scrollIntoView({ block: "nearest" });
+        .querySelector('[data-site="' + index + '"]')
+        ?.scrollIntoView({ block: "nearest" });
       return;
     }
     if (page) show();
@@ -533,6 +536,15 @@ main.onclick = (e) => {
     return;
   }
   if (id === "visit") return visit(arg);
+  if (
+    id === "deposit" &&
+    sim.s.seen.has(arg) &&
+    resources[sim.s.plants[arg]]?.tool
+  ) {
+    show();
+    sim.select(point(arg));
+    return;
+  }
   if (id === "cross") {
     show();
     sim.stop();
@@ -586,26 +598,30 @@ main.onclick = (e) => {
     update();
     return;
   }
-  if (id === "hire" && !source(s, arg, +n))
+  if (id === "hire" && !workers[arg]?.production && !source(s, arg, +n))
     return notify("No suitable resource nearby");
   const success =
-    id === "craft"
-      ? craft(s, arg, n)
-      : id === "outfit"
-        ? outfit(s, +arg)
-        : id === "scout"
-          ? recruit(s)
-          : id === "equip"
-            ? equip(s)
-            : id === "buy"
-              ? buy(s, arg)
-              : id === "improve"
-                ? improve(s, +arg)
-                : id === "hire"
-                  ? hire(s, arg, +n)
-                  : id === "train"
-                    ? train(s, +arg)
-                    : false;
+    id === "produce" || id === "batch"
+      ? produce(s, +arg, n, id === "batch" ? 5 : 1)
+      : id === "assign"
+        ? assign(s, +arg, n ?? "")
+        : id === "craft"
+          ? craft(s, arg, n)
+          : id === "outfit"
+            ? outfit(s, +arg)
+            : id === "scout"
+              ? recruit(s)
+              : id === "equip"
+                ? equip(s)
+                : id === "buy"
+                  ? buy(s, arg)
+                  : id === "improve"
+                    ? improve(s, +arg)
+                    : id === "hire"
+                      ? hire(s, arg, +n)
+                      : id === "train"
+                        ? train(s, +arg)
+                        : false;
   if (success) {
     const scroll = main.querySelector(".drawer")?.scrollTop ?? 0;
     show(page);

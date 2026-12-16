@@ -21,6 +21,10 @@ export function palette(s: Game, b: Brush) {
       "Place on a foundation. Stairs include the landing. Stand here and press Space to climb or descend.",
     floor:
       "Extend from a landing over foundations. Walls below aren’t required.",
+    paving:
+      "Travellers move " +
+      Math.round(buildingRules.pavingPace * 100) +
+      "% faster on this tile.",
     path:
       "Everyone travels " +
       Math.round(buildingRules.pathPace * 100) +

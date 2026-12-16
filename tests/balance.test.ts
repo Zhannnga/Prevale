@@ -288,7 +288,9 @@ test("workshop is sequential, independent, and honors old purchases", () => {
   assert.deepEqual(empty.gear, {});
 });
 test("delivered output includes depletion, walking, rest and unloading", () => {
-  for (const profession of Object.keys(workers)) {
+  for (const profession of Object.keys(workers).filter(
+    (id) => lines[workers[id].resource],
+  )) {
     const type = workers[profession].resource;
     for (const largerPack of [false, true])
       for (const seed of [52, 12, 99]) {

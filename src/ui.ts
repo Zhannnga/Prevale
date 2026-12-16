@@ -1,3 +1,9 @@
+import {
+  atWorkplace,
+  productionOffer,
+  productionStatus,
+  productionTime,
+} from "./industry";
 import { atInn } from "./settlement";
 import { benefit } from "./development";
 import {
@@ -8,6 +14,8 @@ import {
   difficulties,
   Goods,
   resources,
+  recipes,
+  industryRules,
   upgrades,
   workers,
 } from "./content";
@@ -66,6 +74,11 @@ export function menu(saves: Saves) {
   );
 }
 const icons: Record<string, string> = {
+  ore: '<path fill="#a25841" d="M2 20L5 9L16 5L24 12L22 22H5Z"/><path fill="#ebad78" d="M7 13L15 9L17 12L10 16Z"/>',
+  clay: '<path fill="#b97a5e" d="M1 21L6 13L10 13L16 8L22 13L25 22H3Z"/><path fill="#e5a980" d="M8 17L16 12L20 16Z"/>',
+  iron: '<path fill="#7894a1" d="M2 16L7 9L23 8L25 17L20 21H2Z"/><path fill="#b1cdd5" d="M2 16L7 9L23 8L19 15Z"/>',
+  brick:
+    '<path fill="#c06a40" d="M2 14L12 7L24 11V19L14 24L2 20Z"/><path fill="#e09162" d="M2 14L12 7L24 11L14 18Z"/>',
   wood: '<path fill="#ae5d2d" d="M2 16L15 4Q24 3 23 13L10 24Z"/><circle fill="#ffcf84" cx="7" cy="20" r="5"/><circle fill="#b27642" cx="7" cy="20" r="2"/>',
   stone:
     '<path fill="#becdd1" d="M1 19L6 8L16 4L25 15L21 22H6Z"/><path fill="#778999" d="M6 22L12 14L16 4L25 15L21 22Z"/>',
@@ -142,7 +155,7 @@ export function drawer(
               n +
               '">' +
               (page === "book" || page === "company"
-                ? Math.min(n, s.stock[key]) + "/"
+                ? Math.min(n, s.stock[key] ?? 0) + "/"
                 : "") +
               n +
               " " +
@@ -262,7 +275,7 @@ export function drawer(
       body += s.sites
         .map((t, i) => {
           const r = buildings[t.id];
-          return entry(
+          const main = entry(
             r.name + " · " + t.level,
             r.description +
               (t.level > 1
@@ -274,6 +287,36 @@ export function drawer(
               ? r.upgrade.price
               : undefined,
             "improve:" + i,
+          );
+          const local = atWorkplace(s, i);
+          const batches = Object.keys(recipes)
+            .flatMap((id) => {
+              const recipe = productionOffer(s, i, id);
+              if (!recipe) return [];
+              return (
+                entry(
+                  recipe.name,
+                  "Makes " +
+                    goods(recipe.output) +
+                    ". " +
+                    (local ? "" : "Walk near the workplace to make a batch."),
+                  recipe.cost,
+                  local ? "produce:" + i + ":" + id : "",
+                  "Make batch",
+                ) +
+                (local &&
+                productionStatus(s, id, false, Infinity, 5) === "Ready"
+                  ? button(
+                      "batch:" + i + ":" + id,
+                      "Make five batches",
+                      "paper",
+                    )
+                  : "")
+              );
+            })
+            .join("");
+          return (
+            '<section data-site="' + i + '">' + main + batches + "</section>"
           );
         })
         .join("");
@@ -349,10 +392,50 @@ export function drawer(
     });
     s.hands.forEach((h, i) => {
       const def = workers[h.id];
+      if (def.production) {
+        const current = h.recipe;
+        const state = current
+          ? productionStatus(s, current, true, storageLimit(s))
+          : "Paused";
+        const options = Object.keys(recipes)
+          .flatMap((id) => {
+            const r = productionOffer(s, h.base, id);
+            return r?.automated && id !== current && (!r.efficient || h.kit)
+              ? button("assign:" + i + ":" + id, r.name, "paper")
+              : [];
+          })
+          .join("");
+        const upgrade = h.level === 1 ? "train" : !h.kit ? "outfit" : "";
+        body += entry(
+          def.name + " #" + (i + 1),
+          (current
+            ? recipes[current].name +
+              " · " +
+              (state === "Ready"
+                ? productionTime(s, h).toFixed(0) + " s per batch"
+                : state)
+            : state) +
+            ". Keeps " +
+            goods(industryRules.reserve) +
+            " for other work. " +
+            (upgrade === "train"
+              ? "Training shortens batches."
+              : upgrade === "outfit"
+                ? "Equipped artisans can choose the improved workplace’s fuel-saving recipe."
+                : ""),
+          upgrade === "train" ? def.training : upgrade ? def.kit : undefined,
+          upgrade ? upgrade + ":" + i : "",
+          upgrade === "train" ? "Train" : "Equip",
+        );
+        body +=
+          options +
+          (current ? button("assign:" + i, "Pause production", "paper") : "");
+        return;
+      }
       const action = h.level === 1 ? "train" : !h.kit ? "outfit" : "";
       body += entry(
         def.name + " #" + (i + 1),
-        (s.stock[def.resource] >= storageLimit(s)
+        ((s.stock[def.resource] ?? 0) >= storageLimit(s)
           ? "Storage full"
           : h.rest
             ? "Resting"

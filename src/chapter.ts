@@ -116,6 +116,20 @@ export const projects: Registry<Project> = {
     effect:
       "After the fair, each worker can carry two extra goods on every trip.",
   },
+  supplyGuild: {
+    name: "Guild orders",
+    needs: ["hall"],
+    routes: [
+      { minimum: { industry: 2 } },
+      { minimum: { industry: 1, friends: 1 } },
+    ],
+    progress: "industry",
+    target: 1,
+    task: "Establish a production chain",
+    price: { wood: 72, food: 42, stone: 46 },
+    effect:
+      "Friendly communities will accept finished goods in return for supplies. Each delivery uses an existing trade order.",
+  },
   exchange: {
     name: "Common weights",
     task: "Earn the friendship of two communities",
@@ -278,6 +292,14 @@ export const milestones: Registry<{
   show?: Requirements;
   page?: string;
 }> = {
+  workshops: {
+    name: "Hands at work",
+    task: "Establish two production chains",
+    metric: "industry",
+    target: 2,
+    show: { minimum: { industry: 1 } },
+    page: "settlement",
+  },
   network: {
     name: "Open roads",
     task: "Connect communities by carrying guild papers",

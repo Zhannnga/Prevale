@@ -37,6 +37,9 @@ type Country = {
   travel: string;
   tint: number;
   staple: string;
+  deposit?: string;
+  industrialOrder?: Goods;
+  exportOrder?: { cost: Goods; cargo: Goods };
   people: string;
   banner: number;
   story: string;
@@ -58,6 +61,9 @@ export const countries: Registry<Country> = {
     travel: "A good pick lets surveyors follow the ridgeline farther.",
     tint: 0xc9af78,
     staple: "stone",
+    deposit: "ore",
+    industrialOrder: { wood: 25 },
+    exportOrder: { cost: { brick: 8 }, cargo: { stone: 22, food: 9 } },
     people: "Kiln League",
     banner: 0xb75932,
     story:
@@ -79,6 +85,9 @@ export const countries: Registry<Country> = {
     travel: "A good harvesting tool helps surveyors cut through reeds.",
     tint: 0x83c5a3,
     staple: "food",
+    deposit: "clay",
+    industrialOrder: { stone: 24 },
+    exportOrder: { cost: { iron: 6 }, cargo: { food: 25, wood: 9 } },
     people: "Merefolk",
     banner: 0x237798,
     story:
@@ -100,6 +109,9 @@ export const countries: Registry<Country> = {
     travel: "A good axe opens longer sightlines for surveyors.",
     tint: 0x8aae56,
     staple: "wood",
+    deposit: "clay",
+    industrialOrder: { food: 27 },
+    exportOrder: { cost: { iron: 6 }, cargo: { wood: 24, food: 8 } },
     people: "Alder Council",
     banner: 0x73569b,
     story:

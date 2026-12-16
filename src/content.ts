@@ -35,8 +35,13 @@ export const resources: Registry<{
   label: string;
   model: string;
   color: string;
-  start: number;
+  start?: number;
+  tool?: string;
 }> = {
+  ore: { label: "Bog ore", model: "ore", color: "#a25841", tool: "stone" },
+  clay: { label: "Clay", model: "clay", color: "#b97a5e", tool: "stone" },
+  iron: { label: "Bar iron", model: "bar", color: "#7894a1" },
+  brick: { label: "Fired brick", model: "brick", color: "#c06a40" },
   wood: { label: "Timber", model: "pine", color: "#a45b32", start: 3 },
   stone: { label: "Stone", model: "rock", color: "#758291", start: 1 },
   food: { label: "Food", model: "berry", color: "#b74336", start: 2 },
@@ -46,12 +51,21 @@ export const biomes: Registry<{ colors: number[]; density: number }> = {
   grove: { colors: [0x95c357, 0xa2cb60, 0x9dc759], density: 0.48 },
 };
 export const characters: Registry<{ color: number }> = {
+  artisan: { color: 0x487d66 },
+  prospector: { color: 0xa2794d },
   hero: { color: 0x2365ad },
   hand: { color: 0xae482a },
 };
 export const factions: Registry<unknown> = {};
 export type Effect =
-  "gather" | "stride" | "carry" | "pace" | "training" | "beds" | "range";
+  | "prospect"
+  | "gather"
+  | "stride"
+  | "carry"
+  | "pace"
+  | "training"
+  | "beds"
+  | "range";
 export type Requirements = {
   companion?: string;
   master?: string;
@@ -255,6 +269,17 @@ export const hides = [
 ];
 export const upgrades: Registry<Upgrade> = {
   ...skills,
+  surveyHammer: {
+    name: "Survey hammer",
+    description:
+      "Spot more useful deposits when the explorer charts new ground. Carry your usual pick for gathering.",
+    group: "Settlement",
+    needs: ["forge"],
+    minimum: { industry: 1 },
+    price: { iron: 8, wood: 12, food: 12 },
+    effect: "prospect",
+    value: 1,
+  },
 
   paths: {
     name: "Trail craft",
@@ -281,6 +306,7 @@ export const buildingRules = {
   height: 1.46,
   refund: 0.75,
   pathPace: 0.22,
+  pavingPace: 0.35,
   storage: 18,
   chests: 4,
   innRadius: [5, 8],
@@ -317,6 +343,14 @@ export const parts: Registry<Part> = {
     slot: "edge",
     solid: true,
     cost: { wood: 2 },
+  },
+  paving: {
+    name: "Brick paving",
+    slot: "base",
+    ground: true,
+    freestanding: true,
+    needs: ["kiln+"],
+    cost: { brick: 2 },
   },
   path: {
     name: "Path",
@@ -355,6 +389,85 @@ export const parts: Registry<Part> = {
   },
 };
 
+export const industryRules = {
+  entry: {
+    needs: ["hall"],
+    routes: [{ needs: ["charter"] }, { expeditions: 12, minimum: { crew: 2 } }],
+  } as Requirements,
+  reserve: { wood: 28, stone: 24, food: 24 } as Goods,
+  depositChance: 0.44,
+  kitChance: 0.82,
+  tradeLot: 9,
+};
+type RecipeBatch = Requirements & {
+  name: string;
+  station: string;
+  cost: Goods;
+  output: Goods;
+  seconds: number;
+  automated?: boolean;
+  efficient?: boolean;
+};
+export const recipes: Registry<RecipeBatch> = {
+  assay: {
+    name: "Assay with the quarry keeper",
+    station: "forge",
+    companion: "edric",
+    cost: { stone: 6, food: 2 },
+    output: { ore: 4 },
+    seconds: 0,
+  },
+  sortOre: {
+    name: "Sort ore from quarried stone",
+    station: "forge",
+    cost: { stone: 9, food: 2 },
+    output: { ore: 4 },
+    seconds: 0,
+  },
+  smelt: {
+    name: "Smelt iron",
+    station: "forge",
+    cost: { ore: 4, wood: 4 },
+    output: { iron: 3 },
+    seconds: 18,
+    automated: true,
+  },
+  bankedFire: {
+    name: "Smelt with a banked fire",
+    station: "forge",
+    needs: ["forge+"],
+    cost: { ore: 4, wood: 2 },
+    output: { iron: 3 },
+    seconds: 25,
+    automated: true,
+    efficient: true,
+  },
+  washClay: {
+    name: "Wash clay from local earth",
+    station: "kiln",
+    cost: { stone: 5, food: 4 },
+    output: { clay: 5 },
+    seconds: 0,
+  },
+  fireBrick: {
+    name: "Fire bricks",
+    station: "kiln",
+    cost: { clay: 5, wood: 3 },
+    output: { brick: 4 },
+    seconds: 15,
+    automated: true,
+  },
+  stackKiln: {
+    name: "Stack a slow firing",
+    station: "kiln",
+    needs: ["kiln+"],
+    cost: { clay: 5, wood: 1 },
+    output: { brick: 4 },
+    seconds: 22,
+    automated: true,
+    efficient: true,
+  },
+};
 export const buildings: Registry<
   Recipe & {
     model: string;
@@ -369,6 +482,38 @@ export const buildings: Registry<
     };
   }
 > = {
+  forge: {
+    ...industryRules.entry,
+    name: "Bloomery",
+    model: "forge",
+    radius: 0.75,
+    beds: 1,
+    price: { wood: 94, stone: 68, food: 38 },
+    description:
+      "Sort local stone for ore, then smelt it with timber. A smelter keeps the furnace working while you explore.",
+    upgrade: {
+      price: { brick: 16, wood: 42, stone: 32 },
+      effect: "beds",
+      value: 1,
+      text: "Add a bed and unlock fuel-saving smelting.",
+    },
+  },
+  kiln: {
+    ...industryRules.entry,
+    name: "Brick kiln",
+    model: "kiln",
+    radius: 0.75,
+    beds: 1,
+    price: { wood: 78, stone: 62, food: 42 },
+    description:
+      "Wash clay from local earth or bring it from abroad. Fire bricks by hand or recruit a kiln tender.",
+    upgrade: {
+      price: { iron: 12, wood: 34, stone: 25 },
+      effect: "beds",
+      value: 1,
+      text: "Add a bed and unlock fuel-saving firing.",
+    },
+  },
   home: {
     name: "Farmhouse",
     model: "home",
@@ -457,12 +602,64 @@ export const workers: Registry<
     resource: string;
     station: string;
     otherStations?: string[];
+    production?: string;
     character: string;
     training: Goods;
     kit: Goods;
     workFactor: number;
   }
 > = {
+  smelter: {
+    name: "Smelter",
+    resource: "iron",
+    production: "smelt",
+    station: "forge",
+    character: "artisan",
+    workFactor: 1,
+    minimum: { industry: 1 },
+    price: { wood: 64, food: 54, stone: 36 },
+    training: { food: 48, wood: 32 },
+    kit: { iron: 6, stone: 24 },
+    description:
+      "Smelts stored ore and timber. Stops at the reserve or storage limit.",
+  },
+  potter: {
+    name: "Kiln tender",
+    resource: "brick",
+    production: "fireBrick",
+    station: "kiln",
+    character: "artisan",
+    workFactor: 1,
+    minimum: { industry: 1 },
+    price: { wood: 53, food: 62, stone: 32 },
+    training: { food: 46, wood: 30 },
+    kit: { brick: 8, wood: 20 },
+    description:
+      "Fires stored clay and timber. Stops at the reserve or storage limit.",
+  },
+  prospector: {
+    name: "Prospector",
+    resource: "ore",
+    station: "forge",
+    character: "prospector",
+    workFactor: 1.3,
+    price: { wood: 72, food: 66, stone: 42 },
+    training: { food: 48, wood: 33 },
+    kit: { iron: 5, wood: 21 },
+    description:
+      "Collects ore from a reachable deposit near the bloomery. Build near a surveyed seam.",
+  },
+  clayDigger: {
+    name: "Clay digger",
+    resource: "clay",
+    station: "kiln",
+    character: "prospector",
+    workFactor: 1.06,
+    price: { wood: 65, food: 60, stone: 36 },
+    training: { food: 50, wood: 25 },
+    kit: { brick: 8, wood: 22 },
+    description: "Collects clay from a reachable bank near the kiln.",
+  },
   gleaner: {
     name: "Forager",
     needs: ["commons", "shed+"],
@@ -514,6 +711,8 @@ export const startingNodes: Registry<string> = {
   "-1,-4": "wood",
 };
 export const ecology: Registry<{ capacity: number; recovery: number }> = {
+  ore: { capacity: 22, recovery: 170 },
+  clay: { capacity: 26, recovery: 130 },
   wood: { capacity: 30, recovery: 89 },
   stone: { capacity: 36, recovery: 126 },
   food: { capacity: 20, recovery: 58 },

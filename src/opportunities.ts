@@ -83,9 +83,11 @@ export function opportunities(s: Game) {
           ? "Needs a free workstation."
           : !hasRoom
             ? "Needs a free room."
-            : "Requires nearby " +
-              resources[r.resource].label.toLowerCase() +
-              ".";
+            : r.production
+              ? "Uses stored inputs and pauses at the reserve."
+              : "Requires nearby " +
+                resources[r.resource].label.toLowerCase() +
+                ".";
       list.push({
         action: "hire:" + id + ":" + i,
         page: "crew",

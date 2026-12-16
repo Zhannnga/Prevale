@@ -62,8 +62,8 @@ export function trade(s: Game, from: string, to: string) {
   if (
     !benefit(s, "market") ||
     !marketAccess(s) ||
-    !Object.hasOwn(resources, from) ||
-    !Object.hasOwn(resources, to) ||
+    resources[from]?.start === undefined ||
+    resources[to]?.start === undefined ||
     from === to ||
     s.deliveries < (s.trades + 1) * field.service ||
     !spend(s, { [from]: field.tradeSize })

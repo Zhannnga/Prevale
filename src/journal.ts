@@ -1,3 +1,4 @@
+import { industryRules } from "./content";
 import { offers } from "./diplomacy";
 import { countries, district, esteem, frontierRules } from "./regions";
 import { companions } from "./frontier";
@@ -270,7 +271,7 @@ export function journal(
     .map((a) => {
       const amounts = Object.entries(price(s, a.cost))
         .map(([r, n]) => {
-          const stored = s.stock[r];
+          const stored = s.stock[r] ?? 0;
           return (
             '<span class="' +
             (stored >= n ? "funded" : "") +
@@ -361,8 +362,12 @@ export function journal(
             : "Return home to trade."),
     );
     if (trades > 0 && marketAccess(s))
-      for (const [from, r] of Object.entries(resources))
-        for (const [to, t] of Object.entries(resources))
+      for (const [from, r] of Object.entries(resources).filter(
+        ([, r]) => r.start !== undefined,
+      ))
+        for (const [to, t] of Object.entries(resources).filter(
+          ([, r]) => r.start !== undefined,
+        ))
           if (from !== to)
             services += entry(
               r.label + " → " + t.label,
@@ -373,6 +378,25 @@ export function journal(
             );
   }
   html += services;
+  const deposits = Object.entries(s.plants).filter(
+    ([k, id]) => s.seen.has(k) && resources[id]?.tool,
+  );
+  if (deposits.length)
+    html += section(
+      "deposits",
+      "Surveyed deposits",
+      deposits
+        .map(([k, id]) =>
+          button("deposit:" + k, resources[id].label + " · " + k, "paper"),
+        )
+        .join(""),
+    );
+  if (unlocked(s, industryRules.entry))
+    html += entry(
+      "Production",
+      "Workshops can sort local supplies or refine deposits found on surveys. Walk up to a workplace to make a batch.",
+    );
+
   const history =
     earned
       .map((id) =>

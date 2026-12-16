@@ -49,11 +49,18 @@ export function piece(
           for (const j of [-1, 1])
             box(oak, 0.45 * i, -0.65, 0.45 * j, 0.093, 1.35, 0.093);
       break;
+    case "paving":
     case "path":
       for (let i = -1; i <= 1; i++)
         for (let j = -1; j <= 1; j++)
           box(
-            (i + j) % 2 ? 0xb8a792 : 0xdac8a3,
+            (i + j) % 2
+              ? id === "paving"
+                ? 0xa8503c
+                : 0xb8a792
+              : id === "paving"
+                ? 0xe29a70
+                : 0xdac8a3,
             i * 0.326,
             0.026,
             j * 0.326,

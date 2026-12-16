@@ -1,5 +1,6 @@
 // Permanent facts come from authoritative world records. Reading the journal,
 // loading a save or rebuilding a view cannot pay a reward or advance a counter.
+import { recipes } from "./content";
 import { esteem } from "./regions";
 import { lines, skills } from "./content";
 import { milestones, stages, projects, type Benefit } from "./chapter";
@@ -8,6 +9,13 @@ import type { Game } from "./state";
 export const tier = (s: Game, slot: string) =>
   Math.max(0, lines[slot].indexOf(s.gear[slot]));
 export const metrics = {
+  industry: (s: Game) =>
+    new Set(
+      Object.keys(s.batches)
+        .filter((id) => recipes[id]?.automated)
+        .map((id) => recipes[id].station),
+    ).size,
+
   greetings: (s: Game) =>
     Object.values(s.bonds).filter((b) => b.welcomed).length,
   feasts: (s: Game) => Object.values(s.bonds).filter((b) => b.hosted).length,

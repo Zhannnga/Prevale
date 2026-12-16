@@ -21,8 +21,11 @@ export const beside = (p: Point, i: number) => ({
 });
 export const deck = (f?: Frame) =>
   !!f?.["1base"] || f?.["0prop"]?.id === "stairs";
-export const pathSpeed = (s: Game, p: Point) =>
-  s.frames[key(p)]?.["0base"]?.id === "path" ? buildingRules.pathPace : 0;
+export function pathSpeed(s: Game, p: Point) {
+  const id = s.frames[key(p)]?.["0base"]?.id;
+  if (id === "paving") return buildingRules.pavingPace;
+  return id === "path" ? buildingRules.pathPace : 0;
+}
 export const stairsAt = (s: Game) =>
   s.frames[key(s.hero)]?.["0prop"]?.id === "stairs";
 export function edge(s: Game, p: Point, i: number, h = 0) {

@@ -107,12 +107,16 @@ export class Batch {
           r * 4 + i,
         );
       });
-    } else if (model === "rock") {
+    } else if (model === "rock" || model === "clay" || model === "ore") {
       for (let i = 0; i < 4; i++) {
         const w = (0.53 - i * 0.1) * scale;
         this.part(
           "rock",
-          [0x848994, 0xa4a7a0, 0x646e7e, 0xb9b7aa][i],
+          (model === "clay"
+            ? [0xb77758, 0xc68562, 0x995e50, 0xd29875]
+            : model === "ore"
+              ? [0x755c50, 0x9b5844, 0x625c65, 0xb87c5f]
+              : [0x848994, 0xa4a7a0, 0x646e7e, 0xb9b7aa])[i],
           Math.cos(i * 2) * 0.32,
           w * 0.48,
           Math.sin(i * 2) * 0.36,
@@ -256,6 +260,35 @@ export class Batch {
     }
   }
   house(model: string, level = 1) {
+    if (model === "forge" || model === "kiln") {
+      this.box(slate, 0, 0.16, 0, 1.6, 0.32, 1.48);
+      this.part(
+        "cylinder",
+        model === "forge" ? 0x62656d : 0xa35435,
+        -0.36,
+        0.58,
+        -0.08,
+        0.76,
+        1,
+        0.79,
+      );
+      this.box(
+        model === "forge" ? 0x313a42 : 0x7b4534,
+        -0.36,
+        1.23,
+        -0.18,
+        0.39,
+        0.65,
+        0.42,
+      );
+      this.box(0xac652e, -0.34, 0.43, 0.34, 0.49, 0.3, 0.12);
+      this.box(0xf39b41, -0.34, 0.39, 0.42, 0.31, 0.13, 0.07);
+      this.box(beam, 0.45, 0.49, 0.32, 0.66, 0.12, 0.58);
+      for (const x of [0.2, 0.7])
+        this.box(brown, x, 0.28, 0.28, 0.09, 0.44, 0.48);
+      if (level > 1) this.box(cream, 0.48, 0.55, -0.41, 0.34, 0.76, 0.34);
+      return;
+    }
     const shed = model === "shed",
       hall = model === "hall",
       w = shed ? 1.5 : 2.3,

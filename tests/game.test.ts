@@ -238,7 +238,7 @@ test("empty starting region recovers after spending everything, only during play
         Object.keys(g.nodes).length < Object.keys(s.nodes).length,
     );
     run(loaded, 100);
-    for (const type in ecology) {
+    for (const type of ["wood", "stone", "food"]) {
       const nodes = [...g.seen]
         .map(point)
         .filter(

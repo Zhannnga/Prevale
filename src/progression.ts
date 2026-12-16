@@ -1,5 +1,6 @@
 import {
   equipment,
+  resources,
   lines,
   buildings,
   Effect,
@@ -39,7 +40,9 @@ export const beds = (s: Game) =>
   }, 0);
 
 export const item = (s: Game, slot: string) =>
-  equipment[lines[slot][tier(s, slot)]];
+  equipment[
+    lines[resources[slot]?.tool ?? slot][tier(s, resources[slot]?.tool ?? slot)]
+  ];
 export const seconds = (s: Game, slot: string) =>
   item(s, slot).seconds! /
   (1 + Math.min(balance.maxGather, bonus(s, "gather")));

@@ -252,7 +252,10 @@ p {
 .bar {
   display: flex;
   align-items: center;
-  gap: 18px;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 64px);
+  gap: 6px 18px;
   font-weight: 650;
 }
 .bar span {

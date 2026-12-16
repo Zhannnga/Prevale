@@ -1,3 +1,4 @@
+import { emptyIndustry } from "./industry";
 import { emptyRegions } from "./regions";
 import { emptyBuild } from "./architecture";
 import { emptyFrontier } from "./frontier";
@@ -12,6 +13,7 @@ export type Hand = Point & {
   load: number;
   work: number;
   kit: boolean;
+  recipe?: string;
   rest: number;
   target?: Point;
 };
@@ -23,6 +25,7 @@ export function create(seed: number, difficulty = "standard") {
     seed,
     ...emptyBuild(),
     ...emptyRegions(),
+    ...emptyIndustry(),
     ...emptyFrontier(),
     reviewed: [] as string[],
     plans: [] as string[],
@@ -40,7 +43,9 @@ export function create(seed: number, difficulty = "standard") {
     hero,
     seen,
     stock: Object.fromEntries(
-      Object.entries(resources).map(([id, r]) => [id, r.start]),
+      Object.entries(resources)
+        .filter(([, r]) => r.start !== undefined)
+        .map(([id, r]) => [id, r.start!]),
     ) as Goods,
     bag: {} as Goods,
     effort: 0,

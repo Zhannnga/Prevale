@@ -662,11 +662,15 @@ export class View {
           g.rotation.y = Math.atan2(focus.x - p.x, focus.z - p.z);
         const tool = g.getObjectByName("tool")!,
           cargo = g.getObjectByName("cargo")!;
-        const slot = i
+        const resourceId = i
           ? workers[s.hands[i - 1].id].resource
           : focus
             ? resource(s, focus)
             : "";
+        const slot = resourceId
+          ? (resources[resourceId]?.tool ??
+            (resources[resourceId]?.start === undefined ? "stone" : resourceId))
+          : "";
         const rank = i ? s.hands[i - 1].level : slot ? tier(s, slot) : 0;
         const pack = i ? (s.hands[i - 1].kit ? 3 : 0) : tier(s, "pack");
         if (cargo.userData.rank !== pack) {

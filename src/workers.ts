@@ -1,3 +1,4 @@
+import { process, productionTime } from "./industry";
 import { buildingRules, extraStorage, pathSpeed } from "./architecture";
 import {
   balance as b,
@@ -29,6 +30,7 @@ export function offer(s: Game, id: string, base: number) {
   return unlocked(s, worker) ? worker.price : undefined;
 }
 export function workTime(s: Game, h: Hand) {
+  if (workers[h.id].production) return productionTime(s, h);
   return (
     b.workerWork *
     (s.sites[h.base].id === household.station
@@ -39,7 +41,7 @@ export function workTime(s: Game, h: Hand) {
 export function source(s: Game, id: string, i: number) {
   const site = s.sites[i],
     r = workers[id];
-  if (!site || !r || !accepts(id, site.id)) return;
+  if (!site || !r || r.production || !accepts(id, site.id)) return;
   const candidates: Point[] = [];
   disk(site, b.search, (x, z) => {
     const p = { x, z };
@@ -73,9 +75,9 @@ export function hire(s: Game, id: string, base: number) {
   const cost = offer(s, id, base),
     target = source(s, id, base);
   if (
-    !target ||
-    roomAt(s, base) <= 0 ||
     !cost ||
+    (!target && !workers[id]?.production) ||
+    roomAt(s, base) <= 0 ||
     s.hands.length >= beds(s) ||
     !spend(s, cost)
   )
@@ -91,7 +93,8 @@ export function hire(s: Game, id: string, base: number) {
     rest: 0,
     work: 0,
     load: 0,
-    target,
+    ...(target ? { target } : {}),
+    ...(workers[id].production ? { recipe: workers[id].production } : {}),
   });
   return true;
 }
@@ -115,13 +118,17 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
   if (!s.hands.length) return;
   const limit = storageLimit(s);
   for (const h of s.hands) {
+    if (workers[h.id].production) {
+      process(s, h, dt, limit);
+      continue;
+    }
     if (h.rest > 0) {
       h.rest = Math.max(0, h.rest - dt);
       continue;
     }
     const id = workers[h.id].resource,
       home = s.sites[h.base];
-    const room = limit - s.stock[id];
+    const room = limit - (s.stock[id] ?? 0);
     if (room <= 0) {
       h.work = 0;
       continue;

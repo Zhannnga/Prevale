@@ -1,3 +1,4 @@
+import { industryRules, resources } from "./content";
 import { workers } from "./content";
 import { countries, district, esteem, frontierRules as rules } from "./regions";
 import { hash, key, point } from "./world";
@@ -61,7 +62,13 @@ export function regionalSurvey(
     return { id: district(s.seed, leaf) + "Risk", position: leaf };
   }
 }
-type Offer = { title: string; cost: Goods; hint: string; ready: boolean };
+type Offer = {
+  cargo?: Goods;
+  title: string;
+  cost: Goods;
+  hint: string;
+  ready: boolean;
+};
 export function offers(s: Game, id: string) {
   const choices: Record<string, Offer> = {};
   const b = s.bonds[id],
@@ -125,6 +132,33 @@ export function offers(s: Game, id: string) {
         " more goods delivered by workers."
       : visiting,
   };
+  if (c.deposit && c.industrialOrder && unlocked(s, industryRules.entry)) {
+    choices.materials = {
+      title:
+        "Import " + industryRules.tradeLot + " " + resources[c.deposit].label,
+      cargo: { [c.deposit]: industryRules.tradeLot },
+      cost: c.industrialOrder,
+      ready: market && open && !disrupted,
+      hint: disrupted
+        ? "Clear the local trail before importing."
+        : choices.trade.hint,
+    };
+  }
+  if (c.exportOrder && friendly && s.plans.includes("supplyGuild")) {
+    const order = c.exportOrder;
+    choices.export = {
+      title:
+        "Supply a guild order · " +
+        Object.entries(order.cargo)
+          .map(([r, n]) => n + " " + resources[r].label)
+          .join(", "),
+      ...order,
+      ready: market && open && !disrupted,
+      hint: disrupted
+        ? "Clear the local trail before exporting."
+        : choices.trade.hint,
+    };
+  }
   if (!b.hosted)
     choices.host = {
       title: "Share a feast" + earn,
@@ -214,8 +248,8 @@ export function deal(s: Game, id: string, action: string) {
   } else {
     if (action === "host") b.hosted = true;
     if (action === "aid") b.helped = true;
-    if (action === "trade") {
-      for (const [r, n] of Object.entries(countries[id].cargo))
+    if (action === "trade" || o.cargo) {
+      for (const [r, n] of Object.entries(o.cargo ?? countries[id].cargo))
         add(s.stock, r, n);
       b.order = s.expeditions;
       b.delivered = s.deliveries;
