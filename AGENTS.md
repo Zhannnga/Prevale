@@ -22,3 +22,7 @@ Read INTERNAL_DESIGN.md alongside GAME_DESIGN.md before gameplay work. Maintain 
 - Trace each change from discovery and readiness through payment, use, feedback, recovery and lasting value. Consider alternative routes, difficulty, geographic fit, rarity, opportunity costs, exploits and softlocks wherever relevant. Avoid adding subsystems without a meaningful decision.
 - Put content and tuning in registries, including src/frontier.ts. Keep stable simulation rules and a single source of truth for journal, interface and action checks. Protect hidden content, earned progress and procedural consistency.
 - Verify interacting systems on multiple seeds and investment paths, including poor preparation, scarce resources and save/resume. Distinguish automated balance evidence from human playtesting.
+
+## Milestone delivery
+
+After completing and testing every development milestone, commit all relevant changes and push them to the current GitHub development branch. Include the latest commit hash in the completion report. Review staged files before committing and always exclude local saves, credentials and secrets. Keep completion reports spoiler-free.
