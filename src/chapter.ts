@@ -32,17 +32,19 @@ export const projects: Registry<Project> = {
     progress: "variety",
     target: 5,
     price: { wood: 18, food: 10 },
-    effect: "Resting trees and bushes recover 25% faster.",
+    effect:
+      "Let the land rest between harvests. Trees and fruit bushes grow back 25% faster.",
   },
   ferry: {
     grants: { bridge: 1 },
     name: "River works",
     needs: ["shed"],
-    task: "Equip improved gathering tools in different trades",
+    task: "Upgrade two different kinds of gathering tool",
     progress: "craft",
     target: 2,
     price: { stone: 38, wood: 48 },
-    effect: "Use Build at the shore to cross surveyed water.",
+    effect:
+      "Stand at the water’s edge and choose Footbridge in Build. Cross surveyed water one span at a time.",
   },
   relay: {
     grants: { relay: 1 },
@@ -52,7 +54,8 @@ export const projects: Registry<Project> = {
     progress: "skills",
     target: 2,
     price: { food: 42, wood: 36 },
-    effect: "Send a loaded pack to storage from the field for food.",
+    effect:
+      "Far from home with a heavy pack? Choose Send pack to pay in food and send everything to storage.",
   },
   trail: {
     grants: { travel: 1, surveyPace: 0.15 },
@@ -63,7 +66,7 @@ export const projects: Registry<Project> = {
     target: 4,
     price: { wood: 70, food: 55 },
     effect:
-      "Expeditions travel 15% faster. Restored sites also support return journeys.",
+      "Your explorer travels 15% faster. Once they return, empty your pack and pay food in the journal to travel between home and a post.",
   },
   quarters: {
     grants: { rooms: 1 },
@@ -74,7 +77,8 @@ export const projects: Registry<Project> = {
     progress: "crew",
     target: 1,
     price: { wood: 72, food: 35 },
-    effect: "Make room for one more worker at home.",
+    effect:
+      "A spare bed lets you hire one more worker wherever there’s a free workstation.",
   },
   fair: {
     grants: { market: 1 },
@@ -86,17 +90,18 @@ export const projects: Registry<Project> = {
     target: 48,
     price: { wood: 98, stone: 52, food: 45 },
     effect:
-      "Exchange surplus goods at home. Worker deliveries support each trade.",
+      "Trade spare goods for what you need in the journal at home. Every 24 goods your workers deliver earn one trade.",
   },
   guild: {
     name: "Master builders",
     needs: ["hall+"],
     expeditions: 2,
-    task: "Resolve frontier sites",
+    task: "Visit surveyed sites and choose what to do there",
     progress: "resolve",
     target: 4,
     price: { wood: 190, stone: 140, food: 110 },
-    effect: "Unlock a new workplace with accommodation.",
+    effect:
+      "Your builders can now put up a workplace with a bed for a worker. Find it in Build.",
   },
   festival: {
     grants: { load: 2 },
@@ -106,7 +111,8 @@ export const projects: Registry<Project> = {
     progress: "trade",
     target: 5,
     price: { food: 160, wood: 110, stone: 65 },
-    effect: "Workers bring two more goods per trip.",
+    effect:
+      "After the fair, each worker can carry two extra goods on every trip.",
   },
   roads: {
     name: "Road council",
@@ -117,7 +123,8 @@ export const projects: Registry<Project> = {
     needs: ["trail"],
     minimum: { records: 3 },
     price: { stone: 180, wood: 200, food: 165 },
-    effect: "Travel directly between posts without going home.",
+    effect:
+      "Skip the trip home. Once your explorer returns, travel straight from post to post with an empty pack.",
     grants: { roads: 1 },
   },
   charter: {
@@ -133,7 +140,7 @@ export const projects: Registry<Project> = {
     target: 2,
     price: { wood: 240, food: 190, stone: 210 },
     effect:
-      "Establish the township. Every workplace gains one station and one room.",
+      "Your settlement becomes a town. Each workplace gains a bed and a workstation, including those you build later.",
   },
 };
 export const field = {

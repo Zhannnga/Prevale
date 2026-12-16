@@ -226,7 +226,13 @@ export class Batch {
       w = shed ? 1.5 : 2.3,
       d = shed ? 1.32 : 1.86,
       h = (shed ? 0.97 : hall ? 1.98 : 1.46) + (level - 1) * 0.38;
-    const roof = hall || level > 1 ? blue : red;
+    const roof = model === "inn" ? 0x2e8272 : hall || level > 1 ? blue : red;
+    if (model === "inn") {
+      this.box(brown, 0.82, 1.22, 1.22, 0.09, 0.66, 0.09);
+      this.box(0xe7a342, 0.82, 0.98, 1.25, 0.52, 0.4, 0.11);
+      this.box(cream, 0.82, 0.99, 1.32, 0.19, 0.21, 0.03);
+      this.box(slate, -0.82, h + 0.32, -0.4, 0.38, 1.36, 0.38);
+    }
     this.box(slate, 0, 0.17, 0, w + 0.15, 0.34, d + 0.15);
     this.box(shed ? 0xc38447 : cream, 0, h / 2 + 0.12, 0, w, h - 0.18, d);
     for (const a of [-1, 1]) {

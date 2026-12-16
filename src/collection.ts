@@ -1,4 +1,4 @@
-import { atHome } from "./settlement";
+import { atHome, atInn } from "./settlement";
 import { companions, frontier, techniques } from "./frontier";
 import {
   available,
@@ -64,7 +64,7 @@ export function collection(s: Game, entry: Entry) {
         t.kind === "place"
           ? " Choose clear ground beside you. " +
             allowance(s, key) +
-            " placements left."
+            " left to place."
           : !active
             ? " Wait for the explorer to return."
             : "";
@@ -83,14 +83,18 @@ export function collection(s: Game, entry: Entry) {
     const hosted = contract(s, id, true);
     if (hosted) {
       html += entry(
-        "Host at the farmhouse",
+        "Recruit with a feast",
         hosted.task +
           " · " +
           hosted.progress +
           "/" +
           hosted.target +
-          ". Offer a welcome feast instead of the usual fee." +
-          (atHome(s) ? "" : " Return home to host."),
+          ". A feast at the farmhouse covers the recruitment fee." +
+          (atHome(s) || atInn(s)
+            ? ""
+            : s.sites.some((t) => t.id === "inn")
+              ? " Visit home or an inn to host."
+              : " Return home to host."),
         hosted.price,
         hosted.ready ? "host:" + id : "",
         "Host and recruit",
@@ -102,18 +106,19 @@ export function collection(s: Game, entry: Entry) {
       const ready = canAppoint(s, id);
       const supported = supportsOffice(s, id);
       const details = !m.developed
-        ? "Develop this companion to advise the settlement."
+        ? (supported ? seat.effect + " " : "") +
+          "Finish their training and earn their trust to appoint them as adviser."
         : !supported
           ? seat.hint
           : seat.effect +
             (active
               ? ""
-              : " Appoint one adviser at home while the explorer is idle." +
+              : " Choose one adviser at home between expeditions." +
                 (s.adviser
                   ? " Replaces " + companions[s.adviser].name + "."
                   : ""));
       html += entry(
-        active ? "Serving as adviser" : "Trust",
+        active ? "Serving as adviser" : "Earn their trust",
         seat.task +
           " · " +
           (m.service ?? 0) +
@@ -128,10 +133,10 @@ export function collection(s: Game, entry: Entry) {
     }
     if (offer) {
       const practice = offer.practice
-        ? " · Field uses " + m.uses + "/" + offer.practice
+        ? "<br>" + c.practiceTask + " · " + m.uses + "/" + offer.practice
         : "";
       html += entry(
-        m.recruited ? "Development" : "Terms of service",
+        m.recruited ? "Development" : "Or pay the hiring fee",
         offer.task +
           " · " +
           offer.progress +

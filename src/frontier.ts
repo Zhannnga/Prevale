@@ -17,6 +17,7 @@ type Companion = {
   trim: number;
   hair: number;
   dress: "brim" | "wreath" | "hood";
+  practiceTask: string;
   join: Contract;
   hospitality: Contract;
   counsel: {
@@ -32,6 +33,7 @@ type Companion = {
 };
 export const companions: Registry<Companion> = {
   linn: {
+    practiceTask: "Lead expeditions onto land with Linn",
     name: "Linn · Chart keeper",
     hospitality: {
       task: "Complete settlement projects",
@@ -42,21 +44,21 @@ export const companions: Registry<Companion> = {
     counsel: {
       service: "investigate",
       needs: { minimum: { surveyKit: 1 } },
-      hint: "Improve the explorer’s equipment to make use of this advice.",
-      task: "Resolve sites found on guided expeditions",
+      hint: "Get the survey kit in Workers before appointing Linn.",
+      task: "Visit sites marked Guided in the journal and choose what to do there",
       target: 2,
       policy: "maps",
       effect:
-        "With the survey kit, ordinary expeditions find a site whenever they uncover clear ground.",
+        "With Linn as adviser, even ordinary expeditions find a site whenever they uncover clear ground.",
     },
     story:
-      "I’ve followed these ridges since I was a child. Give me a bearing and I can lead your explorer farther in that direction.",
+      "“I grew up walking these ridges. Pick a spot along the fog and I’ll guide your explorer farther into the wilds.”",
     coat: 0x315890,
     trim: 0xeeb446,
     hair: 0x632b1f,
     dress: "brim",
     join: {
-      task: "Resolve surveyed sites",
+      task: "Visit surveyed sites and choose what to do there",
       metric: "resolve",
       target: 4,
       price: { food: 64, wood: 60, stone: 30 },
@@ -67,13 +69,15 @@ export const companions: Registry<Companion> = {
       metric: "survey",
       target: 14,
       price: { wood: 110, food: 95, stone: 52 },
-      effect: "Search a wider patch for a site on every suitable survey.",
+      effect:
+        "Linn learns to search a wider area and find a site wherever there’s clear new ground.",
     },
   },
   oswin: {
+    practiceTask: "Plant fruit with Oswin",
     name: "Oswin · Groundskeeper",
     hospitality: {
-      task: "Work different gathering sites",
+      task: "Gather from different trees, bushes or outcrops",
       metric: "variety",
       target: 9,
       price: { food: 130, wood: 54, stone: 24 },
@@ -84,16 +88,16 @@ export const companions: Registry<Companion> = {
       target: 32,
       policy: "nurseries",
       effect:
-        "Planted and restored fruit and timber plots recover twice as fast.",
+        "With Oswin as adviser, fruit and timber grow back twice as fast on plots you plant or restore.",
     },
     story:
-      "The roots held when the bank gave way. I saved a few cuttings for land we can tend together.",
+      "“I saved a few cuttings from the flood. Give me a patch of ground near your workers and I’ll grow fruit for them to gather.”",
     coat: 0x32754b,
     trim: 0xd86e36,
     hair: 0xe3d4ae,
     dress: "wreath",
     join: {
-      task: "Equip improved tools in different trades",
+      task: "Upgrade two different kinds of gathering tool",
       metric: "craft",
       target: 2,
       price: { wood: 65, stone: 55, food: 82 },
@@ -104,10 +108,12 @@ export const companions: Registry<Companion> = {
       metric: "improvements",
       target: 2,
       price: { food: 105, wood: 125, stone: 85 },
-      effect: "Raise renewable timber plots as well as fruit.",
+      effect:
+        "Oswin learns to grow timber and can tend six plots in all, up from three.",
     },
   },
   bren: {
+    practiceTask: "Build posts with Bren",
     name: "Bren · Road warden",
     hospitality: {
       task: "Establish field posts",
@@ -118,15 +124,15 @@ export const companions: Registry<Companion> = {
     counsel: {
       service: "deliver",
       needs: { needs: ["fair"] },
-      hint: "Continue developing local trade.",
-      task: "Deliver goods by hand to posts",
+      hint: "Open a market at home before appointing Bren.",
+      task: "Carry goods to a post and walk up to unload",
       target: 24,
       policy: "caravans",
       effect:
-        "Use the market from posts. Each exchange returns four extra goods.",
+        "With Bren as adviser, you can trade at any post. Every trade gives you four extra goods, even at home.",
     },
     story:
-      "I used to keep the passes open. With steady deliveries we could run a string of shelters all the way to the hills.",
+      "“I used to keep the passes open. I’ll build posts along your routes so you can unload miles from home.”",
     coat: 0x993d32,
     trim: 0x93bdc8,
     hair: 0x432f26,
@@ -143,7 +149,8 @@ export const companions: Registry<Companion> = {
       metric: "crew",
       target: 2,
       price: { stone: 155, wood: 130, food: 125 },
-      effect: "Guide the party home from the field without a post.",
+      effect:
+        "Bren learns to take you straight home from anywhere, even far from a post.",
     },
   },
 };
@@ -165,7 +172,7 @@ export const techniques: Registry<Technique> = {
     extra: 2,
     name: "Trace a ridge",
     description:
-      "Order a narrow expedition straight into the chosen frontier. Water cuts the trail short.",
+      "Pick a foggy tile at the map’s edge. Linn leads your explorer straight ahead for up to two extra tiles. Water stops the party.",
     cost: { food: 20, wood: 10 },
   },
   search: {
@@ -176,7 +183,7 @@ export const techniques: Registry<Technique> = {
     search: true,
     name: "Search the surrounds",
     description:
-      "Order a broad expedition. Find a site if there is clear new ground.",
+      "Linn searches the surrounding land, mapping up to three extra tiles. Any clear new ground guarantees a find.",
     cost: { food: 30, wood: 16, stone: 4 },
   },
   fruit: {
@@ -184,7 +191,8 @@ export const techniques: Registry<Technique> = {
     kind: "place",
     plant: "food",
     name: "Plant fruit",
-    description: "Grow a renewable food source for you or nearby workers.",
+    description:
+      "Plant a fruit bush. You and nearby workers can pick it again once it grows back.",
     cost: { wood: 32, stone: 22, food: 12 },
   },
   coppice: {
@@ -193,7 +201,8 @@ export const techniques: Registry<Technique> = {
     kind: "place",
     plant: "wood",
     name: "Plant coppice",
-    description: "Establish a renewable timber source.",
+    description:
+      "Plant trees for timber. Cut them down and fresh shoots will grow back.",
     cost: { stone: 36, food: 38 },
   },
   wayhouse: {
@@ -201,7 +210,7 @@ export const techniques: Registry<Technique> = {
     kind: "place",
     name: "Raise a wayhouse",
     description:
-      "Build a field drop-off for supplies. Connect it to the post roads once established.",
+      "Build a post. Walk up to it to send everything in your pack to storage.",
     cost: { wood: 68, stone: 45, food: 20 },
   },
   escort: {
@@ -209,7 +218,8 @@ export const techniques: Registry<Technique> = {
     advanced: true,
     kind: "return",
     name: "Guide home",
-    description: "Return home with an empty pack while the explorer is idle.",
+    description:
+      "Bren takes you straight home. Empty your pack first and wait for your explorer to return.",
     cost: { food: 16, wood: 5 },
   },
 };

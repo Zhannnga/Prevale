@@ -1,3 +1,4 @@
+import { buildingRules, extraStorage, pathSpeed } from "./architecture";
 import {
   balance as b,
   buildings,
@@ -102,13 +103,13 @@ export function train(s: Game, i: number) {
 }
 const routes = new WeakMap<
   Hand,
-  { sites: number; path: Point[]; returning: boolean }
+  { frames: Game["frames"]; sites: number; path: Point[]; returning: boolean }
 >();
 const retry = new WeakMap<Hand, number>();
 export const storageLimit = (s: Game) =>
   s.sites.reduce(
     (sum, t) => sum + (buildings[t.id].storage?.[t.level - 1] ?? 0),
-    b.workerStorage + development(s).storage,
+    extraStorage(s) + b.workerStorage + development(s).storage,
   );
 export function automate(s: Game, dt: number, changed = new Set<string>()) {
   if (!s.hands.length) return;
@@ -147,7 +148,12 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
     }
     const full = h.load >= Math.min(room, loadLimit(h, s)) || !h.target;
     let plan = routes.get(h);
-    if (!plan || plan.sites !== s.sites.length || plan.returning !== full) {
+    if (
+      !plan ||
+      plan.frames !== s.frames ||
+      plan.sites !== s.sites.length ||
+      plan.returning !== full
+    ) {
       const path = route(
         s,
         h,
@@ -161,17 +167,28 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
         delete h.target;
         continue;
       }
-      plan = { sites: s.sites.length, path, returning: full };
+      plan = { frames: s.frames, sites: s.sites.length, path, returning: full };
       routes.set(h, plan);
     }
-    if (follow(h, plan.path, dt * b.workerSpeed * (1 + bonus(s, "pace"))))
+    if (
+      follow(
+        h,
+        plan.path,
+        dt * b.workerSpeed * (1 + bonus(s, "pace") + pathSpeed(s, h)),
+      )
+    )
       continue;
     if (full) {
       const delivered = Math.min(room, h.load);
       add(s.stock, id, delivered);
       s.deliveries += delivered;
       h.load -= delivered;
-      h.rest = b.workerRest;
+      const served = s.sites.some(
+        (t) =>
+          t.id === "inn" &&
+          distance(home, t) <= buildingRules.innRadius[t.level - 1],
+      );
+      h.rest = b.workerRest * (served ? buildingRules.innRest : 1);
       const next = source(s, h.id, h.base);
       if (next) h.target = next;
       else delete h.target;

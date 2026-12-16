@@ -7,6 +7,7 @@ import { distance, point } from "./world";
 import {
   progress,
   marketAccess,
+  inReach,
   tradeYield,
   surveyedSides,
   siteChoice,
@@ -136,7 +137,7 @@ export function journal(
     ([a], [b]) => distance(s.hero, point(a)) - distance(s.hero, point(b)),
   )) {
     const find = landmarks[id],
-      near = distance(s.hero, point(key)) <= field.reach;
+      near = inReach(s, point(key));
     const changed =
       !fresh.has("site:" + key) &&
       Object.keys(find.choices).some((action) =>

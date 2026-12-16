@@ -1,3 +1,4 @@
+import { crosses } from "./architecture";
 import { landmarks } from "./chapter";
 import { buildings, Point } from "./content";
 import { Game } from "./state";
@@ -33,6 +34,7 @@ export function route(
 ): Point[] | undefined {
   if (!s.seen.has(key(end))) return;
   const clear = (a: Point, b: Point) => {
+    if (crosses(s, a, b)) return false;
     // Check every tile interval, including short crossings near a fog corner.
     const cuts = [0, 1];
     for (const axis of ["x", "z"] as const) {
@@ -67,12 +69,12 @@ export function route(
   };
   const finish = (p: Point) => {
     const d = distance(p, end);
-    if (d <= reach) return [];
+    if (d <= reach) return crosses(s, p, end) ? undefined : [];
     const q = {
       x: end.x + ((p.x - end.x) * reach) / d,
       z: end.z + ((p.z - end.z) * reach) / d,
     };
-    if (clear(p, q)) return [q];
+    if (clear(p, q) && !crosses(s, q, end)) return [q];
   };
   if (distance(start, end) > limit) return;
   const direct = finish(start);

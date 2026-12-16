@@ -1,13 +1,12 @@
 import { companions, frontier, techniques } from "./frontier";
 import { trusted } from "./relations";
-import { field } from "./chapter";
 import { unlocked } from "./progression";
 import { metrics } from "./development";
 import { amount, spend } from "./economy";
 import { resource } from "./ecology";
 import { open } from "./navigation";
-import { landing, atHome } from "./settlement";
-import { key, point, distance, tile } from "./world";
+import { landing, atHome, atInn, inReach } from "./settlement";
+import { key, point, tile } from "./world";
 import type { Point } from "./content";
 import type { Game } from "./state";
 
@@ -37,7 +36,7 @@ export function contract(s: Game, id: string, host = false) {
     ready:
       progress >= step.target &&
       member.uses >= practice &&
-      (!host || atHome(s)),
+      (!host || atHome(s) || atInn(s)),
   };
 }
 export function enlist(s: Game, id: string, action: string) {
@@ -90,8 +89,9 @@ export function placeWork(s: Game, id: string, p: Point) {
   const k = key(p),
     q = point(k);
   if (
+    s.frames[k] ||
     !open(s, q) ||
-    distance(s.hero, q) > field.reach ||
+    !inReach(s, q) ||
     tile(s.seed, q.x, q.z).water ||
     resource(s, q) ||
     s.finds[k] ||
@@ -106,7 +106,7 @@ export function placeWork(s: Game, id: string, p: Point) {
 }
 export function escort(s: Game, id: string) {
   const t = available(s, id);
-  if (t?.kind !== "return" || s.trip || amount(s.bag) || atHome(s))
+  if (s.storey || t?.kind !== "return" || s.trip || amount(s.bag) || atHome(s))
     return false;
   const p = landing(s);
   if (!p || !spend(s, t.cost)) return false;

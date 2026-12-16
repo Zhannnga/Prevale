@@ -1,4 +1,5 @@
 import type { InstancedMesh } from "three";
+import { assemble, brush } from "../src/assembly";
 import { amount } from "../src/economy";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +9,7 @@ import { build, improve } from "../src/construction";
 import {
   balance,
   equipment,
+  parts,
   lines,
   buildings,
   workers,
@@ -30,7 +32,12 @@ import { decode } from "../src/persistence";
 import { drawer } from "../src/ui";
 
 const idle = { x: 0, z: 0 };
-function play(seed: number, plan: string[], mistakes: boolean) {
+function play(
+  seed: number,
+  plan: string[],
+  mistakes: boolean,
+  decorate = false,
+) {
   const s = create(seed),
     sim = new Simulation(s);
   let time = 0,
@@ -96,6 +103,23 @@ function play(seed: number, plan: string[], mistakes: boolean) {
             : buy(s, id),
       id,
     );
+    if (decorate && id === "shed") {
+      // Spend earned stock, including a change of mind and partial salvage.
+      for (const [part, x] of [
+        ["foundation", 1],
+        ["wall", 1],
+        ["window", 1],
+        ["roof", 1],
+        ["chest", 1],
+        ["path", 0],
+      ] as const) {
+        afford(parts[part].cost);
+        assert.equal(
+          assemble(s, { ...brush(), id: part, turn: 1 }, { x, z: 2 }),
+          "",
+        );
+      }
+    }
     if (!first) {
       first = time;
       const competing = Object.values(lines).filter((line) =>
@@ -156,6 +180,20 @@ test("equipment, infrastructure and mixed spending remain viable", () => {
         r.hire < 5400 &&
         r.waiting / r.hire < 0.12,
     );
+  }
+});
+test("optional building leaves the same recruitment route viable on earned stock", () => {
+  const plan = ["basket", "broadAxe", "shed", "home", "hall"];
+  for (const seed of [12, 52, 99]) {
+    const baseline = play(seed, plan, false),
+      extra = play(seed, plan, false, true);
+    console.log(
+      "Construction spending, minutes to hire before and after",
+      seed,
+      Math.round(baseline.hire / 60),
+      Math.round(extra.hire / 60),
+    );
+    assert(extra.hire < baseline.hire + 600);
   }
 });
 function funded() {

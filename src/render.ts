@@ -1,4 +1,7 @@
 import { companions } from "./frontier";
+import { drawFrame, piece } from "./carpentry";
+import { buildingRules, deck, parts } from "./architecture";
+import { type Brush, slotOf } from "./assembly";
 import { landmarks } from "./chapter";
 import * as T from "three";
 import { tier } from "./progression";
@@ -40,6 +43,44 @@ export class View {
   figures: T.Group[] = [];
   village = new T.Group();
   preview = new T.Group();
+  edit?: Brush;
+  cut = 2;
+  roofs = true;
+
+  private ghostKey = "";
+  partGhost(p: Point, b: Brush, ok: boolean) {
+    const k = key(p),
+      f = this.sim?.s.frames[k];
+    const old = f?.[slotOf(b.id, b.level, b.turn)];
+    const signature = [
+      k,
+      b.id,
+      b.turn,
+      b.level,
+      b.remove,
+      ok,
+      old?.id,
+      old?.turn,
+    ].join("/");
+    if (signature === this.ghostKey) return;
+    this.ghost();
+    this.ghostKey = signature;
+    if (!b.remove && old?.id === b.id && old.turn === b.turn) return;
+    const batch = new Batch(Math.round(p.x), Math.round(p.z));
+    const color = ok ? (b.remove ? 0xffa120 : 0x76ffad) : 0xff5850;
+    batch.box(color, 0, b.level * buildingRules.height + 0.16, 0, 1, 0.028, 1);
+    if (!b.remove || old)
+      piece(
+        batch,
+        b.remove ? old!.id : b.id,
+        b.remove ? old!.turn : b.turn,
+        b.level,
+        color,
+      );
+    this.preview = batch.finish();
+    this.preview.position.y = 0.022;
+    this.scene.add(this.preview);
+  }
   sails = blades();
   ring = new T.Mesh(
     new T.RingGeometry(0.67, 0.72, 32),
@@ -140,6 +181,8 @@ export class View {
     this.gain.hidden = true;
     this.burst = -Infinity;
     this.sim = sim;
+    this.edit = undefined;
+    this.ghostKey = "";
     this.seen = -1;
     this.center = sim ? { ...sim.s.hero } : { x: -3, z: 1.5 };
     this.zoom = sim ? 13 : 12;
@@ -227,6 +270,10 @@ export class View {
         const road = !s && (z === 2 || (x === 1 && z < 2 && z > -6));
         batch.box(0xb38951, 0, -0.39, 0, 1, 0.5, 1);
         batch.box(road ? 0xecc47a : color, 0, -0.085, 0, 1.001, 0.17, 1.001);
+        if (s?.frames[id]) {
+          drawFrame(batch, s.frames[id], this.cut, this.roofs);
+          continue;
+        }
         if (s && (s.finds[id] || s.posts.includes(id))) {
           batch.selectable = true;
           const find = landmarks[s.finds[id]];
@@ -343,7 +390,7 @@ export class View {
       new T.Vector2((x * 2) / innerWidth - 1, 1 - (y * 2) / innerHeight),
       this.camera,
     );
-    if (objects) {
+    if (objects && !this.sim?.s.storey && !this.edit) {
       const hit = ray.intersectObjects(
         [this.village, ...this.chunks.values()],
         true,
@@ -351,11 +398,15 @@ export class View {
       const p = hit?.object.userData.hits?.[hit.instanceId!];
       if (p) return p;
     }
+    ground.constant = -(
+      (this.edit?.level ?? this.sim?.s.storey ?? 0) * buildingRules.height
+    );
     const v = ray.ray.intersectPlane(ground, new T.Vector3())!;
     return { x: v.x, z: v.z };
   }
   ghost(id?: string, p?: Point) {
     dispose(this.preview);
+    this.ghostKey = "";
     if (!id || !p || !this.sim) return;
     const batch = new Batch(p.x, p.z);
     batch.box(
@@ -377,6 +428,18 @@ export class View {
       aspect = innerWidth / innerHeight;
     const h = s ? this.zoom : Math.max(11, 14 / aspect),
       w = h * aspect;
+    const here = s?.frames[key(s.hero)];
+    const indoor = !!here && (deck(here) || !!here["0roof"]);
+    const cut = this.edit?.level ?? (indoor ? s!.storey : 2);
+    const roofs =
+      cut === 2 || !!(this.edit && parts[this.edit.id].slot === "roof");
+    if (this.cut !== cut || this.roofs !== roofs) {
+      this.cut = cut;
+      this.roofs = roofs;
+      if (this.sim)
+        for (const k of Object.keys(this.sim.s.frames)) this.sim.changed.add(k);
+    }
+    const lift = (s?.storey ?? 0) * buildingRules.height;
     const cam = this.camera;
     Object.assign(cam, {
       left: -w / 2,
@@ -386,9 +449,13 @@ export class View {
     });
     const scale = s ? Math.max(1, h / 48) : 1;
     cam.far = 160 * scale;
-    cam.position.set(x + 14 * scale, (s ? 31 : 21) * scale, z + 28 * scale);
+    cam.position.set(
+      x + 14 * scale,
+      lift + (s ? 31 : 21) * scale,
+      z + 28 * scale,
+    );
     this.renderer.shadowMap.enabled = this.quality && h <= 36;
-    cam.lookAt(x, 0, z);
+    cam.lookAt(x, lift, z);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
     this.sun.position.set(x - 11, 21, z + 9);
@@ -524,7 +591,7 @@ export class View {
     if (s) {
       this.marker.position.set(
         s.hero.x,
-        1.32 + 0.045 * Math.sin(time * 3),
+        lift + 1.45 + 0.045 * Math.sin(time * 3),
         s.hero.z,
       );
       const size = Math.max(1, h / 28);
@@ -569,7 +636,9 @@ export class View {
         const work = i ? s.hands[i - 1].work : contact ? 1 : this.sim!.phase;
         g.position.set(
           p.x,
-          moving ? Math.abs(Math.sin(time * 10)) * 0.11 : 0,
+          (i ? 0 : s.storey * buildingRules.height) +
+            (s.frames[key(p)]?.["0base"]?.id === "foundation" ? 0.14 : 0) +
+            (moving ? Math.abs(Math.sin(time * 10)) * 0.11 : 0),
           p.z,
         );
 

@@ -1,3 +1,4 @@
+import { deck, stairsAt, crosses, upperRoute, pathSpeed } from "./architecture";
 import { balance as b, harvest, buildings, Point } from "./content";
 import { route, follow, open } from "./navigation";
 import { disk, key, point, distance, tile } from "./world";
@@ -52,7 +53,22 @@ export class Simulation {
     this.target = undefined;
     this.work = 0;
   }
+  climb() {
+    if (!stairsAt(this.s)) return false;
+    this.stop();
+    this.s.storey = 1 - this.s.storey;
+    Object.assign(this.s.hero, point(key(this.s.hero)));
+    return true;
+  }
   select(p: Point) {
+    if (this.s.storey) {
+      this.stop();
+      const path = upperRoute(this.s, this.s.hero, p);
+      if (path) this.path = path;
+      else
+        this.feedback("Stay on the upper floor · Space at stairs to descend");
+      return;
+    }
     if (this.target && key(this.target) === key(p)) return this.strike();
     this.stop();
     const s = this.s,
@@ -74,13 +90,14 @@ export class Simulation {
     }
   }
   nearest() {
+    if (this.s.storey) return;
     if (this.target) return this.strike();
     const p = this.s.hero;
     let best = b.reach;
     disk(p, b.reach, (x, z) => {
       const q = { x, z },
         d = distance(q, p);
-      if (d <= best && quantity(this.s, q)) {
+      if (d <= best && !crosses(this.s, p, q) && quantity(this.s, q)) {
         this.select(q);
         best = d;
       }
@@ -97,7 +114,10 @@ export class Simulation {
     const step =
       dt *
       b.speed *
-      (1 + bonus(s, "pace") + Math.min(b.maxStride, bonus(s, "stride")));
+      (1 +
+        (s.storey ? 0 : pathSpeed(s, h)) +
+        bonus(s, "pace") +
+        Math.min(b.maxStride, bonus(s, "stride")));
     this.moving = false;
     let frontier = false;
     if (manual) {
@@ -109,11 +129,26 @@ export class Simulation {
           frontier = true;
           continue;
         }
-        if (!open(s, p)) continue;
+        if (
+          !open(s, p) ||
+          crosses(s, h, p, s.storey) ||
+          (s.storey && !deck(s.frames[key(p)]))
+        )
+          continue;
         if (h[axis] !== p[axis]) this.moving = true;
         h[axis] = p[axis];
       }
-    } else this.moving = follow(h, this.path, step);
+    } else if (this.path.length && crosses(s, h, this.path[0], s.storey))
+      this.stop();
+    else this.moving = follow(h, this.path, step);
+    if (s.storey) return;
+    if (
+      this.target &&
+      distance(h, this.target) <= b.reach &&
+      !this.path.length &&
+      crosses(s, h, this.target)
+    )
+      this.stop();
 
     if (frontier && !this.blocked) this.feedback("Edge of surveyed land");
     this.blocked = frontier;
@@ -125,10 +160,11 @@ export class Simulation {
           const def = buildings[t.id],
             u = def.upgrade;
           return (
+            !crosses(s, h, t) &&
             distance(h, t) <=
-            def.radius +
-              b.deposit +
-              (t.level > 1 && u.effect === "range" ? u.value : 0)
+              def.radius +
+                b.deposit +
+                (t.level > 1 && u.effect === "range" ? u.value : 0)
           );
         }))
     ) {

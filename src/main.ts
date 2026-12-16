@@ -1,4 +1,7 @@
 import "./style.css";
+import { assemble, brush } from "./assembly";
+import { parts, stairsAt } from "./architecture";
+import { palette, inspect } from "./palette";
 import { appoint, available, enlist, escort, placeWork } from "./company";
 import {
   approachFind,
@@ -137,6 +140,17 @@ function update() {
   }
   const book = main.querySelector('[data-id="book"]');
   if (book) book.textContent = updates ? "Journal •" : "Journal";
+  if (view.edit) return;
+  if (!placing && !ordering && !crossing && !method && stairsAt(s)) {
+    hint.textContent = s.storey
+      ? "Space · Go downstairs"
+      : "Space · Go upstairs";
+    return;
+  }
+  if (s.storey) {
+    hint.textContent = "Upper floor · Return to the stairs and press Space";
+    return;
+  }
   hint.textContent = crossing
     ? "Click surveyed water next to you · Esc to cancel"
     : method && !ordering
@@ -169,7 +183,30 @@ function update() {
                     ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Pinch or +/− to zoom"
                     : "E · Gather nearby    ｜    Journal · Progress    ｜    Esc · Pause";
 }
+let previewAt = -Infinity,
+  previewCell = "";
+function tool(action: string, id = "") {
+  if (!sim || !view.edit) return;
+  const b = view.edit;
+  if (action === "turn") b.turn = (b.turn + 1) % 4;
+  if (action === "strip") b.remove = !b.remove;
+  if (action === "part" && Object.hasOwn(parts, id)) b.id = id;
+  if (action === "layer") {
+    b.level = 1 - b.level;
+    if (b.level ? parts[b.id].ground : parts[b.id].upper)
+      b.id = b.level ? "floor" : "foundation";
+  }
+  previewCell = "";
+  const panel = main.querySelector(".kit");
+  const html = palette(sim.s, b);
+  if (panel) {
+    const y = panel.scrollTop;
+    panel.outerHTML = html;
+    main.querySelector(".kit")!.scrollTop = y;
+  } else main.insertAdjacentHTML("beforeend", html);
+}
 function show(name = "") {
+  view.edit = undefined;
   visiting = "";
   crossing = false;
   method = "";
@@ -184,6 +221,7 @@ function show(name = "") {
   dirty = true;
 }
 function pause() {
+  view.edit = undefined;
   visiting = "";
   crossing = false;
   method = "";
@@ -218,6 +256,21 @@ const input = new Input(
   () => !!sim && !paused,
   (p) => {
     const s = sim!.s;
+    if (view.edit) {
+      const reason = assemble(s, view.edit, p);
+      if (reason) return notify(reason);
+      sim!.stop();
+      sim!.changed.add(key(p));
+      previewCell = "";
+      save();
+      update();
+      return;
+    }
+    if (s.storey) {
+      show();
+      sim!.select(p);
+      return;
+    }
     if (ordering) {
       if (!send(s, p, method))
         return notify("Check supplies and choose fog beside reachable land");
@@ -271,6 +324,7 @@ const input = new Input(
     if (k === "escape") {
       if (
         paused ||
+        view.edit ||
         page ||
         placing ||
         ordering ||
@@ -282,13 +336,31 @@ const input = new Input(
       else pause();
     }
     if (paused) return;
+    if (view.edit) {
+      if (k === "r") tool("turn");
+      if (k === "q") tool("layer");
+      if (k === "x") tool("strip");
+      if (k !== "f") return;
+    }
+    if (
+      k === " " &&
+      !placing &&
+      !ordering &&
+      !method &&
+      !crossing &&
+      sim.climb()
+    ) {
+      show();
+      save();
+      return;
+    }
     if (k === "f") input.follow = true;
     if (k === "e") {
       visiting = "";
       sim.nearest();
     }
   },
-  () => !placing && !ordering && !crossing && !method,
+  () => !view.edit && !placing && !ordering && !crossing && !method,
 );
 function visit(id: string) {
   if (!sim) return;
@@ -419,6 +491,11 @@ main.onclick = (e) => {
     notify(id !== "develop" ? "Companion recruited" : "Development complete");
     return;
   }
+  if (
+    s.storey &&
+    ["visit", "cross", "order", "place", "technique"].includes(id)
+  )
+    return notify("Go downstairs first");
   if (id === "technique") {
     const t = available(s, arg);
     if (!t) return;
@@ -438,6 +515,15 @@ main.onclick = (e) => {
     update();
     return;
   }
+  if (id === "custom") {
+    if (s.storey) return notify("Go downstairs before building");
+    show();
+    sim.stop();
+    view.edit = brush();
+    tool("open");
+    return;
+  }
+  if (["turn", "layer", "part", "strip"].includes(id)) return tool(id, arg);
   if (id === "visit") return visit(arg);
   if (id === "cross") {
     show();
@@ -561,6 +647,29 @@ function frame(now: number) {
       ui = now;
     }
     if (now - lastSave > balance.autosave) save();
+  }
+  if (
+    view.edit &&
+    sim &&
+    !paused &&
+    !view.renderer.domElement.matches(":hover")
+  ) {
+    if (previewCell || now - previewAt > 180) {
+      previewAt = now;
+      view.ghost();
+      previewCell = "";
+      main.querySelector(".hint")!.textContent =
+        "Aim at a tile · R rotate · Q change floor · X dismantle · Esc finish";
+    }
+  } else if (view.edit && sim && !paused) {
+    const p = view.pick(input.pointer.x, input.pointer.y);
+    if (previewCell !== key(p) || now - previewAt > 180) {
+      previewCell = key(p);
+      previewAt = now;
+      const result = inspect(sim.s, view.edit, p);
+      view.partGhost(p, view.edit, result.ok);
+      main.querySelector(".hint")!.textContent = result.text;
+    }
   }
   if (placing && sim && !paused) {
     const p = view.pick(input.pointer.x, input.pointer.y);

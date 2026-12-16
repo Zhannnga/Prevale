@@ -16,7 +16,9 @@ import {
 import { landmarks, projects } from "./chapter";
 import { accepts } from "./workers";
 import { Game } from "./state";
-export const saveVersion = 9;
+import { emptyBuild } from "./architecture";
+import { validateFrames } from "./assembly";
+export const saveVersion = 10;
 export const slots = [1, 2, 3];
 type Save = Omit<Game, "seen"> & { seen: string[]; version: number };
 export function decode(raw: string): Game {
@@ -76,7 +78,8 @@ export function decode(raw: string): Game {
       (k) => landmarks[data.finds[k]]?.once,
     );
   }
-  if (data.version === 9) {
+  if (data.version === 9) Object.assign(data, emptyBuild(), { version: 10 });
+  if (data.version === 10) {
     if (
       !data.waiting ||
       typeof data.waiting !== "object" ||
@@ -223,7 +226,9 @@ export function decode(raw: string): Game {
     for (const id of Object.keys(g)) if (!resources[id]) delete g[id];
   for (const id in resources) data.stock[id] ??= 0;
   const { version, ...state } = data;
-  return { ...state, seen: new Set(data.seen) };
+  const game = { ...state, seen: new Set(data.seen) };
+  validateFrames(game);
+  return game;
 }
 export class Saves {
   constructor(

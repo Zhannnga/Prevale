@@ -472,3 +472,29 @@ canvas {
 .drawer .entry .new {
   display: inline;
 }
+
+.kit {
+  width: min(302px, 42vw);
+  font-size: 13px;
+  padding: 15px;
+}
+.kit .tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin: 10px 0;
+}
+.kit .tools button,
+.kit > button:not(.close) {
+  font-size: 13px;
+  padding: 8px 4px;
+  margin: 0;
+}
+.kit p {
+  margin: 8px 0;
+}
+
+main:has(.kit) .hint {
+  left: calc(50% - 145px);
+  max-width: calc(100vw - 330px);
+}

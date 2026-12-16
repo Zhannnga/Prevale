@@ -1,3 +1,4 @@
+import { crosses } from "./architecture";
 import { contribute, policy } from "./relations";
 import { frontier } from "./frontier";
 import { balance, buildings, Point, resources } from "./content";
@@ -35,12 +36,23 @@ export function relay(s: Game) {
   unload(s);
   return true;
 }
-export const atHome = (s: Game) =>
-  distance(s.hero, s.sites[0]) <= balance.deposit + buildings.home.radius;
-export const nearPost = (s: Game, except = "") =>
-  s.posts.some(
-    (k) => k !== except && distance(point(k), s.hero) <= field.reach,
+export const inReach = (s: Game, p: Point) =>
+  !s.storey && distance(s.hero, p) <= field.reach && !crosses(s, s.hero, p);
+export const atInn = (s: Game, level = 1) =>
+  !s.storey &&
+  s.sites.some(
+    (t) =>
+      t.id === "inn" &&
+      t.level >= level &&
+      distance(s.hero, t) <= balance.deposit + buildings.inn.radius &&
+      !crosses(s, s.hero, t),
   );
+export const atHome = (s: Game) =>
+  !s.storey &&
+  distance(s.hero, s.sites[0]) <= balance.deposit + buildings.home.radius &&
+  !crosses(s, s.hero, s.sites[0]);
+export const nearPost = (s: Game, except = "") =>
+  !s.storey && s.posts.some((k) => k !== except && inReach(s, point(k)));
 export const marketAccess = (s: Game) =>
   atHome(s) || (policy(s, "caravans") && nearPost(s));
 export const tradeYield = (s: Game) =>
@@ -68,7 +80,7 @@ export function bridge(s: Game, p: Point) {
     !s.seen.has(id) ||
     !tile(s.seed, q.x, q.z).water ||
     s.bridges.includes(id) ||
-    distance(s.hero, q) > field.reach
+    !inReach(s, q)
   )
     return false;
   const connected = [
@@ -85,7 +97,7 @@ export function bridge(s: Game, p: Point) {
   return true;
 }
 export function approachFind(s: Game, id: string) {
-  if (!s.finds[id] || !s.seen.has(id)) return;
+  if (s.storey || !s.finds[id] || !s.seen.has(id)) return;
   const p = point(id);
   const opts = [
     p,
@@ -99,7 +111,7 @@ export function approachFind(s: Game, id: string) {
   for (const q of opts.sort(
     (a, b) => distance(a, s.hero) - distance(b, s.hero),
   )) {
-    if (!open(s, q)) continue;
+    if (!open(s, q) || crosses(s, q, p)) continue;
     const path = route(s, s.hero, q, 0);
     if (path) return path;
   }
@@ -129,12 +141,7 @@ export function siteChoice(s: Game, id: string, choice: string) {
 }
 export function resolve(s: Game, id: string, choice: string) {
   const option = siteChoice(s, id, choice);
-  if (
-    !option ||
-    distance(s.hero, point(id)) > field.reach ||
-    !spend(s, option.cost)
-  )
-    return false;
+  if (!option || !inReach(s, point(id)) || !spend(s, option.cost)) return false;
   if (option.meet)
     s.company[option.meet] = { recruited: false, developed: false, uses: 0 };
   if (option.record) s.records++;

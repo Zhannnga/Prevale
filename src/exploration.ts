@@ -1,3 +1,5 @@
+import { buildingRules, pathSpeed } from "./architecture";
+import { atInn } from "./settlement";
 import { landmarks } from "./chapter";
 import { encounter, neighbors } from "./distribution";
 import { policy } from "./relations";
@@ -17,6 +19,7 @@ export type Trip = Point & {
   back: Point[];
   destination: Point;
   returning: boolean;
+  inn?: boolean;
   technique?: string;
   heading?: Point;
 };
@@ -37,7 +40,7 @@ export function send(s: Game, p: Point, method = "") {
   const mode = available(s, method);
   if (method && mode?.kind !== "survey") return false;
   const destination = point(key(p));
-  if (!s.scout || s.trip || s.seen.has(key(p))) return false;
+  if (s.storey || !s.scout || s.trip || s.seen.has(key(p))) return false;
   for (const border of neighbors(destination)) {
     if (!open(s, border)) continue;
     const path = route(s, s.hero, border, 0);
@@ -45,6 +48,7 @@ export function send(s: Game, p: Point, method = "") {
     if (!spend(s, mode?.cost ?? survey.supplies)) return false;
     const back = [{ ...s.hero }, ...path].reverse().slice(1);
     s.trip = { ...s.hero, path, back, destination, returning: false };
+    if (atInn(s, 2)) s.trip.inn = true;
     if (mode?.kind === "survey") {
       s.trip.technique = method;
       if (!mode.search)
@@ -64,7 +68,13 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
     follow(
       t,
       t.path,
-      dt * survey.speed * (1 + bonus(s, "pace") + benefit(s, "surveyPace")),
+      dt *
+        survey.speed *
+        (1 +
+          bonus(s, "pace") +
+          benefit(s, "surveyPace") +
+          pathSpeed(s, t) +
+          (t.inn ? buildingRules.innPace : 0)),
     )
   )
     return;

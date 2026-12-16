@@ -8,6 +8,12 @@ Walk with WASD or click land. Click a resource or press E nearby to work continu
 
 Automation is earned. Make a first paid helper practical before exploration while keeping larger workforce investments dependent on settlement development. Tune through playtesting. Use work milestones, choices and physical deliveries. Avoid clock gates, timed rewards, repetitive clicks, exponential inflation and offline income. Each hand assists one task. Capacity, travel and training matter without scheduling or transport networks.
 
+## Building by hand
+
+Let players build for pleasure from the start. Snap pieces to surveyed ground and show their cost, placement and salvage before purchase. Give each upper room a route to stairs. Keep doors open to travellers and allow changes without losing access to a room or stranding an expedition. Reveal further materials as the settlement grows.
+
+Keep jobs, housing for workers and civic upgrades in dedicated settlement buildings. A hand-built shelter is optional. Paths can shorten trips and furnishings can offer bounded practical benefits. Retain every existing route to advancement for players who prefer simple buildings.
+
 ## Exploration and presentation
 
 Use seeded chunks, varied landscapes and persistent fog. Ordinary movement stays on surveyed land. Only a deliberate, provisioned expedition may reveal a small contiguous patch of frontier. Use the journal for current objectives, surveyed sites, discovered buildings, their functions, capacities, improvements and qualitative environmental relationships. Show physical placement validity only. Leave strategic optimization to experimentation.

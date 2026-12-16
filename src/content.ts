@@ -262,7 +262,7 @@ export const upgrades: Registry<Upgrade> = {
     needs: ["satchel", "shed"],
     effect: "pace",
     value: 0.25,
-    description: "Everyone travels 25% faster.",
+    description: "Clear the trails so everyone travels 25% faster.",
   },
   training: {
     name: "Apprenticeship",
@@ -272,9 +272,88 @@ export const upgrades: Registry<Upgrade> = {
     deliveries: 36,
     effect: "training",
     value: 0.25,
-    description: "All hands gain 25% base work speed.",
+    description:
+      "Teach your workers better techniques. They gather 25% faster between trips.",
   },
 };
+export const buildingRules = {
+  height: 1.46,
+  refund: 0.75,
+  pathPace: 0.22,
+  storage: 18,
+  chests: 4,
+  innRadius: [5, 8],
+  innRest: 0.6,
+  innPace: 0.25,
+};
+type Part = Requirements & {
+  name: string;
+  slot: "base" | "edge" | "prop" | "roof";
+  cost: Goods;
+  ground?: boolean;
+  upper?: boolean;
+  freestanding?: boolean;
+  solid?: boolean;
+  stone?: boolean;
+};
+export const parts: Registry<Part> = {
+  foundation: {
+    name: "Foundation",
+    slot: "base",
+    ground: true,
+    freestanding: true,
+    cost: { wood: 4 },
+  },
+  wall: { name: "Timber wall", slot: "edge", solid: true, cost: { wood: 3 } },
+  window: { name: "Window", slot: "edge", solid: true, cost: { wood: 4 } },
+  door: { name: "Doorway", slot: "edge", cost: { wood: 4 } },
+  roof: { name: "Thatch", slot: "roof", cost: { wood: 4 } },
+  stairs: { name: "Stairs", slot: "prop", ground: true, cost: { wood: 9 } },
+  floor: { name: "Upper floor", slot: "base", upper: true, cost: { wood: 4 } },
+  fence: {
+    name: "Fence",
+    freestanding: true,
+    slot: "edge",
+    solid: true,
+    cost: { wood: 2 },
+  },
+  path: {
+    name: "Path",
+    freestanding: true,
+    slot: "base",
+    ground: true,
+    cost: { stone: 2 },
+  },
+  bench: { name: "Bench", slot: "prop", cost: { wood: 3 } },
+  planter: {
+    name: "Flowers",
+    freestanding: true,
+    slot: "prop",
+    cost: { wood: 2, food: 1 },
+  },
+  chest: {
+    name: "Chest",
+    slot: "prop",
+    needs: ["shed"],
+    cost: { wood: 14, stone: 6 },
+  },
+  masonry: {
+    name: "Stone wall",
+    slot: "edge",
+    stone: true,
+    solid: true,
+    needs: ["shed"],
+    cost: { stone: 4 },
+  },
+  slate: {
+    name: "Slate roof",
+    slot: "roof",
+    stone: true,
+    needs: ["hall"],
+    cost: { stone: 5, wood: 2 },
+  },
+};
+
 export const buildings: Registry<
   Recipe & {
     model: string;
@@ -296,12 +375,12 @@ export const buildings: Registry<
     radius: 1.45,
     beds: 0,
     description:
-      "Your home and first drop-off. Walk close to any building to unload.",
+      "The farmhouse is your first stop after a harvest. Walk near any building to empty your pack into storage.",
     upgrade: {
       price: { wood: 72, stone: 46, food: 26 },
       effect: "beds",
       value: 1,
-      text: "Add a worker room. An improved gathering tool helps attract a local hire.",
+      text: "The spare room adds one bed. With an upgraded gathering tool, you can hire your first worker here.",
     },
   },
   shed: {
@@ -312,12 +391,28 @@ export const buildings: Registry<
     radius: 1,
     beds: 0,
     description:
-      "Unload nearby and add 200 automatic storage spaces per resource.",
+      "Give your workers space for 200 more of each resource. Build near a busy gathering spot to shorten your own trips.",
     upgrade: {
       price: { wood: 110, stone: 80 },
       effect: "range",
       value: 2.5,
-      text: "Expand unloading by 2.5 tiles and add 280 automatic spaces per resource.",
+      text: "The extra space rises from 200 to 480 per resource. You can unload from 2.5 tiles farther away.",
+    },
+  },
+  inn: {
+    name: "Wayside inn",
+    model: "inn",
+    needs: ["hall", "trail"],
+    price: { wood: 120, stone: 85, food: 80 },
+    radius: 1.25,
+    beds: 1,
+    description: `Host guests here and give a worker a bed. Crews based within ${buildingRules.innRadius[0]} tiles rest ${Math.round((1 - buildingRules.innRest) * 100)}% less between trips.`,
+    upgrade: {
+      deliveries: 100,
+      price: { wood: 130, food: 90, stone: 75 },
+      effect: "beds",
+      value: 1,
+      text: `Add a second bed and serve crews within ${buildingRules.innRadius[1]} tiles. Expeditions from the inn travel ${buildingRules.innPace * 100}% faster.`,
     },
   },
   lodge: {
@@ -327,12 +422,13 @@ export const buildings: Registry<
     model: "shed",
     radius: 1,
     beds: 1,
-    description: "A compact workplace for a local timber crew.",
+    description:
+      "Build among trees so your timber crew spends less time walking. A new lodge starts with one bed and one workstation.",
     upgrade: {
       price: { wood: 125, stone: 110 },
       effect: "beds",
       value: 1,
-      text: "One more room and additional workstations.",
+      text: "A new wing adds one bed and two workstations.",
     },
   },
   hall: {
@@ -344,14 +440,14 @@ export const buildings: Registry<
     radius: 1.5,
     beds: 0,
     description:
-      "Hire hands here. Short trips to nearby forests and outcrops increase deliveries.",
+      "Hire workers here. A hall near trees and stone means shorter trips and more deliveries.",
     upgrade: {
       deliveries: 80,
       expeditions: 2,
       price: { wood: 240, stone: 150, food: 110 },
       effect: "beds",
       value: 2,
-      text: "Add two worker rooms.",
+      text: "The new wing adds two beds and two workstations.",
     },
   },
 };
@@ -375,7 +471,7 @@ export const workers: Registry<
     resource: "food",
     station: "shed",
     character: "hand",
-    description: "Gathers fruit around this storehouse.",
+    description: "Picks fruit nearby and brings it back to the storehouse.",
     training: { stone: 100, food: 90 },
     kit: { wood: 120, food: 120 },
     workFactor: 1.08,
@@ -387,7 +483,7 @@ export const workers: Registry<
     resource: "wood",
     station: "hall",
     character: "hand",
-    description: "Hauls local timber.",
+    description: "Cuts nearby trees and brings the timber back.",
     training: { food: 120, stone: 80 },
     kit: { wood: 155, stone: 70, food: 95 },
     workFactor: 1,
@@ -403,7 +499,7 @@ export const workers: Registry<
     resource: "stone",
     station: "hall",
     character: "hand",
-    description: "Hauls local stone.",
+    description: "Quarries nearby outcrops and brings the stone back.",
     training: { food: 140, wood: 100 },
   },
 };

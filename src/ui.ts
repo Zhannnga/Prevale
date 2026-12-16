@@ -1,8 +1,10 @@
+import { atInn } from "./settlement";
 import { benefit } from "./development";
 import {
   survey,
   balance,
   buildings,
+  parts,
   difficulties,
   Goods,
   resources,
@@ -161,17 +163,19 @@ export function drawer(
   }
   if (page === "build") {
     title = "Construction";
-    body = list
-      .filter(([id]) => id !== "home")
-      .map(([id, r]) =>
-        entry(r.name, r.description, r.price, "place:" + id, "Place"),
-      )
-      .join("");
+    body =
+      button("custom", "Build by hand") +
+      list
+        .filter(([id]) => id !== "home")
+        .map(([id, r]) =>
+          entry(r.name, r.description, r.price, "place:" + id, "Place"),
+        )
+        .join("");
   }
   if (page === "build" && benefit(s, "bridge"))
     body += entry(
       "Footbridge",
-      "Stand by the shore. Place one span per surveyed water tile.",
+      "Stand beside surveyed water and place a span. Walk onto it to build the next one.",
       field.bridge,
       "cross",
       "Place span",
@@ -182,15 +186,22 @@ export function drawer(
       journal(s, entry, button, snapshot) +
       '<details data-key="handbook"><summary>Controls and building guide</summary>' +
       "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Fresh sites give a quick first harvest. When the ring glows, press E or click the same site for an extra strike. Focus carries between sites. Gold marks larger supplies, green faster recovery and blue faster focus. Walk to stop. Bring your pack to a building. Supplies are finite. Leave depleted sites to recover while you work elsewhere. Only surveyed ground is accessible.</p><p>Pan with two fingers, right drag or arrows. Zoom with a pinch, mouse wheel or +/−. F follows your character. Click a building to improve it.</p>" +
+      entry(
+        "Build by hand",
+        "Choose Build, then Build by hand. Click to lay foundations. R turns a piece or picks a wall edge. Add stairs, then press Q to extend the upper floor over foundations. X dismantles a matching piece. Esc finishes building. Stand on stairs and press Space to climb or descend. Only settlement buildings house workers.<br><b>Available</b> · " +
+          Object.values(parts)
+            .filter((d) => unlocked(s, d))
+            .map((d) => d.name)
+            .join(" · "),
+      ) +
       list
         .map(([, r]) =>
           entry(
             r.name,
             r.description +
-              " Rooms: " +
-              r.beds +
-              ". Improvement: " +
-              (unlocked(s, r.upgrade) ? r.upgrade.text : "Undiscovered"),
+              (unlocked(s, r.upgrade)
+                ? "<br><b>Upgrade</b> · " + r.upgrade.text
+                : ""),
           ),
         )
         .join("") +
@@ -253,11 +264,12 @@ export function drawer(
           const r = buildings[t.id];
           return entry(
             r.name + " · " + t.level,
-            t.level > 1
-              ? "Fully improved"
-              : unlocked(s, r.upgrade)
-                ? r.upgrade.text
-                : r.description,
+            r.description +
+              (t.level > 1
+                ? "<br><b>Fully improved</b> · " + r.upgrade.text
+                : unlocked(s, r.upgrade)
+                  ? "<br><b>Upgrade</b> · " + r.upgrade.text
+                  : ""),
             t.level === 1 && unlocked(s, r.upgrade)
               ? r.upgrade.price
               : undefined,
@@ -301,7 +313,8 @@ export function drawer(
       else {
         body += entry(
           "Explorer",
-          "Choose fog beside reachable land. Supplies are spent on departure.",
+          "Choose fog beside reachable land. Supplies are spent on departure." +
+            (atInn(s, 2) ? " You’ll travel faster from here." : ""),
           survey.supplies,
           "order",
           "Plan expedition",
@@ -309,7 +322,7 @@ export function drawer(
         if (s.scout === 1)
           body += entry(
             "Survey kit",
-            "Map a little more ground per expedition.",
+            "Your explorer can map one extra tile on each expedition.",
             survey.upgrade,
             "equip",
           );
@@ -322,7 +335,9 @@ export function drawer(
           body += entry(
             r.name + " · " + buildings[t.id].name + " " + (i + 1),
             r.description +
-              (t.id === "home" ? " One household hire at a slower pace." : "") +
+              (t.id === "home"
+                ? " Your first hire works a little slower at the farmhouse."
+                : "") +
               " Free workstations: " +
               Math.max(0, roomAt(s, i)) +
               ".",

@@ -1,3 +1,4 @@
+import { emptyBuild } from "./architecture";
 import { emptyFrontier } from "./frontier";
 import { Point, Goods, resources, startingNodes } from "./content";
 import type { Deposit } from "./ecology";
@@ -19,6 +20,7 @@ export function create(seed: number, difficulty = "standard") {
   reveal(seen, hero);
   return {
     seed,
+    ...emptyBuild(),
     ...emptyFrontier(),
     reviewed: [] as string[],
     plans: [] as string[],

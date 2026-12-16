@@ -1,14 +1,15 @@
-import { buildings, Point } from "./content";
+import { buildings, harvest, Point, workers } from "./content";
 import { Game } from "./state";
 import { disk, distance, tile, key } from "./world";
 import { resource } from "./ecology";
 import { spend } from "./economy";
-import { segmentDistance } from "./navigation";
+import { open, route, segmentDistance } from "./navigation";
 import { unlocked } from "./progression";
 export function valid(s: Game, id: string, p: Point) {
   const b = buildings[id];
   if (
-    !b ||
+    s.storey ||
+    !Object.hasOwn(buildings, id) ||
     id === "home" ||
     !unlocked(s, b) ||
     !Number.isFinite(p.x + p.z) ||
@@ -28,6 +29,7 @@ export function valid(s: Game, id: string, p: Point) {
   disk(p, b.radius + 0.65, (x, z) => {
     const t = tile(s.seed, x, z);
     if (
+      s.frames[key({ x, z })] ||
       s.finds[key({ x, z })] ||
       s.posts.includes(key({ x, z })) ||
       t.water ||
@@ -45,8 +47,29 @@ export function valid(s: Game, id: string, p: Point) {
       s.hero,
       ...s.hands,
       ...(s.trip ? [s.trip, ...s.trip.path, ...s.trip.back] : []),
-    ].every((h) => distance(h, p) > b.radius + 0.2)
+    ].every((h) => distance(h, p) > b.radius + 0.2) &&
+    keepsAccess(s, id, p)
   );
+}
+// A permanent site must leave existing delivery runs and the way home intact.
+function keepsAccess(s: Game, id: string, p: Point) {
+  const draft = { ...s, sites: [...s.sites, { ...p, id, level: 1 }] };
+  const door = (t: Point) => ({ x: t.x, z: t.z + harvest.door });
+  if (
+    Object.values(workers).some(
+      (w) => w.station === id || w.otherStations?.includes(id),
+    ) &&
+    !open(draft, door(p))
+  )
+    return false;
+  for (const hand of s.hands) {
+    const end = door(s.sites[hand.base]);
+    if (!route(draft, hand, end, 0, 20) && route(s, hand, end, 0, 20))
+      return false;
+  }
+  const home = door(s.sites[0]);
+  if (!open(draft, home) && open(s, home)) return false;
+  return !!route(draft, s.hero, home, 0) || !route(s, s.hero, home, 0);
 }
 export function build(s: Game, id: string, p: Point) {
   if (!valid(s, id, p) || !spend(s, buildings[id].price)) return false;
