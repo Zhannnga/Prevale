@@ -48,6 +48,7 @@ export function encounter(
   const canBlock = ground.some((q) => !approaches.has(key(q)));
   const eligible = Object.keys(landmarks).filter(
     (id) =>
+      !landmarks[id].regional &&
       (!landmarks[id].blocked || canBlock) &&
       unlocked(s, landmarks[id].appears ?? {}),
   );

@@ -1,3 +1,5 @@
+import { regionalSurvey } from "./diplomacy";
+import { countries, district, frontierRules } from "./regions";
 import { buildingRules, pathSpeed } from "./architecture";
 import { atInn } from "./settlement";
 import { landmarks } from "./chapter";
@@ -11,7 +13,7 @@ import { balance, Point, survey } from "./content";
 import type { Game } from "./state";
 import { open, route, follow } from "./navigation";
 import { spend } from "./economy";
-import { benefit } from "./development";
+import { benefit, tier } from "./development";
 import { bonus, unlocked } from "./progression";
 
 export type Trip = Point & {
@@ -20,6 +22,7 @@ export type Trip = Point & {
   destination: Point;
   returning: boolean;
   inn?: boolean;
+  localKit?: boolean;
   technique?: string;
   heading?: Point;
 };
@@ -48,6 +51,9 @@ export function send(s: Game, p: Point, method = "") {
     if (!spend(s, mode?.cost ?? survey.supplies)) return false;
     const back = [{ ...s.hero }, ...path].reverse().slice(1);
     s.trip = { ...s.hero, path, back, destination, returning: false };
+    const local = countries[district(s.seed, point(key(s.hero)))];
+    if (local && tier(s, local.staple) >= frontierRules.expert)
+      s.trip.localKit = true;
     if (atInn(s, 2)) s.trip.inn = true;
     if (mode?.kind === "survey") {
       s.trip.technique = method;
@@ -92,7 +98,11 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
   const fresh: Point[] = [];
   const method = t.technique && techniques[t.technique];
   const mode = method && method.kind === "survey" ? method : undefined;
-  let left = survey.counts[s.scout - 1] + (mode?.extra ?? 0);
+  let left =
+    survey.counts[s.scout - 1] +
+    (mode?.extra ?? 0) +
+    Number(!!t.localKit) +
+    (countries[s.partner]?.service === "guides" ? 1 : 0);
 
   while (queue.length && left > 0) {
     const { p: next, from } = queue.shift()!,
@@ -113,13 +123,28 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
   // Training requires reaching land. A paid survey of water still maps it.
   if (mode && open(s, t.destination)) s.company[mode.owner].uses++;
   const guided = !!mode?.search || (!mode && s.scout > 1 && policy(s, "maps"));
-  const site = encounter(s, t.destination, guided, fresh, approaches);
+  const regional = regionalSurvey(s, fresh, approaches, guided);
+  if (regional) s.finds[key(regional.position)] = regional.id;
+  const site = encounter(
+    s,
+    t.destination,
+    guided,
+    fresh.filter((p) => !s.finds[key(p)]),
+    approaches,
+  );
   if (site) {
     const k = key(site.position);
     s.finds[k] = site.id;
     if (mode) s.guided.push(k);
-    feedback(landmarks[site.id].name + " · See journal");
-  } else feedback("Survey complete · Returning");
+  }
+  if (regional || site)
+    feedback(
+      [regional, site]
+        .map((v) => v && landmarks[v.id].name)
+        .filter(Boolean)
+        .join(" · ") + " · See journal",
+    );
+  else feedback("Survey complete · Returning");
   t.path = t.back;
   t.back = [];
   t.returning = true;

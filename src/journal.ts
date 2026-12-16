@@ -1,6 +1,8 @@
+import { offers } from "./diplomacy";
+import { countries, district, esteem, frontierRules } from "./regions";
 import { companions } from "./frontier";
 import { policy } from "./relations";
-import { benefit, metrics } from "./development";
+import { tier, benefit, metrics } from "./development";
 import { field, projects, landmarks, milestones } from "./chapter";
 import { resources, Goods } from "./content";
 import { distance, point } from "./world";
@@ -97,6 +99,34 @@ export function journal(
       " · Sites resolved " +
       s.resolved +
       "</p>";
+  const here =
+    countries[
+      district(s.seed, { x: Math.round(s.hero.x), z: Math.round(s.hero.z) })
+    ];
+  if (here)
+    html +=
+      "<p>" +
+      here.land +
+      " · Rich in " +
+      here.staple +
+      ". " +
+      here.travel +
+      (tier(s, here.staple) >= frontierRules.expert
+        ? " Depart here to chart one extra tile."
+        : " Upgrade your tool twice.") +
+      "</p>";
+  if (unlocked(s, frontierRules.entry))
+    html +=
+      "<p>Survey clear land farther from home to meet neighbours. Guild seals " +
+      s.seals +
+      "/" +
+      frontierRules.reserve +
+      ".</p>";
+  if (s.dispatch)
+    html +=
+      "<p>Carrying papers from " +
+      countries[s.dispatch].people +
+      ". Visit another friend to establish the route.</p>";
   if (metrics.contacts(s))
     html += button(
       "go:company",
@@ -149,6 +179,52 @@ export function journal(
       (s.guided.includes(key) ? " · Guided" : "") +
       " · " +
       key;
+    if (s.bonds[id]) {
+      const b = s.bonds[id],
+        c = countries[id],
+        land = countries[district(s.seed, point(key))];
+      let panel = entry(
+        heading + " · " + land.land,
+        find.story + " Rich in " + land.staple + ".",
+      );
+      if (b.linked)
+        panel += "<p>Connected to the post roads. Unload goods here.</p>";
+      if (s.plans.includes("exchange") && esteem(b) >= 2 && !b.linked)
+        panel +=
+          "<p>Carry papers between two friends to make both camps delivery posts.</p>";
+      if (!near) panel += button("visit:" + key, "Walk there");
+      if (b.welcomed) {
+        panel +=
+          "<p>Trust " +
+          esteem(b) +
+          "/3 · " +
+          [
+            b.trades ? "Traded" : "",
+            b.hosted ? "Hosted" : "",
+            b.rescued ? "Trail cleared" : b.helped ? "Helped" : "",
+          ]
+            .filter(Boolean)
+            .join(" · ") +
+          "</p><p>Trade, host or help for one mark each. Two different marks open a pact. Only one pact can be active.</p>";
+        if (esteem(b) >= 2)
+          panel +=
+            "<p>" +
+            (s.partner === id ? "Active pact · " : "") +
+            c.promise +
+            "</p>";
+      }
+      for (const [action, o] of Object.entries(offers(s, id)))
+        panel += entry(
+          o.title,
+          o.ready ? "" : o.hint,
+          o.cost,
+          o.ready ? "deal:" + id + ":" + action : "",
+          "Accept",
+        );
+      if (near) nearby += panel;
+      else remote += panel;
+      continue;
+    }
     if (!near) {
       remote +=
         entry(heading, find.story) + button("visit:" + key, "Walk there");

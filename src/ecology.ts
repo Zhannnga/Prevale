@@ -1,3 +1,4 @@
+import { countries, district, frontierRules } from "./regions";
 import { contribute, policy } from "./relations";
 import { frontier } from "./frontier";
 import { benefit } from "./development";
@@ -20,7 +21,13 @@ export function patch(s: Game, p: Point) {
 }
 export function supply(s: Game, p: Point) {
   const type = resource(s, p);
-  return type ? Math.round(ecology[type].capacity * patch(s, p)!.capacity) : 0;
+  if (!type) return 0;
+  const rich = countries[district(s.seed, point(key(p)))]?.staple === type;
+  return Math.round(
+    ecology[type].capacity *
+      patch(s, p)!.capacity *
+      (rich ? frontierRules.supply : 1),
+  );
 }
 export function quantity(s: Game, p: Point) {
   const type = resource(s, p);
@@ -58,6 +65,9 @@ export function recover(s: Game, dt: number, changed: Set<string>) {
     const prev = stage(node);
     node.remaining -=
       dt *
+      (managedPlot(s, id) && countries[s.partner]?.service === "orchards"
+        ? frontierRules.orchardRate
+        : 1) *
       (managedPlot(s, id) && policy(s, "nurseries")
         ? frontier.nurseryRate
         : 1) *

@@ -1,3 +1,4 @@
+import { deal } from "./diplomacy";
 import "./style.css";
 import { assemble, brush } from "./assembly";
 import { parts, stairsAt } from "./architecture";
@@ -524,6 +525,13 @@ main.onclick = (e) => {
     return;
   }
   if (["turn", "layer", "part", "strip"].includes(id)) return tool(id, arg);
+  if (id === "deal") {
+    if (!deal(s, arg, n)) return notify("Check the offer and your supplies");
+    show("book");
+    save();
+    notify("Agreement recorded");
+    return;
+  }
   if (id === "visit") return visit(arg);
   if (id === "cross") {
     show();

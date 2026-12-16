@@ -59,3 +59,9 @@ Use permanent world facts as the source of credit. Define counters in `src/devel
 Use the shared requirements evaluator for both availability and simulation enforcement. All conditions apply together. Any one route can satisfy a set of alternatives. Gate journal visibility separately where even naming a goal would give away undiscovered content. When extending the game, add independently testable actions with stable IDs, measurable outcomes and at least one use in another system. Preserve earlier routes for existing worlds where possible.
 
 The journal reads the same world facts and prices as the simulation. Store acknowledgement keys per world. Opening or refreshing a panel must never spend resources, grant rewards or reveal land. Check new branches with fresh starts, older worlds and alternate play styles.
+
+## Living world
+
+Let players learn a region by working there. Terrain, gathering and tools should suggest where to send the next expedition. Preserve the starting economy and keep settlement growth possible without a particular discovery. Only ordered surveys introduce new neighbours and hazards.
+
+Give each community a reason to visit, a need that can change, and several ways to earn trust. Let the player leave a blocked trail, prepare or go around. Long-term cooperation should change how the player uses familiar buildings, workers and routes. Explain commitments before payment. Keep allegiances reversible and preserve established relationships when changing partners.

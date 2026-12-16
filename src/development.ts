@@ -1,5 +1,6 @@
 // Permanent facts come from authoritative world records. Reading the journal,
 // loading a save or rebuilding a view cannot pay a reward or advance a counter.
+import { esteem } from "./regions";
 import { lines, skills } from "./content";
 import { milestones, stages, projects, type Benefit } from "./chapter";
 import type { Game } from "./state";
@@ -7,6 +8,11 @@ import type { Game } from "./state";
 export const tier = (s: Game, slot: string) =>
   Math.max(0, lines[slot].indexOf(s.gear[slot]));
 export const metrics = {
+  linked: (s: Game) => Object.values(s.bonds).filter((b) => b.linked).length,
+  neighbours: (s: Game) => Object.keys(s.bonds).length,
+  friends: (s: Game) =>
+    Object.values(s.bonds).filter((b) => esteem(b) >= 2).length,
+  pacts: (s: Game) => Object.values(s.bonds).filter((b) => b.signed).length,
   surveyKit: (s: Game) => Number(s.scout > 1),
   appointed: (s: Game) => Number(!!s.adviser),
   posts: (s: Game) => s.posts.length,

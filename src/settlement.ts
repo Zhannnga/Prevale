@@ -1,3 +1,4 @@
+import { frontierRules } from "./regions";
 import { crosses } from "./architecture";
 import { contribute, policy } from "./relations";
 import { frontier } from "./frontier";
@@ -112,7 +113,7 @@ export function approachFind(s: Game, id: string) {
     (a, b) => distance(a, s.hero) - distance(b, s.hero),
   )) {
     if (!open(s, q) || crosses(s, q, p)) continue;
-    const path = route(s, s.hero, q, 0);
+    const path = route(s, s.hero, q, 0, frontierRules.visitRange);
     if (path) return path;
   }
 }
@@ -144,6 +145,12 @@ export function resolve(s: Game, id: string, choice: string) {
   if (!option || !inReach(s, point(id)) || !spend(s, option.cost)) return false;
   if (option.meet)
     s.company[option.meet] = { recruited: false, developed: false, uses: 0 };
+  if (option.seal) {
+    const bond = s.bonds[s.finds[id].slice(0, -4)];
+    if (bond) bond.rescued = true;
+    s.cleared++;
+    s.seals = Math.min(frontierRules.reserve, s.seals + 1);
+  }
   if (option.record) s.records++;
   if (option.grant)
     for (const [r, n] of Object.entries(option.grant)) add(s.stock, r, n);

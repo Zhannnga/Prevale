@@ -1,3 +1,4 @@
+import { regionalSites } from "./regions";
 import { companions, frontierSites } from "./frontier";
 import type { Metric } from "./development";
 export type Benefit =
@@ -114,6 +115,17 @@ export const projects: Registry<Project> = {
     effect:
       "After the fair, each worker can carry two extra goods on every trip.",
   },
+  exchange: {
+    name: "Common weights",
+    task: "Earn the friendship of two communities",
+    progress: "friends",
+    target: 2,
+    minimum: { pacts: 1 },
+    needs: ["charter"],
+    price: { wood: 90, stone: 72, food: 55 },
+    effect:
+      "Merchants renew orders after two expeditions instead of three. Carry papers between friends to turn their camps into delivery posts.",
+  },
   roads: {
     name: "Road council",
     task: "Develop companions",
@@ -154,6 +166,7 @@ export const field = {
   service: 24,
 };
 export type Choice = Requirements & {
+  seal?: boolean;
   surround?: boolean;
   meet?: string;
   record?: boolean;
@@ -166,9 +179,10 @@ export type Choice = Requirements & {
 export type Landmark = (
   { once: true; rarity: { chance: number; limit: number } } | { once?: false }
 ) & {
+  regional?: boolean;
   terrain?: string;
   appears?: Requirements;
-  shape?: "tent" | "arch" | "cart" | "thorns" | "dial";
+  shape?: "hamlet" | "tent" | "arch" | "cart" | "thorns" | "dial";
   name: string;
   story: string;
   color: number;
@@ -177,6 +191,7 @@ export type Landmark = (
 };
 export const landmarks: Registry<Landmark> = {
   ...frontierSites,
+  ...regionalSites,
   orchard: {
     name: "Wild orchard",
     terrain: "food",
@@ -256,6 +271,27 @@ export const milestones: Registry<{
   show?: Requirements;
   page?: string;
 }> = {
+  network: {
+    name: "Open roads",
+    task: "Connect communities by carrying guild papers",
+    metric: "linked",
+    target: 2,
+    show: { needs: ["exchange"] },
+  },
+  envoy: {
+    name: "Good neighbours",
+    task: "Earn two marks of trust with a community",
+    metric: "friends",
+    target: 1,
+    show: { minimum: { neighbours: 1 } },
+  },
+  accord: {
+    name: "A wider world",
+    task: "Sign a regional pact",
+    metric: "pacts",
+    target: 1,
+    show: { minimum: { friends: 1 } },
+  },
   welcome: {
     name: "A place by the fire",
     task: "Recruit a companion",

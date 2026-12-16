@@ -1,3 +1,4 @@
+import { emptyRegions, validateRegions } from "./regions";
 import {
   harvest,
   buildings,
@@ -18,7 +19,7 @@ import { accepts } from "./workers";
 import { Game } from "./state";
 import { emptyBuild } from "./architecture";
 import { validateFrames } from "./assembly";
-export const saveVersion = 10;
+export const saveVersion = 11;
 export const slots = [1, 2, 3];
 type Save = Omit<Game, "seen"> & { seen: string[]; version: number };
 export function decode(raw: string): Game {
@@ -79,7 +80,8 @@ export function decode(raw: string): Game {
     );
   }
   if (data.version === 9) Object.assign(data, emptyBuild(), { version: 10 });
-  if (data.version === 10) {
+  if (data.version === 10) Object.assign(data, emptyRegions(), { version: 11 });
+  if (data.version === 11) {
     if (
       !data.waiting ||
       typeof data.waiting !== "object" ||
@@ -227,6 +229,7 @@ export function decode(raw: string): Game {
   for (const id in resources) data.stock[id] ??= 0;
   const { version, ...state } = data;
   const game = { ...state, seen: new Set(data.seen) };
+  validateRegions(game);
   validateFrames(game);
   return game;
 }

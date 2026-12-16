@@ -1,3 +1,4 @@
+import { countries, district } from "./regions";
 import { companions } from "./frontier";
 import { drawFrame, piece } from "./carpentry";
 import { buildingRules, deck, parts } from "./architecture";
@@ -269,7 +270,17 @@ export class View {
         }
         const road = !s && (z === 2 || (x === 1 && z < 2 && z > -6));
         batch.box(0xb38951, 0, -0.39, 0, 1, 0.5, 1);
-        batch.box(road ? 0xecc47a : color, 0, -0.085, 0, 1.001, 0.17, 1.001);
+        batch.box(
+          road
+            ? 0xecc47a
+            : (s && countries[district(seed, { x, z })]?.tint) || color,
+          0,
+          -0.085,
+          0,
+          1.001,
+          0.17,
+          1.001,
+        );
         if (s?.frames[id]) {
           drawFrame(batch, s.frames[id], this.cut, this.roofs);
           continue;

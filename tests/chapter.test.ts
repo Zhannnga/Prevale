@@ -1,3 +1,4 @@
+import { offers, deal } from "../src/diplomacy";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -604,6 +605,74 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
           "Extended simulation minutes",
           Math.round(time / 60),
           "orders",
+          s.expeditions,
+        );
+        limit = 6 * 3600;
+        const home = { x: 0, z: 2 };
+        walk(home);
+        for (let n = 0; n < 40 && Object.keys(s.bonds).length < 2; n++) {
+          fund(survey.supplies);
+          const frontier = [...s.seen]
+            .map(point)
+            .filter((p) => open(s, p) && !s.seen.has(key({ ...p, z: p.z - 1 })))
+            .sort((a, b) => a.z - b.z);
+          assert(frontier.some((p) => send(s, { ...p, z: p.z - 1 })));
+          while (s.trip && time < limit) tick(1);
+          assert(!s.trip);
+        }
+        assert(Object.keys(s.bonds).length >= 2);
+        for (const [id, bond] of Object.entries(s.bonds).slice(0, 2)) {
+          const visit = () => {
+            const path = approachFind(s, bond.site);
+            assert(path);
+            sim.path = path;
+            while (sim.path.length && time < limit) tick(0.5);
+          };
+          visit();
+          assert(deal(s, id, "meet"));
+          act("meet");
+          walk(home);
+          const menu = offers(s, id);
+          const task = strikes && menu.aid ? "aid" : "host";
+          const total = { ...menu.trade.cost };
+          for (const cost of [menu[task].cost, { food: 20 }])
+            for (const [r, v] of Object.entries(cost))
+              total[r] = (total[r] ?? 0) + v;
+          fund(total);
+          if (task === "host") {
+            assert(deal(s, id, task));
+            act(task);
+          }
+          visit();
+          if (task === "aid") {
+            assert(deal(s, id, task));
+            act(task);
+          }
+          assert(deal(s, id, "trade"));
+          act("trade");
+          assert(deal(s, id, "pact"));
+          act("pact");
+          walk(home);
+        }
+        fund(projects.exchange.price);
+        assert(complete(s, "exchange"));
+        fund({ food: 24, wood: 16 });
+        for (const [i, [id, b]] of Object.entries(s.bonds)
+          .slice(0, 2)
+          .entries()) {
+          const path = approachFind(s, b.site);
+          assert(path);
+          sim.path = path;
+          while (sim.path.length && time < limit) tick(0.5);
+          assert(deal(s, id, i ? "link" : "load"));
+          act("courier");
+        }
+        assert(overview(s).earned.includes("network"));
+        console.log(
+          "Regional minutes",
+          seed,
+          strikes,
+          Math.round(time / 60),
           s.expeditions,
         );
         assert.deepEqual(

@@ -152,6 +152,32 @@ export class Batch {
   }
   landmark(shape: NonNullable<Landmark["shape"]>, color: number) {
     switch (shape) {
+      case "hamlet":
+        for (const side of [-1, 1]) {
+          this.box(cream, 0.235 * side, 0.27, 0.12 * side, 0.41, 0.54, 0.51);
+          this.part(
+            "roof",
+            color,
+            0.235 * side,
+            0.68,
+            0.12 * side,
+            0.53,
+            0.32,
+            0.62,
+          );
+          this.box(
+            brown,
+            0.235 * side,
+            0.17,
+            0.12 * side + 0.26,
+            0.14,
+            0.34,
+            0.035,
+          );
+        }
+        this.box(brown, 0, 0.58, 0, 0.055, 1.16, 0.055);
+        this.box(color, 0.16, 1.06, 0, 0.31, 0.19, 0.045);
+        break;
       case "tent":
         for (const side of [-1, 1])
           this.box(cream, 0.205 * side, 0.38, 0, 0.06, 0.87, 0.78, side * 0.5);

@@ -1,3 +1,4 @@
+import { emptyRegions } from "./regions";
 import { emptyBuild } from "./architecture";
 import { emptyFrontier } from "./frontier";
 import { Point, Goods, resources, startingNodes } from "./content";
@@ -21,6 +22,7 @@ export function create(seed: number, difficulty = "standard") {
   return {
     seed,
     ...emptyBuild(),
+    ...emptyRegions(),
     ...emptyFrontier(),
     reviewed: [] as string[],
     plans: [] as string[],
