@@ -1,3 +1,4 @@
+import { civicRules } from "./undertakings";
 import { expansionSites } from "./expansion";
 import { regionalSites } from "./regions";
 import { companions, frontierSites } from "./frontier";
@@ -292,6 +293,34 @@ export const milestones: Registry<{
   show?: Requirements;
   page?: string;
 }> = {
+  commission: {
+    name: "Goods beyond the gates",
+    task: "Complete Guild orders after running two production chains or one with a friend",
+    metric: "guildOrders",
+    target: 1,
+    show: { needs: ["charter"] },
+  },
+  publicTrust: {
+    name: "A city at work",
+    task: "Finish civic undertakings",
+    metric: "works",
+    target: civicRules.works,
+    show: { stage: "city" },
+  },
+  lights: {
+    name: "An answering light",
+    task: "Light watchfires with different friends",
+    metric: "fires",
+    target: civicRules.fires,
+    show: { stage: "league" },
+  },
+  founding: {
+    name: "The founding of Prevale",
+    task: "Carry the flame and speak a vow at home",
+    metric: "legacy",
+    target: 1,
+    show: { stage: "concord" },
+  },
   workshops: {
     name: "Hands at work",
     task: "Establish two production chains",
@@ -524,4 +553,32 @@ export const stages: {
     storage: 90,
   },
   { id: "town", name: "Town", goals: ["township"], required: 1, storage: 150 },
+  {
+    id: "city",
+    name: "Free city",
+    goals: ["township", "commission", "teaching", "accord"],
+    required: 4,
+    storage: 210,
+  },
+  {
+    id: "league",
+    name: "League of valleys",
+    goals: ["publicTrust"],
+    required: 1,
+    storage: 260,
+  },
+  {
+    id: "concord",
+    name: "Concord",
+    goals: ["lights"],
+    required: 1,
+    storage: 310,
+  },
+  {
+    id: "realm",
+    name: "Prevale",
+    goals: ["founding"],
+    required: 1,
+    storage: 370,
+  },
 ];

@@ -70,6 +70,12 @@ export class Batch {
   ) {
     this.part("box", c, x, y, z, w, h, d, rz, ry);
   }
+  beacon(x: number, lit: boolean) {
+    this.box(slate, x, 1, -0.3, 0.24, 2, 0.24);
+    this.box(brown, x, 2, -0.3, 0.46, 0.16, 0.46);
+    this.part("rock", 0xff8a25, x, 2.18, -0.3, 0.19, 0.22, 0.19);
+    if (lit) this.part("pine", 0xffed88, x, 2.47, -0.3, 0.16, 0.54, 0.16);
+  }
   finish() {
     const g = new T.Group();
     for (const [shape, parts] of this.parts) {

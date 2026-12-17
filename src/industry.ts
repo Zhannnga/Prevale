@@ -1,3 +1,5 @@
+import { activeMandate } from "./undertakings";
+import { atHome } from "./settlement";
 import {
   balance,
   buildings,
@@ -24,6 +26,15 @@ export function productionOffer(s: Game, base: number, id: string) {
 }
 export function atWorkplace(s: Game, base: number) {
   const site = s.sites[base];
+  if (
+    site &&
+    activeMandate(s, "foundry") &&
+    atHome(s) &&
+    s.hands.some(
+      (h) => h.base === base && h.level > 1 && workers[h.id].production,
+    )
+  )
+    return true;
   return (
     !!site &&
     !s.storey &&

@@ -1,3 +1,14 @@
+import {
+  watchSite,
+  advance,
+  trialStatus,
+  decree,
+  light,
+  found,
+} from "../src/civilization";
+import { works, civicRules, bearers, vows } from "../src/undertakings";
+import { neighbors } from "../src/distribution";
+import { metrics } from "../src/development";
 import { produce } from "../src/industry";
 import { recipes } from "../src/content";
 import { valid } from "../src/construction";
@@ -160,11 +171,17 @@ test("settlement progression requires independent work, field visits and trained
 
 // Run from actual starting inventory. Each decision includes time to read, walk,
 // choose a target or reconsider. No stock grants or direct milestone edits.
-for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
-  [true, false].map((strikes) => ({ seed, strikes })),
-))
-  for (const focus of ["equipment", "settlement", "frontier"] as const)
-    test(`2h ${focus} ${seed} strikes=${strikes}`, () => {
+const strategies = (["equipment", "settlement", "frontier"] as const).flatMap(
+  (focus) => [
+    { focus, strikes: false, single: false },
+    { focus, strikes: true, single: false },
+    ...(focus === "settlement" ? [{ focus, strikes: true, single: true }] : []),
+  ],
+);
+for (const seed of [52, 12, 99])
+  for (const { focus, strikes, single } of strategies) {
+    const name = `2h ${focus} ${seed} strikes=${strikes}${single ? " single workshop" : ""}`;
+    test(name, async () => {
       const s = create(seed),
         sim = new Simulation(s);
       const active = [0, 0, 0, 0];
@@ -741,6 +758,7 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
               ["kiln", "washClay", "fireBrick", "potter"],
               ["forge", "sortOre", "smelt", "smelter"],
             ]) {
+          if (single && building === "kiln") continue;
           fund(buildings[building].price);
           const lot = [...s.seen]
             .map(point)
@@ -788,5 +806,293 @@ for (const { seed, strikes } of [52, 12, 99].flatMap((seed) =>
           ),
           s,
         );
+        limit = 12 * 3600;
+        assert.equal(development(s).id, "city");
+        const resume = () => {
+          const restored = decode(
+            JSON.stringify({ ...s, version: saveVersion, seen: [...s.seen] }),
+          );
+          assert.deepEqual(restored, s);
+          Object.assign(s, restored);
+        };
+        const travelHome = () => {
+          const path = route(s, s.hero, home, 0, 96);
+          assert(path);
+          sim.path = path;
+          while (sim.path.length && time < limit) tick(0.5);
+          sim.stop();
+        };
+        // Source finished goods entirely through recipes. Queue five input
+        // lots at a time and let a hired artisan run while we gather.
+        const doorstep = (station: string) => {
+          const index = s.sites.findIndex((t) => t.id === station);
+          const lot = s.sites[index];
+          walk({ x: lot.x, z: lot.z + 1.55 });
+          return index;
+        };
+        function stock(cost: Goods) {
+          travelHome();
+          for (const [r, prep, station] of [
+            ["iron", "sortOre", "forge"],
+            ["brick", "washClay", "kiln"],
+          ]) {
+            while ((s.stock[r] ?? 0) < (cost[r] ?? 0) && time < limit) {
+              const needs: Goods = { wood: 60 };
+              for (const [id, n] of Object.entries(recipes[prep].cost))
+                needs[id] = n * 5 + 35;
+              fund(needs);
+              const base = doorstep(station);
+              assert(produce(s, base, prep, 5));
+              act("supply");
+              travelHome();
+              const start = s.stock[r] ?? 0;
+              for (let i = 0; i < 5 && (s.stock[r] ?? 0) < start + 15; i++) {
+                if ((s.stock[r] ?? 0) >= (cost[r] ?? 0)) break;
+                const missing = ["stone", "food", "wood"].find(
+                  (k) => s.stock[k] < (cost[k] ?? 0) + 50,
+                );
+                if (missing) trip(missing);
+                else tick(21);
+              }
+            }
+          }
+          fund(
+            Object.fromEntries(
+              Object.entries(cost).filter(
+                ([k]) => k !== "brick" && k !== "iron",
+              ),
+            ),
+          );
+          travelHome();
+        }
+        function step(id: string, option: string) {
+          const n = s.works[id]?.steps.length ?? 0;
+          const t = works[id].steps[n].options[option];
+          stock(t.cost);
+          if (t.where === "watch") {
+            for (let tries = 0; tries < 40; tries++) {
+              const target = [...s.seen].find(
+                (k) => watchSite(s, k) && route(s, s.hero, point(k), 0, 96),
+              );
+              if (target) {
+                sim.path = route(s, s.hero, point(target), 0, 96)!;
+                while (sim.path.length && time < limit) tick(0.5);
+                break;
+              }
+              stock(survey.supplies);
+              const frontier = [...s.seen]
+                .map(point)
+                .filter((p) => open(s, p))
+                .sort((a, b) => b.x - a.x);
+              assert(frontier.some((p) => send(s, { ...p, x: p.x + 1 })));
+              while (s.trip && time < limit) tick(1);
+              stock(t.cost);
+            }
+          }
+          if (t.where === "workshop") doorstep("forge");
+          if (t.where === "camp") visits(s.bonds[id].site);
+          if (t.where === "friend" || t.where === "post" || t.where === "field")
+            visits(Object.values(s.bonds)[0].site);
+          assert(
+            advance(s, id, n, option),
+            JSON.stringify({
+              id,
+              n,
+              option,
+              status: trialStatus(s, id, t),
+              stock: s.stock,
+            }),
+          );
+          assert(!advance(s, id, n, option));
+          act("undertaking");
+          travelHome();
+        }
+        function explore() {
+          stock(survey.supplies);
+          const candidates = [...s.seen]
+            .map(point)
+            .filter((p) => open(s, p))
+            .sort((a, b) => distance(a, home) - distance(b, home));
+          assert(candidates.some((p) => neighbors(p).some((q) => send(s, q))));
+          while (s.trip && time < limit) tick(1);
+          assert(!s.trip);
+          act("expedition");
+        }
+        for (const [i, h] of s.hands.entries()) {
+          if (h.level === 1) {
+            stock(workers[h.id].training);
+            assert(train(s, i));
+            act("training");
+          }
+        }
+        step("granary", strikes ? "bands" : "vault");
+        if (strikes) {
+          step("foundry", "mentor");
+          step("court", "council");
+          // Earn fresh testimony at known sites, ordering new expeditions if needed.
+          while (
+            metrics.resolve(s) - s.works.court.baseline.resolve < 4 &&
+            time < limit
+          ) {
+            const site = Object.entries(s.finds).find(([, id]) =>
+              ["tower", "orchard", "slide", "grove"].includes(id),
+            );
+            if (!site) {
+              explore();
+              continue;
+            }
+            const [k, id] = site;
+            const option = Object.keys(landmarks[id].choices)[0];
+            stock(landmarks[id].choices[option].cost);
+            visits(k);
+            assert(resolve(s, k, option));
+            act("testimony");
+            travelHome();
+          }
+          step("court", "field");
+          step("court", "oaths");
+          step("foundry", "metal");
+          step("foundry", single ? "abroad" : "local");
+        } else {
+          step("atlas", "records");
+          step("roadsmen", "posts");
+          for (let i = 0; i < 10; i++) explore();
+          step("atlas", "see");
+          step("atlas", "tutor");
+          step("roadsmen", "run");
+          for (const [i, h] of s.hands.entries()) {
+            if (metrics.outfitted(s) >= 3) break;
+            if (h.kit) continue;
+            stock(workers[h.id].kit);
+            assert(outfit(s, i));
+            act("outfit");
+          }
+          step("roadsmen", "staff");
+        }
+        while (
+          metrics.service(s) - s.works.granary.baseline.service < 300 &&
+          time < limit
+        )
+          trip("stone");
+        step("granary", "hands");
+        step("granary", strikes ? "hands" : "pact");
+        assert.equal(development(s).id, "league");
+        resume();
+        stock(civicRules.change);
+        assert(decree(s, "granary"));
+        const allies = Object.keys(s.bonds).slice(0, 2);
+        if (!strikes) allies.reverse();
+        for (const id of allies) step(id, "crew");
+        for (const id of allies) {
+          if (id === "fen") {
+            for (let i = 0; i < 7; i++) explore();
+            step(id, "pilots");
+          } else {
+            const t = id === "crags" ? "crew" : "poles";
+            const count = works[id].steps[1].options[t].test![1];
+            while (
+              s.deliveries - s.works[id].baseline.service < count &&
+              time < limit
+            )
+              trip("food");
+            step(id, t);
+          }
+          step(id, strikes ? "stall" : "lookout");
+          resume();
+          step(id, strikes ? "iron" : "brick");
+        }
+        assert.equal(development(s).id, "concord");
+        for (const [i, id] of allies.entries()) {
+          const party = strikes
+            ? ["company", single ? "pilgrim" : "guild"][i]
+            : ["wardens", "pilgrim"][i];
+          stock(bearers[party].cost);
+          if (bearers[party].where === "camp") visits(s.bonds[id].site);
+          else {
+            const path = route(s, s.hero, point(s.watches[id].site), 0, 96);
+            assert(path);
+            sim.path = path;
+            while (sim.path.length && time < limit) tick(0.5);
+          }
+          if (
+            party === "pilgrim" &&
+            !trialStatus(s, id, bearers[party]).ready
+          ) {
+            const previous = structuredClone(s);
+            assert(!light(s, id, party));
+            assert.deepEqual(s, previous);
+            stock(equipment.steelPick.price);
+            assert(craft(s, "stone", "steelPick"));
+            act("gear");
+            stock(bearers[party].cost);
+            visits(s.bonds[id].site);
+          }
+          if (i) assert(!light(s, id, s.bearers[0]));
+          assert(
+            light(s, id, party),
+            JSON.stringify({
+              id,
+              party,
+              status: trialStatus(s, id, bearers[party]),
+            }),
+          );
+          assert(!light(s, id, party));
+          act("signal");
+          resume();
+        }
+        if (single) assert.equal(metrics.industry(s), 1);
+        const vow = single
+          ? "paths"
+          : seed === 12 && strikes
+            ? "hearth"
+            : strikes
+              ? "craft"
+              : "paths";
+        stock(vows[vow].trial.cost);
+        if (
+          !single &&
+          process.env.PREVALE_CHROME === "1" &&
+          seed === 52 &&
+          strikes
+        ) {
+          stock({ ...vows[vow].trial.cost, food: 100 });
+          const browserModule = "./civilization.mjs";
+          const { playConclusion } = await import(browserModule);
+          await playConclusion(
+            { ...s, seen: [...s.seen], version: saveVersion },
+            vow,
+          );
+        }
+        assert(found(s, vow));
+        assert(!found(s, vow));
+        assert.equal(development(s).id, "realm");
+        console.log(
+          "Fresh through completion",
+          single ? "specialist" : "both",
+          seed,
+          strikes,
+          Math.round(time / 60),
+          "minutes",
+          s.expeditions,
+          "expeditions",
+          s.resolved,
+          "sites",
+          s.deliveries,
+          "deliveries",
+        );
+        resume();
+        stock(civicRules.change);
+        assert(decree(s, strikes ? "court" : "atlas"));
+        assert.equal(s.deputy, "granary");
+        const before = s.seen.size;
+        explore();
+        assert(s.seen.size > before);
+        const effortAfter = s.effort;
+        trip("food");
+        assert(s.effort > effortAfter);
+        step(strikes ? "atlas" : "foundry", strikes ? "records" : "guild");
+        assert.equal(s.legacy, vow);
+        resume();
       }
     });
+  }

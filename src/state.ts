@@ -1,3 +1,4 @@
+import { emptyChronicle } from "./undertakings";
 import { emptyIndustry } from "./industry";
 import { emptyRegions } from "./regions";
 import { emptyBuild } from "./architecture";
@@ -24,6 +25,7 @@ export function create(seed: number, difficulty = "standard") {
   return {
     seed,
     ...emptyBuild(),
+    ...emptyChronicle(),
     ...emptyRegions(),
     ...emptyIndustry(),
     ...emptyFrontier(),

@@ -1,3 +1,5 @@
+import { activeMandate } from "./undertakings";
+import { civicJournal } from "./civicJournal";
 import { industryRules } from "./content";
 import { offers } from "./diplomacy";
 import { countries, district, esteem, frontierRules } from "./regions";
@@ -162,6 +164,7 @@ export function journal(
       true,
     );
   else html += "<p>Continue with the opportunities and projects below.</p>";
+  html += civicJournal(s, entry, button);
   let remote = "",
     nearby = "";
   for (const [key, id] of Object.entries(s.finds).sort(
@@ -332,10 +335,13 @@ export function journal(
     );
   }
   let services = "";
-  if (benefit(s, "travel") && s.posts.length) {
+  const lanterns = activeMandate(s, "roadsmen");
+  if ((benefit(s, "travel") || lanterns) && s.posts.length) {
     services += entry(
       "Post roads",
-      "Travel empty-handed while no expedition is underway.",
+      lanterns
+        ? "Travel with your pack between expeditions."
+        : "Travel empty-handed while no expedition is underway.",
       field.travel,
       "passage:home",
       "Return from post",
@@ -343,7 +349,7 @@ export function journal(
     for (const id of s.posts)
       services += button(
         "passage:" + id,
-        (benefit(s, "roads") ? "Travel to " : "From home to ") + id,
+        (benefit(s, "roads") || lanterns ? "Travel to " : "From home to ") + id,
         "paper",
       );
   }

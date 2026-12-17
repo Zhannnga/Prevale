@@ -1,3 +1,4 @@
+import { activeMandate, civicRules } from "./undertakings";
 import { process, productionTime } from "./industry";
 import { buildingRules, extraStorage, pathSpeed } from "./architecture";
 import {
@@ -181,7 +182,12 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
       follow(
         h,
         plan.path,
-        dt * b.workerSpeed * (1 + bonus(s, "pace") + pathSpeed(s, h)),
+        dt *
+          b.workerSpeed *
+          (1 +
+            bonus(s, "pace") +
+            pathSpeed(s, h) +
+            (activeMandate(s, "granary") ? civicRules.crewPace : 0)),
       )
     )
       continue;

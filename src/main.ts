@@ -1,3 +1,4 @@
+import { advance, decree, light, found } from "./civilization";
 import { assign, produce } from "./industry";
 import { resources, workers } from "./content";
 import { deal } from "./diplomacy";
@@ -466,6 +467,31 @@ main.onclick = (e) => {
     ].includes(id)
   )
     return show(id === page && !target.closest("nav") ? "" : id);
+  if (
+    page === "book" &&
+    ["undertake", "decree", "signal", "found"].includes(id)
+  ) {
+    const ok =
+      id === "undertake"
+        ? advance(s, arg, Number(n), target.dataset.id!.split(":")[3])
+        : id === "decree"
+          ? decree(s, arg)
+          : id === "signal"
+            ? light(s, arg, n)
+            : found(s, arg);
+    if (!ok) return notify("Check location, supplies and progress");
+    if (s.watches[arg]) sim.changed.add(s.watches[arg].site);
+    if (s.bonds[arg]) sim.changed.add(s.bonds[arg].site);
+    if (id === "undertake") update();
+    else show("book");
+    save();
+    notify(
+      id === "found"
+        ? "Journey complete · Your world continues"
+        : "Journal updated",
+    );
+    return;
+  }
   if (id === "review" && page === "book") {
     review(s);
     update();

@@ -1,8 +1,9 @@
+import { activeMandate, civicRules } from "./undertakings";
 import { surveyDeposit } from "./industry";
 import { regionalSurvey } from "./diplomacy";
 import { countries, district, frontierRules } from "./regions";
 import { buildingRules, pathSpeed } from "./architecture";
-import { atInn } from "./settlement";
+import { atInn, inReach } from "./settlement";
 import { landmarks } from "./chapter";
 import { encounter, expandedEncounter, neighbors } from "./distribution";
 import { policy } from "./relations";
@@ -24,6 +25,8 @@ export type Trip = Point & {
   returning: boolean;
   inn?: boolean;
   localKit?: boolean;
+  atlas?: boolean;
+  lookout?: boolean;
   technique?: string;
   heading?: Point;
 };
@@ -55,6 +58,13 @@ export function send(s: Game, p: Point, method = "") {
     const local = countries[district(s.seed, point(key(s.hero)))];
     if (local && tier(s, local.staple) >= frontierRules.expert)
       s.trip.localKit = true;
+    if (activeMandate(s, "atlas")) s.trip.atlas = true;
+    if (
+      Object.values(s.watches).some(
+        (w) => w.kind === "lookout" && inReach(s, point(w.site)),
+      )
+    )
+      s.trip.lookout = true;
     if (atInn(s, 2)) s.trip.inn = true;
     if (mode?.kind === "survey") {
       s.trip.technique = method;
@@ -102,6 +112,8 @@ export function travel(s: Game, dt: number, feedback: (text: string) => void) {
   let left =
     survey.counts[s.scout - 1] +
     (mode?.extra ?? 0) +
+    (t.lookout ? civicRules.watchSight : 0) +
+    (t.atlas ? civicRules.coverage : 0) +
     Number(!!t.localKit) +
     (countries[s.partner]?.service === "guides" ? 1 : 0);
 

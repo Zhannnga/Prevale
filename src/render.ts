@@ -1,3 +1,4 @@
+import { finished } from "./undertakings";
 import { countries, district } from "./regions";
 import { companions } from "./frontier";
 import { drawFrame, piece } from "./carpentry";
@@ -288,6 +289,10 @@ export class View {
         if (s && (s.finds[id] || s.posts.includes(id))) {
           batch.selectable = true;
           const find = landmarks[s.finds[id]];
+          const watch = Object.values(s.watches).find((w) => w.site === id);
+          if (watch) batch.beacon(0.32, watch.kind === "lookout");
+          if (s.bonds[s.finds[id]] && finished(s, s.finds[id]))
+            batch.beacon(0.39, s.relay.includes(s.finds[id]));
           if (find?.shape) batch.landmark(find.shape, find.color);
           else if (find?.blocked) batch.node("rock", r, 0.9);
           else {
@@ -610,7 +615,7 @@ export class View {
       const roster = Object.entries(s.company)
         .filter(([, m]) => m.recruited)
         .map(([id, m]) => [id, m.developed] as const);
-      const ver = JSON.stringify([s.sites, roster]);
+      const ver = JSON.stringify([s.sites, roster, s.legacy]);
       if (this.version !== ver) {
         dispose(this.village);
         const batch = new Batch();
@@ -619,6 +624,7 @@ export class View {
           batch.x = t.x;
           batch.z = t.z;
           batch.house(buildings[t.id].model, t.level);
+          if (s.legacy && t.id === "hall") batch.beacon(1.1, true);
         }
         batch.selectable = false;
         roster.forEach(([id, master], i) => {

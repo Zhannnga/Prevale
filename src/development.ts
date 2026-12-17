@@ -1,18 +1,40 @@
 // Permanent facts come from authoritative world records. Reading the journal,
 // loading a save or rebuilding a view cannot pay a reward or advance a counter.
-import { recipes } from "./content";
+import { works, finished } from "./undertakings";
+import { recipes, workers, lines, skills } from "./content";
 import { esteem } from "./regions";
-import { lines, skills } from "./content";
+
 import { milestones, stages, projects, type Benefit } from "./chapter";
 import type { Game } from "./state";
 
 export const tier = (s: Game, slot: string) =>
   Math.max(0, lines[slot].indexOf(s.gear[slot]));
+const batches = (s: Game, resource: string) =>
+  Object.entries(s.batches).reduce(
+    (n, [id, count]) => n + (recipes[id]?.output[resource] ? count : 0),
+    0,
+  );
 export const metrics = {
+  guildOrders: (s: Game) => Number(s.plans.includes("supplyGuild")),
+  trainedArtisans: (s: Game) =>
+    s.hands.filter((h) => h.level > 1 && workers[h.id].production).length,
+  inns: (s: Game) =>
+    s.sites.filter((t) => t.id === "inn" && t.level > 1).length,
+  orders: (s: Game) => Object.values(s.bonds).reduce((n, b) => n + b.trades, 0),
+  wildHarvest: (s: Game) => s.wildHarvest,
+  firings: (s: Game) => batches(s, "brick"),
+  forgings: (s: Game) => batches(s, "iron"),
+  works: (s: Game) =>
+    Object.keys(s.works).filter((id) => !works[id]?.region && finished(s, id))
+      .length,
+  fires: (s: Game) =>
+    Object.keys(s.works).filter((id) => works[id]?.region && finished(s, id))
+      .length,
+  legacy: (s: Game) => Number(!!s.legacy),
   industry: (s: Game) =>
     new Set(
       Object.keys(s.batches)
-        .filter((id) => recipes[id]?.automated)
+        .filter((id) => recipes[id]?.automated && s.batches[id] > 0)
         .map((id) => recipes[id].station),
     ).size,
 
@@ -27,7 +49,8 @@ export const metrics = {
   masonry: (s: Game) =>
     Object.values(s.frames)
       .flatMap(Object.values)
-      .filter((p) => ["path", "masonry", "slate"].includes(p.id)).length,
+      .filter((p) => ["path", "paving", "masonry", "slate"].includes(p.id))
+      .length,
   linked: (s: Game) => Object.values(s.bonds).filter((b) => b.linked).length,
   neighbours: (s: Game) => Object.keys(s.bonds).length,
   friends: (s: Game) =>

@@ -1,3 +1,4 @@
+import { activeMandate } from "./undertakings";
 import { frontierRules } from "./regions";
 import { crosses } from "./architecture";
 import { contribute, policy } from "./relations";
@@ -98,7 +99,8 @@ export function bridge(s: Game, p: Point) {
   return true;
 }
 export function approachFind(s: Game, id: string) {
-  if (s.storey || !s.finds[id] || !s.seen.has(id)) return;
+  if (s.storey || (!s.finds[id] && !s.posts.includes(id)) || !s.seen.has(id))
+    return;
   const p = point(id);
   const opts = [
     p,
@@ -174,14 +176,20 @@ export function resolve(s: Game, id: string, choice: string) {
   return true;
 }
 export function passage(s: Game, id: string) {
-  if (!benefit(s, "travel") || s.trip || amount(s.bag)) return false;
+  const lanterns = activeMandate(s, "roadsmen");
+  if (
+    (!benefit(s, "travel") && !lanterns) ||
+    s.trip ||
+    (!lanterns && amount(s.bag))
+  )
+    return false;
   const home = id === "home";
   const atPost = nearPost(s, id);
   if (
     home
       ? !atPost
       : !s.posts.includes(id) ||
-        (!atHome(s) && !(benefit(s, "roads") && atPost))
+        (!atHome(s) && !((benefit(s, "roads") || lanterns) && atPost))
   )
     return false;
   const p = home ? landing(s) : point(id);

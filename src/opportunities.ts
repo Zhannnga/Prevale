@@ -1,3 +1,5 @@
+import { visibleWork } from "./civilization";
+import { works } from "./undertakings";
 import { siteChoice } from "./settlement";
 import { contract, canAppoint } from "./company";
 import { companions, frontier } from "./frontier";
@@ -213,6 +215,12 @@ export function overview(s: Game) {
       ];
     }),
   );
+  if (s.plans.includes("charter")) {
+    for (const id of Object.keys(works))
+      if (visibleWork(s, id))
+        keys.push("work:" + id + ":" + (s.works[id]?.steps.length ?? 0));
+    for (const id of s.relay) keys.push("signal:" + id);
+  }
   const read = new Set(s.reviewed);
   const fresh = new Set(keys.filter((id) => !read.has(id)));
   return { stage, next, earned, active, plans, actions, fresh, keys };

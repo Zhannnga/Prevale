@@ -1,3 +1,5 @@
+import { emptyChronicle } from "./undertakings";
+import { validateChronicle } from "./civilization";
 import { emptyIndustry, validateIndustry } from "./industry";
 import { emptyRegions, validateRegions } from "./regions";
 import {
@@ -20,7 +22,7 @@ import { accepts } from "./workers";
 import { Game } from "./state";
 import { emptyBuild } from "./architecture";
 import { validateFrames } from "./assembly";
-export const saveVersion = 12;
+export const saveVersion = 13;
 export const slots = [1, 2, 3];
 type Save = Omit<Game, "seen"> & { seen: string[]; version: number };
 export function decode(raw: string): Game {
@@ -84,7 +86,9 @@ export function decode(raw: string): Game {
   if (data.version === 10) Object.assign(data, emptyRegions(), { version: 11 });
   if (data.version === 11)
     Object.assign(data, emptyIndustry(), { version: 12 });
-  if (data.version === 12) {
+  if (data.version === 12)
+    Object.assign(data, emptyChronicle(), { version: 13 });
+  if (data.version === 13) {
     if (
       !data.waiting ||
       typeof data.waiting !== "object" ||
@@ -235,6 +239,7 @@ export function decode(raw: string): Game {
   const { version, ...state } = data;
   const game = { ...state, seen: new Set(data.seen) };
   validateRegions(game);
+  validateChronicle(game);
   validateIndustry(game);
   validateFrames(game);
   return game;

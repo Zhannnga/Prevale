@@ -1,3 +1,4 @@
+import { activeMandate, civicRules, finished } from "./undertakings";
 import { industryRules, resources } from "./content";
 import { workers } from "./content";
 import { countries, district, esteem, frontierRules as rules } from "./regions";
@@ -101,12 +102,17 @@ export function offers(s: Game, id: string) {
   const market =
     local ||
     (friendly &&
-      ((home && (service === "caravan" || !!broker?.developed)) ||
+      (Object.values(s.watches).some(
+        (w) => w.kind === "stall" && inReach(s, point(w.site)),
+      ) ||
+        (finished(s, id) && nearPost(s)) ||
+        (home && (service === "caravan" || !!broker?.developed)) ||
         (connected && !!broker?.recruited)));
   const remaining = Math.max(
     0,
     rules.renewal -
-      Number(s.plans.includes("exchange")) +
+      Number(s.plans.includes("exchange")) -
+      (activeMandate(s, "court") ? civicRules.renewal : 0) +
       b.order -
       s.expeditions,
   );

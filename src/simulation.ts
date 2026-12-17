@@ -1,3 +1,4 @@
+import { countries, district } from "./regions";
 import { deck, stairsAt, crosses, upperRoute, pathSpeed } from "./architecture";
 import { balance as b, harvest, buildings, Point } from "./content";
 import { route, follow, open } from "./navigation";
@@ -209,6 +210,8 @@ export class Simulation {
       this.impact = { ...target, type: id, amount: n, strong };
       this.changed.add(k);
       add(s.bag, id, n);
+      if (countries[district(s.seed, target)]?.staple === id)
+        s.wildHarvest += n;
       s.effort++;
       if (s.worked.length < workHistoryLimit && !s.worked.includes(k))
         s.worked.push(k);
