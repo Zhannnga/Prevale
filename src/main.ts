@@ -32,7 +32,7 @@ import { buy, capacity, craft } from "./progression";
 import { View } from "./render";
 import { Simulation } from "./simulation";
 import { create, Game } from "./state";
-import { button, counters, drawer, hud, menu, message } from "./ui";
+import { button, counters, drawer, hud, menu, title, message } from "./ui";
 import { hire, hiringBlock, source, train, outfit } from "./workers";
 let method = "",
   ordering = false,
@@ -67,18 +67,19 @@ function save() {
   lastSave = performance.now();
   try {
     saves.save(slot, sim.s);
+    localStorage.setItem("prevale.last", String(slot));
     return true;
   } catch {
     notify("Save failed · Check browser storage");
     return false;
   }
 }
-function home() {
+function home(picker = false) {
   sim = undefined;
   paused = false;
   page = placing = "";
   view.reset();
-  main.innerHTML = menu(saves);
+  main.innerHTML = picker ? menu(saves) : title(saves);
   dirty = true;
 }
 function start(s: Game) {
@@ -401,6 +402,7 @@ main.onclick = (e) => {
   if (target.getAttribute("aria-disabled") === "true")
     return notify("Store the missing goods first");
   const [id, arg, n] = target.dataset.id!.split(":");
+  if (id === "worlds") return home(true);
   if (id === "settings") return settings();
   if (id === "graphics") {
     view.quality = !view.quality;
@@ -430,7 +432,7 @@ main.onclick = (e) => {
             ),
           )
           .join("") +
-        button("back", "Cancel", "text"),
+        button("worlds", "Cancel", "text"),
     );
     return;
   }
@@ -450,14 +452,14 @@ main.onclick = (e) => {
       "<h2>Delete World 0" +
         arg +
         "?</h2><p>This permanently erases this world and all its progress.</p>" +
-        button("back", "Keep world") +
+        button("worlds", "Keep world") +
         button("erase:" + arg, "Delete permanently", "text danger"),
     );
     return;
   }
   if (id === "erase") {
     saves.remove(+arg);
-    return home();
+    return home(true);
   }
   if (!sim) return;
   const s = sim.s;
@@ -468,7 +470,7 @@ main.onclick = (e) => {
     return;
   }
   if (id === "exit") {
-    if (save()) home();
+    if (save()) home(true);
     return;
   }
   if (id === "focus") {

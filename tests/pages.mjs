@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 
 const types = {
+  woff2: "font/woff2",
   html: "text/html",
   js: "application/javascript",
   css: "text/css",
@@ -46,11 +47,13 @@ try {
     page.evaluate(() => JSON.parse(localStorage.getItem("kingdom.world.1")));
 
   await page.goto(url);
+  await click("worlds");
   await click("new:1");
   await click("create:standard");
   await page.waitForFunction(() => !!localStorage.getItem("kingdom.world.1"));
   const saved = await readSave();
   await page.reload();
+  await click("worlds");
   await click("load:1");
   await click("book");
   assert.ok(await page.locator(".development").isVisible());
@@ -58,6 +61,7 @@ try {
 
   const other = await browser.newPage();
   await other.goto(url);
+  await other.locator('[data-id="worlds"]').click();
   await other.locator('[data-id="new:1"]').waitFor();
   assert.equal(
     await other.evaluate(() => localStorage.getItem("kingdom.world.1")),

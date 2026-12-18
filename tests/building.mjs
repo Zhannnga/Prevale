@@ -14,6 +14,7 @@ try {
   await p.goto("http://127.0.0.1:5173");
   const click = (id) =>
     p.locator('[data-id="' + id + '"]').click({ timeout: 4000 });
+  await click("worlds");
   await click("new:1");
   const observe = () =>
     p.evaluate(async () => {
@@ -79,6 +80,7 @@ try {
   assert.equal((await read()).storey, 1);
   await p.reload();
   await observe();
+  await click("worlds");
   await click("load:1");
   await p.waitForFunction(() => window.view?.sim.s.storey === 1);
   await place(1, 2, 1.46);

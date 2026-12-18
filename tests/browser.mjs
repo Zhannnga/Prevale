@@ -19,6 +19,7 @@ try {
     p.locator('[data-id="' + id + '"]').click({ timeout: 5000 });
   await p.waitForTimeout(1300);
   await p.screenshot({ path: "/private/tmp/ka-menu.png" });
+  await click("worlds");
   await click("new:1");
   await click("create:standard");
   await p.waitForTimeout(600);
@@ -60,6 +61,7 @@ try {
   await click("save");
   await click("exit");
   await p.reload();
+  await click("worlds");
   await click("load:1");
   const data = await p.evaluate(() =>
     JSON.parse(localStorage["kingdom.world.1"]),
@@ -88,6 +90,7 @@ try {
     localStorage["kingdom.world.1"] = JSON.stringify(g);
   });
   await p.reload();
+  await click("worlds");
   await click("load:1");
   await click("build");
   await click("place:shed");
@@ -283,6 +286,7 @@ try {
     localStorage["kingdom.world.2"] = JSON.stringify(world);
   }, initial);
   await p.reload();
+  await click("worlds");
   await click("load:2");
   await click("upgrade");
   await click("gear");

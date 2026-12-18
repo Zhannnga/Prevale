@@ -33,7 +33,6 @@ import { offer, hiringBlock, storageLimit, loadLimit, roomAt } from "./workers";
 import { beds, capacity, unlocked } from "./progression";
 import { Game } from "./state";
 import { slots, Saves } from "./persistence";
-const crest = `<svg class="crest" viewBox="0 0 180 70" aria-hidden="true"><g fill="#efbd62" stroke="#ffe1a3" stroke-width="1.5"><path d="M65 16l15 12L90 6l10 22 15-12-6 25H71zM72 46h36v4H72z"/><path fill="#325045" d="M90 20l5 10-5 7-5-7z"/>${["", "translate(180 0) scale(-1 1)"].map((t) => `<g transform="${t}"><path fill="none" d="M81 62Q37 58 24 17"/>${[0, 1, 2, 3].map((i) => `<path transform="translate(${27 + i * 11} ${28 + i * 10 - i * i}) rotate(${-i * 9})" d="M0 0Q-13-1-17-12Q-5-11 0 0Q-6-10 1-19Q7-9 0 0"/>`).join("")}</g>`).join("")}</g></svg>`;
 function identity(seed: number) {
   return (
     ["Ash", "Birch", "Oak", "Willow", "Hazel", "Pine", "Elm", "Alder"][
@@ -50,11 +49,23 @@ export const button = (id: string, label: string, style = "primary") =>
   `<button class="${style}" data-id="${id}">${label}</button>`;
 export const message = (html: string) =>
   `<section class="menu panel">${html}</section>`;
+export function title(saves: Saves) {
+  const last = Number(localStorage.getItem("prevale.last"));
+  let resume = "";
+  if (slots.includes(last)) {
+    try {
+      const s = saves.load(last);
+      if (s)
+        resume = button("load:" + last, "Continue · " + identity(s.seed), "");
+    } catch {
+      /* damaged slots stay in the picker */
+    }
+  }
+  return `<section class="opening"><h1>Prevale</h1><nav>${resume}${button("worlds", resume ? "Settlements" : "Play", "")}${button("settings", "Settings", "")}</nav></section>`;
+}
 export function menu(saves: Saves) {
   return message(
-    '<div class="standard">' +
-      crest +
-      '<h1>Prevale</h1><div class="rule">Choose a settlement</div>' +
+    "<h2>Choose a settlement</h2>" +
       slots
         .map((i) => {
           let s,
@@ -102,8 +113,7 @@ export function menu(saves: Saves) {
           );
         })
         .join("") +
-      button("settings", "⚙ &nbsp; Settings", "text") +
-      "</div>",
+      button("back", "Back", "text"),
   );
 }
 export function goods(g: Goods) {

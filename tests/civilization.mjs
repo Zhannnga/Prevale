@@ -22,6 +22,7 @@ export async function playConclusion(world, vow) {
       localStorage["kingdom.world.1"] = JSON.stringify(snapshot);
     }, world);
     await page.reload();
+    await click("worlds");
     await click("load:1");
     await click("book");
     await click("found:" + vow);
@@ -29,6 +30,7 @@ export async function playConclusion(world, vow) {
       .getByText(/Journey complete · A craft/)
       .waitFor({ timeout: 5000 });
     await page.reload();
+    await click("worlds");
     await click("load:1");
     await click("book");
     await page

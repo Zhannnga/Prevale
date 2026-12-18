@@ -9,6 +9,7 @@ try {
   const page = await context.newPage();
   await page.goto("http://127.0.0.1:5173");
   const click = (id) => page.locator('[data-id="' + id + '"]').click();
+  await click("worlds");
   await click("new:1");
   await page.evaluate(async () => {
     const { View } = await import(

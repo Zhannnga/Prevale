@@ -19,6 +19,7 @@ try {
   };
   await p.goto("http://127.0.0.1:5173");
   await shot("title");
+  await click("worlds");
   await click("new:1");
   await click("create:standard");
   await shot("hud");
@@ -60,7 +61,7 @@ try {
   await click("pause");
   await click("exit");
   await click("delete:1");
-  await click("back");
+  await click("worlds");
   assert(await p.locator('[data-id="load:1"]').isVisible());
   await click("delete:1");
   await click("erase:1");

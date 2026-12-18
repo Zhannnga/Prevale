@@ -2,7 +2,9 @@
   box-sizing: border-box;
 }
 :root {
-  font: 15px/1.4 system-ui;
+  font:
+    16px/1.4 "Alegreya Sans",
+    sans-serif;
   color: #38291c;
   --ink: #143f39;
   --paper: #fff3d4;
@@ -78,28 +80,6 @@ button:disabled {
   max-height: 94vh;
   overflow: auto;
 }
-.crest {
-  width: 83px;
-  margin: auto;
-  display: block;
-}
-h1 {
-  font:
-    bold 48px/0.98 Georgia,
-    serif;
-  letter-spacing: -2.2px;
-  color: var(--ink);
-  text-transform: uppercase;
-  margin: 9px 0 29px;
-}
-h1 span {
-  display: block;
-  margin-top: 7px;
-  font: bold 21px Georgia;
-  letter-spacing: 6px;
-  padding-left: 6px;
-  color: #965521;
-}
 .rule {
   display: flex;
   gap: 14px;
@@ -148,11 +128,15 @@ h1 span {
   gap: 16px;
   text-align: left;
   padding: 12px 16px;
-  font: bold 19px Georgia;
+  font:
+    bold 19px "Alegreya",
+    Georgia;
 }
 .world small {
   display: block;
-  font: 700 10px system-ui;
+  font:
+    700 10px "Alegreya Sans",
+    sans-serif;
   text-transform: uppercase;
   color: var(--gold);
   letter-spacing: 1.6px;
@@ -160,7 +144,9 @@ h1 span {
 }
 .world i {
   margin-left: auto;
-  font: 24px Georgia;
+  font:
+    24px "Alegreya",
+    Georgia;
   color: #f3d087;
 }
 .world svg {
@@ -193,12 +179,16 @@ h1 span {
   margin-top: 9px;
 }
 h2 {
-  font: bold 26px Georgia;
+  font:
+    bold 26px "Alegreya",
+    Georgia;
   color: var(--ink);
   margin: 0 0 15px;
 }
 h3 {
-  font: bold 19px Georgia;
+  font:
+    bold 19px "Alegreya",
+    Georgia;
   color: var(--ink);
 }
 p {
@@ -329,13 +319,6 @@ aside {
   .menu {
     padding: 16px 25px;
   }
-  .crest {
-    width: 53px;
-  }
-  h1 {
-    font-size: 38px;
-    margin-bottom: 12px;
-  }
   .world {
     padding: 9px 12px;
   }
@@ -362,9 +345,6 @@ aside {
   }
   .hint {
     font-size: 11px;
-  }
-  h1 {
-    font-size: 36px;
   }
 }
 .choices {
@@ -399,7 +379,9 @@ canvas {
 .wearing strong {
   display: block;
   color: var(--ink);
-  font: bold 16px Georgia;
+  font:
+    bold 16px "Alegreya",
+    Georgia;
 }
 .wearing small {
   font-size: 10px;
@@ -511,104 +493,6 @@ summary:focus-visible {
   box-shadow: 0 0 0 5px #97501b;
   outline-offset: 1px;
 }
-.menu:has(.standard) {
-  background: none;
-  border: 0;
-  outline: 0;
-  box-shadow: none;
-  top: 0;
-  left: 7vw;
-  transform: none;
-  padding: 0 9px 16px;
-  max-height: 100dvh;
-  width: min(435px, 88vw);
-  filter: drop-shadow(4px 9px 5px #2019046b);
-}
-.standard {
-  position: relative;
-  isolation: isolate;
-  padding: clamp(20px, 9vh, 100px) 10% 68px;
-  color: var(--paper);
-  background: #183e35;
-  clip-path: polygon(0 0, 100% 0, 100% 93%, 50% 100%, 0 93%);
-  border-inline: 5px solid #35291c;
-}
-.standard:before {
-  content: "";
-  position: absolute;
-  inset: 0 6px 12px;
-  z-index: -1;
-  clip-path: inherit;
-  background: #e0b365;
-}
-.standard:after {
-  content: "";
-  position: absolute;
-  inset: 0 8px 15px;
-  clip-path: inherit;
-  z-index: -1;
-  background: #1c4238;
-  border-inline: 5px double #b9904d;
-}
-.crest {
-  width: 142px;
-  height: auto;
-}
-h1 {
-  font: 700 clamp(32px, 5.2vw, 67px)/1 Georgia;
-  letter-spacing: -0.035em;
-  margin: 3px 0 29px;
-  color: #fff2cf;
-  text-shadow:
-    0 3px #97662e,
-    0 6px #13261f;
-}
-.standard .rule,
-.standard > .text {
-  color: #f5d28f;
-}
-.standard .text:hover {
-  color: var(--ink);
-}
-.standard .world {
-  font-size: 20px;
-  padding: 11px;
-  background: #ffedc0;
-  color: #243c31;
-  box-shadow:
-    inset 0 0 0 2px #daae66,
-    0 3px #102e28;
-  min-height: 77px;
-  border-color: #4d341f;
-}
-.standard .world:is(.empty) {
-  background: #254f42;
-  color: #ffefc8;
-  border: 1px solid #bc9754;
-  box-shadow: 0 2px #112e25;
-}
-.world :is(small, i, svg) {
-  color: #825327;
-}
-.world.empty :is(small, i, svg) {
-  color: #f2ca81;
-}
-.world small {
-  font-size: 10px;
-  letter-spacing: 1px;
-  margin: 2px 0;
-}
-.standard .danger {
-  padding: 6px;
-  color: #ffcf98;
-}
-.standard .world:hover {
-  background: #ffdb87;
-  color: #251c14;
-}
-.standard .world:hover :is(small, i, svg) {
-  color: #704821;
-}
 .emblem {
   width: 32px;
   height: 32px;
@@ -635,7 +519,9 @@ h1 {
   padding-left: 10px;
 }
 .bar em {
-  font: 14px Georgia;
+  font:
+    14px "Alegreya",
+    Georgia;
 }
 .action {
   padding: 5px 12px;
@@ -703,7 +589,9 @@ main:has(.drawer:not(.kit)) .hint {
   gap: 8px;
 }
 .branches h3 {
-  font: 700 13px system-ui;
+  font:
+    700 13px "Alegreya Sans",
+    sans-serif;
   color: #76512a;
   margin: 4px 0 15px;
 }
@@ -732,7 +620,9 @@ main:has(.drawer:not(.kit)) .hint {
 .talent strong {
   display: block;
   margin: 10px 0 2px;
-  font: bold 17px Georgia;
+  font:
+    bold 17px "Alegreya",
+    Georgia;
 }
 .talent small,
 .end {
@@ -745,7 +635,9 @@ main:has(.drawer:not(.kit)) .hint {
 .cost {
   display: inline-flex;
   align-items: center;
-  font: bold 13px system-ui;
+  font:
+    bold 13px "Alegreya Sans",
+    sans-serif;
   margin: 3px;
   color: #883520;
   gap: 2px;
@@ -791,7 +683,9 @@ main:has(.drawer:not(.kit)) .hint {
 .mystery {
   background: #decba6;
   color: #665032;
-  font: bold 23px Georgia;
+  font:
+    bold 23px "Alegreya",
+    Georgia;
   width: 43px;
   height: 43px;
   box-shadow: none;
@@ -855,24 +749,8 @@ main:has(.drawer:not(.kit)) .hint {
   }
 }
 @media (max-height: 690px) {
-  .standard {
-    padding: 14px 9% 40px;
-  }
-  .crest {
-    width: 104px;
-  }
-  .standard h1 {
-    margin-bottom: 12px;
-  }
-  .standard .world {
-    min-height: 58px;
-    padding: 7px;
-  }
   .slot {
     margin: 7px 0;
-  }
-  .standard .rule {
-    margin: 11px 0;
   }
 }
 @media (max-width: 760px) {
@@ -922,13 +800,6 @@ main:has(.drawer:not(.kit)) .hint {
   .cost svg {
     width: 16px;
   }
-  .menu:has(.standard) {
-    left: 3vw;
-    width: min(390px, 94vw);
-  }
-  .standard h1 {
-    font-size: 45px;
-  }
   .branches h3 {
     min-height: 34px;
     font-size: 12px;
@@ -939,9 +810,6 @@ main:has(.drawer:not(.kit)) .hint {
   }
   .top {
     top: 7px;
-  }
-  .standard {
-    padding-inline: 8%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -974,23 +842,7 @@ button[aria-disabled="true"] {
   cursor: help;
   box-shadow: 0 2px #493523;
 }
-.standard .world svg {
-  flex: none;
-}
-.standard .world span {
-  min-width: 0;
-}
-.standard .world small:last-child:not(:first-child) {
-  letter-spacing: 0.3px;
-}
 @media (max-width: 500px) {
-  .standard .world {
-    font-size: 17px;
-    gap: 7px;
-  }
-  .standard .world small {
-    font-size: 9px;
-  }
   .talent strong {
     min-height: 32px;
   }
@@ -1059,4 +911,86 @@ button[aria-disabled="true"] {
     width: 32px;
     height: 32px;
   }
+}
+
+.opening {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  overflow: auto;
+  padding: 15vh 0 6vh;
+}
+.opening h1 {
+  font:
+    400 clamp(70px, 10vw, 152px)/1 "Berkshire Swash",
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
+  color: #fffaf0;
+  text-shadow:
+    0 3px 1px #36271dc9,
+    0 4px 16px #231b18aa;
+  margin: 0 auto clamp(40px, 22vh, 190px);
+}
+.opening nav {
+  display: grid;
+  width: min(268px, 78vw);
+  margin: auto;
+  gap: 9px;
+}
+.opening button {
+  background: #191f1c91;
+  color: white;
+  font-size: 22px;
+  font-weight: 700;
+  min-height: 47px;
+  text-shadow: 0 1px 3px #191b14;
+  border-radius: 2px;
+  transition:
+    background 0.16s,
+    transform 0.16s;
+}
+.opening button:hover,
+.opening button:focus-visible {
+  background: #1e2724ca;
+  transform: scale(1.025);
+}
+.opening button:active {
+  transform: scale(0.98);
+}
+.menu .world small {
+  font-size: 12px;
+  letter-spacing: 0.4px;
+  text-transform: none;
+}
+.menu .world svg {
+  flex: none;
+}
+.menu .world {
+  padding: 10px;
+  gap: 10px;
+}
+@font-face {
+  font-family: Alegreya;
+  src: url("./fonts/alegreya-latin-700-normal.woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("./fonts/alegreya-sans-latin-400-normal.woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Alegreya Sans";
+  src: url("./fonts/alegreya-sans-latin-700-normal.woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Berkshire Swash";
+  src: url("./fonts/berkshire-swash-latin-400-normal.woff2");
+  font-display: swap;
 }
