@@ -127,7 +127,12 @@ export const storageLimit = (s: Game) =>
     (sum, t) => sum + (buildings[t.id].storage?.[t.level - 1] ?? 0),
     extraStorage(s) + b.workerStorage + development(s).storage,
   );
-export function automate(s: Game, dt: number, changed = new Set<string>()) {
+export function automate(
+  s: Game,
+  dt: number,
+  changed = new Set<string>(),
+  sound?: (resource: string, location: Point, deposit: boolean) => void,
+) {
   if (!s.hands.length) return;
   const limit = storageLimit(s);
   for (const h of s.hands) {
@@ -209,6 +214,7 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
       add(s.stock, id, delivered);
       s.deliveries += delivered;
       h.load -= delivered;
+      if (delivered) sound?.(id, h, true);
       const served = s.sites.some(
         (t) =>
           t.id === "inn" &&
@@ -224,7 +230,9 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
       workTime(s, h)
     ) {
       h.work = 0;
-      h.load += take(s, h.target!, 1);
+      const gathered = take(s, h.target!, 1);
+      h.load += gathered;
+      if (gathered) sound?.(id, h.target!, false);
       changed.add(key(h.target!));
     }
   }

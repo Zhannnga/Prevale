@@ -1062,3 +1062,29 @@ button[aria-disabled="true"] {
 .biography b {
   color: #31564c;
 }
+
+.audio-settings {
+  margin: 16px 0;
+  text-align: left;
+}
+.audio-settings label {
+  display: block;
+  margin: 8px 0;
+  font-weight: 600;
+}
+.audio-settings output {
+  float: right;
+  font-weight: 400;
+}
+.audio-settings input[type="range"] {
+  display: block;
+  width: 100%;
+  accent-color: #244b3b;
+}
+.audio-settings button {
+  width: 100%;
+}
+.menu a {
+  color: #31564c;
+  text-decoration: underline;
+}

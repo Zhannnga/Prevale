@@ -9,6 +9,8 @@ const types = {
   html: "text/html",
   js: "application/javascript",
   css: "text/css",
+  ogg: "audio/ogg",
+  mp3: "audio/mpeg",
 };
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;
@@ -18,7 +20,31 @@ const server = createServer(async (req, res) => {
     return res.writeHead(404).end();
   try {
     const contents = await readFile("dist/" + file);
-    res.writeHead(200, { "Content-Type": types[file.split(".").pop()] });
+    const type = types[file.split(".").pop()];
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+    if (range) {
+      const start = Number(range[1]),
+        end = Math.min(
+          contents.length - 1,
+          range[2] ? Number(range[2]) : contents.length - 1,
+        );
+      if (end < start)
+        return res
+          .writeHead(416, { "Content-Range": "bytes */" + contents.length })
+          .end();
+      res.writeHead(206, {
+        "Content-Type": type,
+        "Accept-Ranges": "bytes",
+        "Content-Range": `bytes ${start}-${end}/${contents.length}`,
+        "Content-Length": end - start + 1,
+      });
+      return res.end(contents.subarray(start, end + 1));
+    }
+    res.writeHead(200, {
+      "Content-Type": type,
+      "Content-Length": contents.length,
+      "Accept-Ranges": "bytes",
+    });
     res.end(contents);
   } catch {
     res.writeHead(404).end();
@@ -37,7 +63,23 @@ try {
   const failures = [],
     assets = [];
   page.on("pageerror", (error) => failures.push(error.message));
-  page.on("requestfailed", (request) => failures.push(request.url()));
+  page.on("requestfailed", (request) => {
+    if (
+      request.resourceType() === "media" &&
+      request.failure()?.errorText === "net::ERR_ABORTED"
+    )
+      return;
+    failures.push(request.url());
+  });
+  await page.addInitScript(() => {
+    const Original = window.Audio;
+    window.Audio = class extends Original {
+      constructor(...args) {
+        super(...args);
+        window.pagesAudio = this;
+      }
+    };
+  });
   page.on("response", (response) => {
     if (response.status() >= 400) failures.push(response.url());
     if (response.url().includes("/assets/")) assets.push(response.url());
@@ -48,6 +90,7 @@ try {
 
   await page.goto(url);
   await click("worlds");
+  await page.waitForFunction(() => window.pagesAudio?.currentTime > 0.2);
   await click("new:1");
   await click("create:standard");
   await page.waitForFunction(() => !!localStorage.getItem("kingdom.world.1"));
@@ -69,6 +112,8 @@ try {
   );
   assert.ok(assets.some((asset) => asset.endsWith(".js")));
   assert.ok(assets.some((asset) => asset.endsWith(".css")));
+  assert.ok(assets.some((asset) => asset.endsWith(".mp3")));
+  assert.ok(assets.some((asset) => asset.endsWith(".ogg")));
   assert.ok(assets.every((asset) => asset.startsWith(url + "assets/")));
   assert.deepEqual(failures, []);
   console.log(

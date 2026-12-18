@@ -54,6 +54,18 @@ export class Simulation {
   constructor(
     public s: Game,
     public feedback = (message: string) => {},
+    public sound?: (
+      event:
+        | "harvest"
+        | "deposit"
+        | "worker"
+        | "workerDeposit"
+        | "survey"
+        | "return"
+        | "unavailable",
+      resource?: string,
+      location?: Point,
+    ) => void,
   ) {}
   stop() {
     this.strikeTime = 0;
@@ -82,12 +94,19 @@ export class Simulation {
     const s = this.s,
       q = point(key(p)),
       t = tile(s.seed, q.x, q.z);
-    if (!s.seen.has(key(p))) return this.feedback("Unexplored territory");
+    if (!s.seen.has(key(p))) {
+      this.sound?.("unavailable");
+      return this.feedback("Unexplored territory");
+    }
     if (t.water && !s.bridges.includes(key(q))) return;
     const type = resource(s, q);
-    if (type && !quantity(s, q)) return this.feedback("Depleted · Recovering");
+    if (type && !quantity(s, q)) {
+      this.sound?.("unavailable");
+      return this.feedback("Depleted · Recovering");
+    }
     const path = route(s, s.hero, type ? q : p, type ? harvest.approach : 0);
     if (!path) {
+      this.sound?.("unavailable");
       this.feedback("No clear path");
       return;
     }
@@ -115,8 +134,20 @@ export class Simulation {
     const s = this.s,
       h = s.hero;
     recover(s, dt, this.changed);
+    const trip = s.trip,
+      returning = trip?.returning;
     travel(s, dt, this.feedback);
-    automate(s, dt, this.changed);
+    if (trip && !s.trip) this.sound?.("return");
+    else if (trip && !returning && s.trip?.returning) this.sound?.("survey");
+    automate(
+      s,
+      dt,
+      this.changed,
+      this.sound
+        ? (id, location, deposited) =>
+            this.sound?.(deposited ? "workerDeposit" : "worker", id, location)
+        : undefined,
+    );
     const manual = dir.x || dir.z;
     if (manual) this.stop();
     const road = s.storey ? 0 : pathSpeed(s, h);
@@ -182,6 +213,7 @@ export class Simulation {
       if (nearPost(s)) contribute(s, "deliver", amount(s.bag));
       this.feedback("Stored +" + amount(s.bag));
       unload(s);
+      this.sound?.("deposit");
     }
     if (this.target && !this.moving && distance(h, this.target) <= b.reach) {
       const room = capacity(s) - amount(s.bag);
@@ -227,6 +259,7 @@ export class Simulation {
       this.impact = { ...target, type: id, amount: n, strong };
       this.changed.add(k);
       add(s.bag, id, n);
+      this.sound?.("harvest", id, target);
       if (local) s.wildHarvest += n;
       s.effort++;
       if (s.worked.length < workHistoryLimit && !s.worked.includes(k))

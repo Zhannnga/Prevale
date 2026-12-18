@@ -1,3 +1,12 @@
+import {
+  AudioManager,
+  audioTracks,
+  volumes,
+  type Volume,
+  type Cue,
+} from "./audio";
+import { stages } from "./chapter";
+import { tile, disk } from "./world";
 import { portraits } from "./portraits";
 import { advance, decree, light, found } from "./civilization";
 import { assign, produce } from "./industry";
@@ -45,6 +54,7 @@ let method = "",
 const menuSeen = new Set<string>();
 const main = document.querySelector("main")!,
   aside = document.querySelector("aside")!;
+const audio = new AudioManager(localStorage);
 const saves = new Saves(localStorage),
   view = new View();
 let sim: Simulation | undefined,
@@ -63,6 +73,24 @@ function notify(text: string) {
   clearTimeout(timeout);
   timeout = window.setTimeout(() => (aside.innerHTML = ""), 2000);
 }
+function reject(text: string) {
+  void audio.play("error", 0.55);
+  notify(text);
+}
+function harvestCue(id?: string): Cue {
+  return id === "wood" ? "wood" : id === "food" ? "food" : "stone";
+}
+let footDistance = 0,
+  stage = -1,
+  earned = new Set<string>();
+function achievements(snapshot: ReturnType<typeof overview>, initial = false) {
+  const next = stages.indexOf(snapshot.stage);
+  const current = new Set(snapshot.earned);
+  if (!initial && (next > stage || [...current].some((id) => !earned.has(id))))
+    void audio.play("achievement", 0.65);
+  stage = initial ? next : Math.max(stage, next);
+  earned = initial ? current : new Set([...earned, ...current]);
+}
 function save() {
   if (!sim) return false;
   lastSave = performance.now();
@@ -77,6 +105,7 @@ function save() {
 }
 function home(picker = false) {
   sim = undefined;
+  audio.scene(false);
   paused = false;
   page = placing = "";
   view.reset();
@@ -85,8 +114,26 @@ function home(picker = false) {
 }
 function start(s: Game) {
   menuSeen.clear();
-  for (const a of overview(s).actions) menuSeen.add(a.action);
-  sim = new Simulation(s, notify);
+  const snapshot = overview(s);
+  for (const a of snapshot.actions) menuSeen.add(a.action);
+  footDistance = 0;
+  achievements(snapshot, true);
+  sim = new Simulation(s, notify, (event, id, location) => {
+    if (event === "unavailable") void audio.play("error", 0.55);
+    else if (event === "worker" || event === "workerDeposit") {
+      const gain = 0.32 * Math.max(0, 1 - distance(s.hero, location!) / 9);
+      void audio.play(
+        event === "worker" ? harvestCue(id) : "deposit",
+        gain,
+        true,
+      );
+    } else if (event === "harvest") {
+      void audio.play(harvestCue(id), 0.8);
+      void audio.play("collect", 0.19);
+    } else if (event === "deposit") void audio.play("deposit", 0.7);
+    else void audio.play(event === "survey" ? "discovery" : "recruit", 0.7);
+  });
+  audio.scene(true);
   view.reset(sim);
   input.reset();
   lastSave = performance.now();
@@ -99,6 +146,7 @@ function update() {
     hint = main.querySelector(".hint")!;
 
   const viewState = overview(s);
+  achievements(viewState);
   const updates = viewState.fresh.size;
   for (const id of ["build", "crew"]) {
     const items = viewState.actions.filter((a) => a.page === id);
@@ -231,6 +279,7 @@ function show(name = "", member = "") {
   method = "";
   ordering = false;
   paused = false;
+  audio.scene(true);
   page = name;
   placing = "";
   view.ghost();
@@ -251,6 +300,7 @@ function pause() {
   method = "";
   ordering = false;
   paused = true;
+  audio.scene(false);
   input.keys.clear();
   view.ghost();
   placing = page = "";
@@ -272,9 +322,52 @@ function settings() {
         "paper",
       ) +
       button("fps", "Frame limit · " + fps + " FPS", "paper") +
+      '<div class="audio-settings"><h3>Audio</h3>' +
+      volumes
+        .map(
+          (key) =>
+            `<label>${key[0].toUpperCase() + key.slice(1)} <output>${Math.round(audio.settings[key] * 100)}%</output><input type="range" min="0" max="100" value="${Math.round(audio.settings[key] * 100)}" data-volume="${key}"></label>`,
+        )
+        .join("") +
+      button(
+        "mute",
+        audio.settings.muted ? "Unmute audio" : "Mute audio",
+        "paper",
+      ) +
+      button("credits", "Audio credits", "text") +
+      "</div>" +
       button("back", "Back"),
   );
 }
+function credits() {
+  main.innerHTML = message(
+    "<h2>Audio credits</h2><p>Music by Kevin MacLeod (incompetech.com)</p>" +
+      audioTracks
+        .map(
+          (t) =>
+            `<p><a href="https://incompetech.com/music/royalty-free/index.html?isrc=${t.isrc}" target="_blank" rel="noopener noreferrer">${t.title}</a></p>`,
+        )
+        .join("") +
+      '<p><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></p><p>Sound effects by <a href="https://kenney.nl/" target="_blank" rel="noopener noreferrer">Kenney</a> from RPG Audio, Impact Sounds and Interface Sounds · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener noreferrer">CC0 1.0</a></p><p>Wind and water generated by Prevale.</p>' +
+      button("settings", "Back to settings"),
+  );
+}
+main.addEventListener("input", (e) => {
+  const target = e.target;
+  if (!(target instanceof HTMLInputElement) || !target.dataset.volume) return;
+  const channel = target.dataset.volume as Volume;
+  if (!volumes.includes(channel)) return;
+  audio.set(channel, Number(target.value) / 100);
+  target.parentElement!.querySelector("output")!.textContent =
+    target.value + "%";
+});
+main.addEventListener("change", (e) => {
+  if (
+    e.target instanceof HTMLInputElement &&
+    e.target.dataset.volume === "effects"
+  )
+    void audio.play("click", 0.65);
+});
 const input = new Input(
   view,
   () => !!sim && !paused && !suspended,
@@ -282,7 +375,8 @@ const input = new Input(
     const s = sim!.s;
     if (view.edit) {
       const reason = assemble(s, view.edit, p);
-      if (reason) return notify(reason);
+      if (reason) return reject(reason);
+      void audio.play(view.edit.remove ? "demolish" : "build", 0.75);
       sim!.stop();
       sim!.changed.add(key(p));
       previewCell = "";
@@ -297,33 +391,37 @@ const input = new Input(
     }
     if (ordering) {
       if (!send(s, p, method))
-        return notify("Check supplies and choose fog beside reachable land");
+        return reject("Check supplies and choose fog beside reachable land");
       show();
+      void audio.play("depart", 0.8);
       notify("Explorer departed");
       save();
       return;
     }
     if (method) {
       if (!placeWork(s, method, p))
-        return notify("Choose clear ground beside you and check supplies");
+        return reject("Choose clear ground beside you and check supplies");
       sim!.changed.add(key(p));
       show();
       save();
+      void audio.play("build", 0.65);
       notify("Fieldwork complete");
       return;
     }
     if (crossing) {
       if (!bridge(s, p))
-        return notify("Stand beside surveyed water with enough supplies");
+        return reject("Stand beside surveyed water with enough supplies");
       sim!.changed.add(key(p));
+      void audio.play("build", 0.75);
       show();
       save();
       return;
     }
     if (placing) {
-      if (!valid(s, placing, p)) return notify("Choose clear, explored ground");
-      if (!build(s, placing, p)) return notify("Insufficient stored resources");
+      if (!valid(s, placing, p)) return reject("Choose clear, explored ground");
+      if (!build(s, placing, p)) return reject("Insufficient stored resources");
       show();
+      void audio.play("build", 0.85);
       notify("Construction complete");
       save();
       return;
@@ -393,7 +491,7 @@ const input = new Input(
 function visit(id: string) {
   if (!sim) return;
   const path = approachFind(sim.s, id);
-  if (!path) return notify("No clear path");
+  if (!path) return reject("No clear path");
   sim.stop();
   show();
   input.follow = true;
@@ -404,8 +502,53 @@ main.onclick = (e) => {
   const target = (e.target as HTMLElement).closest("button");
   if (!target) return;
   if (target.getAttribute("aria-disabled") === "true")
-    return notify("Store the missing goods first");
+    return reject("Store the missing goods first");
   const [id, arg, n] = target.dataset.id!.split(":");
+  if (
+    [
+      "worlds",
+      "settings",
+      "graphics",
+      "fps",
+      "back",
+      "new",
+      "create",
+      "load",
+      "delete",
+      "erase",
+      "pause",
+      "close",
+      "focus",
+      "company",
+      "build",
+      "book",
+      "crew",
+      "upgrade",
+      "gear",
+      "settlement",
+      "profile",
+      "roster",
+      "go",
+      "order",
+      "technique",
+      "place",
+      "custom",
+      "turn",
+      "layer",
+      "part",
+      "strip",
+      "visit",
+      "cross",
+      "review",
+      "credits",
+    ].includes(id)
+  )
+    void audio.play("click", 0.5);
+  if (id === "mute") {
+    audio.set("muted", !audio.settings.muted);
+    return settings();
+  }
+  if (id === "credits") return credits();
   if (id === "worlds") return home(true);
   if (id === "settings") return settings();
   if (id === "graphics") {
@@ -470,7 +613,10 @@ main.onclick = (e) => {
   if (id === "pause") return pause();
   if (id === "close") return show();
   if (id === "save") {
-    if (save()) notify("World saved");
+    if (save()) {
+      void audio.play("learn", 0.5);
+      notify("World saved");
+    }
     return;
   }
   if (id === "exit") {
@@ -505,12 +651,13 @@ main.onclick = (e) => {
           : id === "signal"
             ? light(s, arg, n)
             : found(s, arg);
-    if (!ok) return notify("Check location, supplies and progress");
+    if (!ok) return reject("Check location, supplies and progress");
     if (s.watches[arg]) sim.changed.add(s.watches[arg].site);
     if (s.bonds[arg]) sim.changed.add(s.bonds[arg].site);
     if (id === "undertake") update();
     else show("book");
     save();
+    void audio.play("learn", 0.7);
     notify(
       id === "found"
         ? "Journey complete · Your world continues"
@@ -549,16 +696,18 @@ main.onclick = (e) => {
     return;
   }
   if (id === "appoint") {
-    if (!appoint(s, arg)) return notify("Check trust, location and supplies");
+    if (!appoint(s, arg)) return reject("Check trust, location and supplies");
     show("company", arg);
     save();
+    void audio.play("learn", 0.7);
     notify("Adviser appointed");
     return;
   }
   if (id === "join" || id === "develop" || id === "host") {
-    if (!enlist(s, arg, id)) return notify("Check requirements and supplies");
+    if (!enlist(s, arg, id)) return reject("Check requirements and supplies");
     show("company", arg);
     save();
+    void audio.play(id === "develop" ? "learn" : "recruit", 0.75);
     notify(id !== "develop" ? "Companion recruited" : "Development complete");
     return;
   }
@@ -566,13 +715,14 @@ main.onclick = (e) => {
     s.storey &&
     ["visit", "cross", "order", "place", "technique"].includes(id)
   )
-    return notify("Go downstairs first");
+    return reject("Go downstairs first");
   if (id === "technique") {
     const t = available(s, arg);
     if (!t) return;
     if (t.kind === "return") {
       if (!escort(s, arg))
-        return notify("Check pack, supplies, location and explorer");
+        return reject("Check pack, supplies, location and explorer");
+      void audio.play("recruit", 0.55);
       sim.stop();
       input.follow = true;
       show();
@@ -587,7 +737,7 @@ main.onclick = (e) => {
     return;
   }
   if (id === "custom") {
-    if (s.storey) return notify("Go downstairs before building");
+    if (s.storey) return reject("Go downstairs before building");
     show();
     sim.stop();
     view.edit = brush();
@@ -596,9 +746,10 @@ main.onclick = (e) => {
   }
   if (["turn", "layer", "part", "strip"].includes(id)) return tool(id, arg);
   if (id === "deal") {
-    if (!deal(s, arg, n)) return notify("Check the offer and your supplies");
+    if (!deal(s, arg, n)) return reject("Check the offer and your supplies");
     show("book");
     save();
+    void audio.play("learn", 0.65);
     notify("Agreement recorded");
     return;
   }
@@ -620,10 +771,11 @@ main.onclick = (e) => {
   }
   if (id === "relay") {
     if (!relay(s))
-      return notify(
+      return reject(
         "Load the pack and store " + price(s, field.relay).food + " food first",
       );
     save();
+    void audio.play("deposit", 0.75);
     notify("Pack delivered");
     return;
   }
@@ -637,7 +789,7 @@ main.onclick = (e) => {
           : id === "trade" || id === "bulkTrade"
             ? trade(s, arg, n, id === "bulkTrade" ? field.tradeBatch : 1)
             : passage(s, arg);
-    if (!ok) return notify("Check location, requirements and supplies");
+    if (!ok) return reject("Check location, requirements and supplies");
     if (id === "resolve") {
       sim.changed.add(arg);
       sim.stop();
@@ -648,6 +800,10 @@ main.onclick = (e) => {
       show();
     } else show(Object.keys(s.company).length > known ? "company" : "book");
     save();
+    void audio.play(
+      id === "resolve" ? "discovery" : id === "complete" ? "learn" : "purchase",
+      0.65,
+    );
     notify("Completed");
     return;
   }
@@ -667,9 +823,9 @@ main.onclick = (e) => {
   }
   if (id === "hire" && s.sites[+n] && workers[arg]) {
     const block = hiringBlock(s, +n);
-    if (block) return notify(block);
+    if (block) return reject(block);
     if (!workers[arg].production && !source(s, arg, +n))
-      return notify(
+      return reject(
         "No reachable " +
           resources[workers[arg].resource].label.toLowerCase() +
           " nearby. Check access or let supplies recover.",
@@ -698,6 +854,16 @@ main.onclick = (e) => {
                         ? train(s, +arg)
                         : false;
   if (success) {
+    void audio.play(
+      id === "buy" || id === "train"
+        ? "learn"
+        : id === "hire" || id === "scout"
+          ? "recruit"
+          : id === "improve"
+            ? "build"
+            : "purchase",
+      0.75,
+    );
     const scroll = main.querySelector(".drawer")?.scrollTop ?? 0;
     show(page);
     const panel = main.querySelector(".drawer");
@@ -718,7 +884,7 @@ main.onclick = (e) => {
           : "Completed",
     );
     save();
-  } else notify("Check stored goods and capacity");
+  } else reject("Check stored goods and capacity");
 };
 window.onresize = () => {
   view.resize();
@@ -730,12 +896,14 @@ let suspended = document.hidden || !document.hasFocus();
 function suspend() {
   if (!suspended) save();
   suspended = true;
+  audio.setActive(false);
   input.keys.clear();
 }
 function resume() {
   if (document.hidden || !document.hasFocus()) return;
   last = performance.now();
   suspended = false;
+  audio.setActive(true);
 }
 window.addEventListener("blur", suspend);
 window.addEventListener("focus", resume);
@@ -763,7 +931,15 @@ function frame(now: number) {
     const dir = input.direction(dt);
     if (dir.x || dir.z) visiting = "";
     sim.s.played += dt;
+    const before = { ...sim.s.hero };
     sim.tick(dt, dir);
+    if (sim.moving) {
+      footDistance += distance(before, sim.s.hero);
+      if (footDistance >= 0.65) {
+        footDistance %= 0.65;
+        void audio.play(sim.s.storey ? "floor" : "step", 0.38);
+      }
+    } else footDistance = 0;
     if (visiting && !sim.path.length) {
       if (distance(sim.s.hero, point(visiting)) <= field.reach) show("book");
       visiting = "";
@@ -773,6 +949,13 @@ function frame(now: number) {
     if (now - ui > 100) {
       update();
       ui = now;
+      const hero = sim.s.hero;
+      let water = 0;
+      disk(hero, 4, (x, z) => {
+        if (sim!.s.seen.has(key({ x, z })) && tile(sim!.s.seed, x, z).water)
+          water = Math.max(water, 1 - distance(hero, { x, z }) / 5);
+      });
+      audio.scene(true, water);
     }
     if (now - lastSave > balance.autosave) save();
   }
