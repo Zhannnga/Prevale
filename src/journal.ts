@@ -18,7 +18,7 @@ import {
   surveyedSides,
   siteChoice,
 } from "./settlement";
-import { unlocked } from "./progression";
+import { unlocked, bonus } from "./progression";
 import { overview } from "./opportunities";
 import { price } from "./economy";
 import type { Game } from "./state";
@@ -338,15 +338,22 @@ export function journal(
   }
   let services = "";
   const lanterns = activeMandate(s, "roadsmen");
-  if ((benefit(s, "travel") || lanterns) && s.posts.length) {
+  if (
+    (benefit(s, "travel") || lanterns) &&
+    (s.posts.length || s.owned.includes("homeward"))
+  ) {
     services += entry(
       "Post roads",
       lanterns
         ? "Travel with your pack between expeditions."
-        : "Travel empty-handed while no expedition is underway.",
+        : bonus(s, "portage")
+          ? "Carry up to " + bonus(s, "portage") + " goods between expeditions."
+          : "Travel empty-handed while no expedition is underway.",
       field.travel,
       "passage:home",
-      "Return from post",
+      s.owned.includes("homeward")
+        ? "Return from post or inn"
+        : "Return from post",
     );
     for (const id of s.posts)
       services += button(
@@ -365,9 +372,10 @@ export function journal(
         " goods delivered by workers supports one trade. " +
         (marketAccess(s)
           ? ""
-          : policy(s, "caravans")
-            ? "Trade at home or a post."
-            : "Return home to trade."),
+          : "Trade at home" +
+            (policy(s, "caravans") ? ", at a post" : "") +
+            (s.owned.includes("innTrade") ? " or at an inn" : "") +
+            "."),
     );
     if (trades > 0 && marketAccess(s))
       for (const [from, r] of Object.entries(resources).filter(

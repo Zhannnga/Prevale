@@ -208,6 +208,10 @@ test("personal specialization stays bounded and cannot replace workers or survey
   assert(!buy(s, "rhythm2"));
   assert(!buy(s, "tools"));
   for (const id in skills) {
+    if (skills[id].stage) {
+      assert(!buy(s, id));
+      continue;
+    }
     assert(buy(s, id));
     assert(!buy(s, id));
   }

@@ -4,7 +4,14 @@ import { balance as b, harvest, buildings, Point } from "./content";
 import { route, follow, open } from "./navigation";
 import { disk, key, point, distance, tile } from "./world";
 import { Game } from "./state";
-import { quantity, resource, take, recover, patch } from "./ecology";
+import {
+  quantity,
+  resource,
+  take,
+  recover,
+  patch,
+  managedPlot,
+} from "./ecology";
 import { workHistoryLimit } from "./chapter";
 import { contribute } from "./relations";
 import { unload, nearPost } from "./settlement";
@@ -112,11 +119,13 @@ export class Simulation {
     automate(s, dt, this.changed);
     const manual = dir.x || dir.z;
     if (manual) this.stop();
+    const road = s.storey ? 0 : pathSpeed(s, h);
     const step =
       dt *
       b.speed *
       (1 +
-        (s.storey ? 0 : pathSpeed(s, h)) +
+        road +
+        (road ? bonus(s, "roadStep") : 0) +
         bonus(s, "pace") +
         Math.min(b.maxStride, bonus(s, "stride")));
     this.moving = false;
@@ -165,6 +174,7 @@ export class Simulation {
             distance(h, t) <=
               def.radius +
                 b.deposit +
+                bonus(s, "unload") +
                 (t.level > 1 && u.effect === "range" ? u.value : 0)
           );
         }))
@@ -198,20 +208,26 @@ export class Simulation {
         if (this.work < b.work) return;
         this.work = 0;
       }
+      const local = countries[district(s.seed, target)]?.staple === id;
+      const extra = strong && local ? bonus(s, "localLore") : 0;
       const n = take(
         s,
         target,
-        Math.min(room, b.maxYield, item(s, id).yield ?? 1),
+        Math.min(room, Math.min(b.maxYield, item(s, id).yield ?? 1) + extra),
       );
       if (!n) return;
       s.focus = strong
         ? 0
-        : Math.min(harvest.focus, s.focus + patch(s, target)!.charge);
+        : Math.min(
+            harvest.focus,
+            s.focus +
+              patch(s, target)!.charge +
+              (managedPlot(s, k) ? bonus(s, "tending") : 0),
+          );
       this.impact = { ...target, type: id, amount: n, strong };
       this.changed.add(k);
       add(s.bag, id, n);
-      if (countries[district(s.seed, target)]?.staple === id)
-        s.wildHarvest += n;
+      if (local) s.wildHarvest += n;
       s.effort++;
       if (s.worked.length < workHistoryLimit && !s.worked.includes(k))
         s.worked.push(k);

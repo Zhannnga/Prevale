@@ -33,7 +33,7 @@ export function quantity(s: Game, p: Point) {
   const type = resource(s, p);
   return type ? (s.nodes[key(p)]?.left ?? supply(s, p)) : 0;
 }
-function managedPlot(s: Game, id: string) {
+export function managedPlot(s: Game, id: string) {
   return (
     (s.plants[id] === "food" || s.plants[id] === "wood") &&
     !Object.hasOwn(startingNodes, id)

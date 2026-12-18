@@ -8,7 +8,7 @@ import { projects, landmarks, field } from "./chapter";
 import type { Game } from "./state";
 import { add, amount, spend, price } from "./economy";
 import { tier, metrics, benefit } from "./development";
-import { unlocked } from "./progression";
+import { unlocked, bonus } from "./progression";
 import { distance, key, point, tile } from "./world";
 import { open, route } from "./navigation";
 
@@ -56,7 +56,9 @@ export const atHome = (s: Game) =>
 export const nearPost = (s: Game, except = "") =>
   !s.storey && s.posts.some((k) => k !== except && inReach(s, point(k)));
 export const marketAccess = (s: Game) =>
-  atHome(s) || (policy(s, "caravans") && nearPost(s));
+  atHome(s) ||
+  (s.owned.includes("innTrade") && atInn(s)) ||
+  (policy(s, "caravans") && nearPost(s));
 export const tradeYield = (s: Game) =>
   field.tradeReturn + (policy(s, "caravans") ? frontier.caravanGoods : 0);
 // Round each lot before multiplying, just as for separate trades.
@@ -206,14 +208,14 @@ export function passage(s: Game, id: string) {
   if (
     (!benefit(s, "travel") && !lanterns) ||
     s.trip ||
-    (!lanterns && amount(s.bag))
+    (!lanterns && amount(s.bag) > bonus(s, "portage"))
   )
     return false;
   const home = id === "home";
   const atPost = nearPost(s, id);
   if (
     home
-      ? !atPost
+      ? !atPost && !(s.owned.includes("homeward") && atInn(s))
       : !s.posts.includes(id) ||
         (!atHome(s) && !((benefit(s, "roads") || lanterns) && atPost))
   )

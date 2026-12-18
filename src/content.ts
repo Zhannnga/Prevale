@@ -72,6 +72,13 @@ export const characters: Registry<{ color: number }> = {
 };
 export const factions: Registry<unknown> = {};
 export type Effect =
+  | "unload"
+  | "tending"
+  | "localLore"
+  | "roadStep"
+  | "homeward"
+  | "portage"
+  | "innTrade"
   | "prospect"
   | "gather"
   | "stride"
@@ -155,6 +162,97 @@ export const skills: Registry<Upgrade> = {
     value: 2,
     group: "Skills",
     description: "Carry two more goods.",
+  },
+  rhythm3: {
+    name: "Steady hands III",
+    needs: ["rhythm2"],
+    stage: "village",
+    effect: "gather",
+    value: 0.04,
+    price: { wood: 70, stone: 56 },
+    group: "Skills",
+    description: "+4% base gathering speed.",
+  },
+  stride3: {
+    name: "Sure footing III",
+    needs: ["stride2"],
+    stage: "village",
+    effect: "stride",
+    value: 0.02,
+    price: { food: 58, stone: 36 },
+    group: "Skills",
+    description: "+2% base walking speed.",
+  },
+  packing3: {
+    name: "Load balance III",
+    needs: ["packing2"],
+    stage: "village",
+    effect: "unload",
+    value: 0.65,
+    price: { wood: 66, food: 48 },
+    group: "Skills",
+    description: "Drop off goods from farther away as you pass buildings.",
+  },
+  tending: {
+    name: "Careful tending",
+    needs: ["rhythm3"],
+    stage: "town",
+    effect: "tending",
+    value: 1,
+    price: { wood: 74, food: 60 },
+    group: "Skills",
+    description: "Gain an extra focus per swing on planted food and timber.",
+  },
+  localLore: {
+    name: "Local lore",
+    needs: ["rhythm3"],
+    stage: "city",
+    effect: "localLore",
+    value: 1,
+    price: { stone: 84, food: 62 },
+    group: "Skills",
+    description:
+      "A focused strike takes one more good from a region’s specialty, if it lasts.",
+  },
+  roadStep: {
+    name: "Road stride",
+    needs: ["stride3"],
+    stage: "town",
+    effect: "roadStep",
+    value: 0.12,
+    price: { stone: 76, food: 54 },
+    group: "Skills",
+    description: "Walk 12% faster on paths and paving.",
+  },
+  homeward: {
+    name: "Homeward",
+    needs: ["stride3", "trail", "inn"],
+    stage: "city",
+    effect: "homeward",
+    value: 1,
+    price: { wood: 86, food: 68 },
+    group: "Skills",
+    description: "Take the post road home from an inn for the usual fare.",
+  },
+  portage: {
+    name: "Light freight",
+    needs: ["packing3", "trail"],
+    stage: "town",
+    effect: "portage",
+    value: 6,
+    price: { wood: 72, stone: 60 },
+    group: "Skills",
+    description: "Take up to six goods on the post roads.",
+  },
+  innTrade: {
+    name: "Travelling seller",
+    needs: ["packing3", "fair", "inn"],
+    stage: "city",
+    effect: "innTrade",
+    value: 1,
+    price: { wood: 82, food: 65 },
+    group: "Skills",
+    description: "Use your market trades at any inn.",
   },
 };
 export type Item = Requirements & {
