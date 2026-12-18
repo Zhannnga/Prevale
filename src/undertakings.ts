@@ -15,6 +15,7 @@ export type Trial = {
     | "relay";
   test?: [Metric | "localTrust", number, string];
   fresh?: boolean;
+  shelter?: string[];
 };
 type Step = { story: string; options: Registry<Trial> };
 type Work = {
@@ -30,6 +31,7 @@ export const civicRules = {
   coverage: 2,
   renewal: 1,
   crewPace: 0.25,
+  campRange: 6,
   watchRange: 14,
   separation: 9,
   watchSight: 3,
@@ -393,6 +395,13 @@ Object.assign(works, {
       story:
         "A seam in the cliff has split. Test fresh fittings or recruit stonecutters who know this slope.",
       options: {
+        lodge: {
+          where: "camp",
+          label: "Set up a stonecutters’ shelter",
+          cost: { stone: 58, wood: 38 },
+          shelter: ["masonry", "slate"],
+          test: ["localTrust", 3, "Earn all three marks here"],
+        },
         braces: newWork(
           "workshop",
           "Test braces under load",
@@ -425,6 +434,13 @@ Object.assign(works, {
       story:
         "The raft drifts in the current. Chart its course or hold it fast to the bank.",
       options: {
+        store: {
+          where: "camp",
+          label: "Keep spare ropes dry by the water",
+          cost: { wood: 46, food: 36 },
+          shelter: ["chest", "roof"],
+          test: ["localTrust", 3, "Earn all three marks here"],
+        },
         pilots: newWork("field", "Mark deep channels", { food: 85, wood: 55 }, [
           "survey",
           7,
@@ -456,6 +472,13 @@ Object.assign(works, {
     {
       story: "Choose a safe line through the canopy.",
       options: {
+        shelter: {
+          where: "camp",
+          label: "Build a meeting place for the keepers",
+          cost: { wood: 60, stone: 38 },
+          shelter: ["bench", "window", "roof"],
+          test: ["localTrust", 3, "Earn all three marks here"],
+        },
         trail: newWork(
           "field",
           "Walk the woodland paths",

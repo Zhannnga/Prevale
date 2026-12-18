@@ -178,6 +178,7 @@ export const field = {
   travel: { food: 5 },
 
   tradeSize: 32,
+  tradeBatch: 5,
   tradeReturn: 18,
   service: 24,
 };

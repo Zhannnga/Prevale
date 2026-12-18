@@ -33,7 +33,7 @@ import { View } from "./render";
 import { Simulation } from "./simulation";
 import { create, Game } from "./state";
 import { button, counters, drawer, hud, menu, message } from "./ui";
-import { hire, source, train, outfit } from "./workers";
+import { hire, hiringBlock, source, train, outfit } from "./workers";
 let method = "",
   ordering = false,
   crossing = false,
@@ -211,6 +211,7 @@ function tool(action: string, id = "") {
   } else main.insertAdjacentHTML("beforeend", html);
 }
 function show(name = "") {
+  if (paused) last = performance.now();
   view.edit = undefined;
   visiting = "";
   crossing = false;
@@ -258,7 +259,7 @@ function settings() {
 }
 const input = new Input(
   view,
-  () => !!sim && !paused,
+  () => !!sim && !paused && !suspended,
   (p) => {
     const s = sim!.s;
     if (view.edit) {
@@ -586,15 +587,15 @@ main.onclick = (e) => {
     notify("Pack delivered");
     return;
   }
-  if (["resolve", "complete", "trade", "passage"].includes(id)) {
+  if (["resolve", "complete", "trade", "bulkTrade", "passage"].includes(id)) {
     const known = Object.keys(s.company).length;
     const ok =
       id === "resolve"
         ? resolve(s, arg, n)
         : id === "complete"
           ? complete(s, arg)
-          : id === "trade"
-            ? trade(s, arg, n)
+          : id === "trade" || id === "bulkTrade"
+            ? trade(s, arg, n, id === "bulkTrade" ? field.tradeBatch : 1)
             : passage(s, arg);
     if (!ok) return notify("Check location, requirements and supplies");
     if (id === "resolve") {
@@ -624,8 +625,16 @@ main.onclick = (e) => {
     update();
     return;
   }
-  if (id === "hire" && !workers[arg]?.production && !source(s, arg, +n))
-    return notify("No suitable resource nearby");
+  if (id === "hire" && s.sites[+n] && workers[arg]) {
+    const block = hiringBlock(s, +n);
+    if (block) return notify(block);
+    if (!workers[arg].production && !source(s, arg, +n))
+      return notify(
+        "No reachable " +
+          resources[workers[arg].resource].label.toLowerCase() +
+          " nearby. Check access or let supplies recover.",
+      );
+  }
   const success =
     id === "produce" || id === "batch"
       ? produce(s, +arg, n, id === "batch" ? 5 : 1)
@@ -661,26 +670,40 @@ window.onresize = () => {
   view.resize();
   dirty = true;
 };
-window.onpagehide = save;
-document.onvisibilitychange = () => {
-  if (document.hidden) {
-    save();
-    input.keys.clear();
-  }
+// Visible windows can lose focus without a visibility change. Never count
+// inactive time toward a stroke, a delivery, regrowth or an expedition.
+let suspended = document.hidden || !document.hasFocus();
+function suspend() {
+  if (!suspended) save();
+  suspended = true;
+  input.keys.clear();
+}
+function resume() {
+  if (document.hidden || !document.hasFocus()) return;
   last = performance.now();
-};
+  suspended = false;
+}
+window.addEventListener("blur", suspend);
+window.addEventListener("focus", resume);
+window.addEventListener("pagehide", suspend);
+window.addEventListener("pageshow", resume);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) suspend();
+  else resume();
+});
 let lastGhost: (Point & { id: string }) | undefined;
 let last = 0,
   ui = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
   if (
+    suspended ||
     document.hidden ||
     (paused && !dirty) ||
     (!dirty && now - last < 1000 / (sim ? fps : 30) - 0.6)
   )
     return;
-  const dt = Math.min((now - last) / 1000, 0.09);
+  const dt = Math.max(0, Math.min((now - last) / 1000, 0.09));
   last = now;
   if (sim && !paused) {
     const dir = input.direction(dt);

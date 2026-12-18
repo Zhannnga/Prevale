@@ -15,7 +15,8 @@ import { send } from "../src/exploration";
 import { passage } from "../src/settlement";
 import { offers } from "../src/diplomacy";
 import { atWorkplace } from "../src/industry";
-import { point } from "../src/world";
+import { assemble, clearLot, brush } from "../src/assembly";
+import { point, key } from "../src/world";
 
 const reload = (s: Game) =>
   decode(JSON.stringify({ ...s, version: saveVersion, seen: [...s.seen] }));
@@ -65,7 +66,7 @@ test("v12 migration credits prior work, preserves fog and trips, and hides unear
   assert(!book.includes(works.fen.name));
   assert(!book.includes(vows.paths.name));
   assert(!advance(s, "fen", 0, "pledge"));
-  assert(!light(s, "fen","guild") && !found(s, "paths"));
+  assert(!light(s, "fen", "guild") && !found(s, "paths"));
   s.company.linn.developed = false;
   assert.equal(development(s).id, "town");
   assert(!drawer(s, "book").includes(works.court.name));
@@ -153,4 +154,44 @@ test("watch posts respect fog, spacing, costs and identity across reloads", () =
   s.relay = [];
   delete s.watches.fen;
   assert.throws(() => reload(s));
+});
+
+test("regional building alternatives require a real nearby structure and full trust at handover", () => {
+  for (const id of ["fen", "weald", "crags"]) {
+    let s = fixture();
+    if (id === "crags") {
+      s.bonds.crags = s.bonds.weald;
+      delete s.bonds.weald;
+      s.finds[s.bonds.crags.site] = id;
+    }
+    s.sites.push(
+      { id: "shed", x: -4, z: -2, level: 1 },
+      { id: "hall", x: 4, z: -2, level: 1 },
+    );
+    for (const work of ["atlas", "roadsmen", "foundry"]) done(s, work);
+    s.hero = point(s.bonds[id].site);
+    const [option, trial] = Object.entries(works[id].steps[1].options).find(
+      ([, t]) => t.shelter,
+    )!;
+    assert(advance(s, id, 0, "pledge"));
+    const empty = structuredClone(s);
+    assert(!advance(s, id, 1, option));
+    assert.deepEqual(s, empty);
+    for (let x = -4; x <= 4; x++)
+      for (let z = -20; z < -5; z++) s.seen.add(key({ x, z }));
+    const lot = [1, 2, 3, 4, 5]
+      .map((offset) => ({ x: s.hero.x, z: s.hero.z - offset }))
+      .find((p) => clearLot(s, p))!;
+    assert(lot);
+    for (const part of ["foundation", ...trial.shelter!]) {
+      assert.equal(assemble(s, { ...brush(), id: part }, lot), "");
+    }
+    s = reload(s);
+    s.bonds[id].hosted = false;
+    assert(!advance(s, id, 1, option));
+    s.bonds[id].hosted = true;
+    assert(advance(s, id, 1, option));
+    assert(!advance(s, id, 1, option));
+    assert.deepEqual(reload(s), s);
+  }
 });

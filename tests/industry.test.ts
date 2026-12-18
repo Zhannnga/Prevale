@@ -211,3 +211,79 @@ test("new harvesting specialists require a reachable source and deliver from the
     assert.deepEqual(reload(s), s);
   }
 });
+
+test("one prepared lot feeds one batch across difficulties", () => {
+  for (const difficulty of ["gentle", "standard", "hard"]) {
+    const s = prepared(52, difficulty);
+    for (const [station, prep, finish, raw] of [
+      ["forge", "sortOre", "smelt", "ore"],
+      ["kiln", "washClay", "fireBrick", "clay"],
+    ]) {
+      const base = plant(s, station);
+      visit(s, base);
+      assert(produce(s, base, prep));
+      assert(produce(s, base, finish));
+      assert.equal(s.stock[raw], 0);
+      assert(!produce(s, base, finish));
+    }
+  }
+});
+
+test("local shifts need training and a deliberate assignment, preserve reserves and stop at target", () => {
+  for (const [station, prep, finish, worker, local, output] of [
+    ["forge", "sortOre", "smelt", "smelter", "localIron", "iron"],
+    ["kiln", "washClay", "fireBrick", "potter", "localBrick", "brick"],
+  ]) {
+    let s = prepared(52, "hard");
+    const base = plant(s, station);
+    visit(s, base);
+    assert(produce(s, base, prep) && produce(s, base, finish));
+    assert(hire(s, worker, base));
+    assert(!assign(s, 0, local));
+    assert(train(s, 0));
+    assert(!produce(s, base, local));
+    assert(!assign(s, 0, "assayedIron"));
+    assert(assign(s, 0, local));
+    const start = s.stock[output];
+    s.stock.stone =
+      industryRules.reserve.stone + price(s, recipes[local].cost).stone - 1;
+    tick(s, 60);
+    assert.equal(s.stock[output], start);
+    s.stock.stone++;
+    tick(s, 10);
+    s = reload(s);
+    tick(s, 45);
+    assert.equal(s.stock[output], start * 2);
+    assert.equal(s.stock.stone, industryRules.reserve.stone);
+    s.stock.stone = 2000;
+    tick(s, 850);
+    assert.equal(s.stock[output], industryRules.localLimit);
+    assert.equal(s.batches[local], industryRules.localLimit / start - 1);
+    assert.deepEqual(reload(s), s);
+    if (station === "forge") {
+      s.company.edric = { recruited: true, developed: false, uses: 0 };
+      assert(assign(s, 0, "assayedIron"));
+      assert(recipes.assayedIron.cost.stone < recipes[local].cost.stone);
+    }
+  }
+});
+
+test("upgrades belong to their workplace and existing cross-workplace assignments survive", () => {
+  const s = prepared();
+  const forge = plant(s, "forge");
+  const other = plant(s, "forge");
+  s.stock.brick = 30;
+  assert(improve(s, other));
+  visit(s, forge);
+  assert(produce(s, forge, "sortOre", 5) && produce(s, forge, "smelt"));
+  assert(hire(s, "smelter", forge) && train(s, 0));
+  s.stock.iron = 25;
+  assert(outfit(s, 0));
+  assert(!produce(s, forge, "bankedFire"));
+  assert(!assign(s, 0, "bankedFire"));
+  s.hands[0].recipe = "bankedFire";
+  const old = reload(s);
+  tick(old, 19);
+  assert.equal(old.batches.bankedFire, 1);
+  assert(assign(old, 0, "smelt") && !assign(old, 0, "bankedFire"));
+});

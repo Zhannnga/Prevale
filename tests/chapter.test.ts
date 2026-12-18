@@ -9,8 +9,9 @@ import {
 import { works, civicRules, bearers, vows } from "../src/undertakings";
 import { neighbors } from "../src/distribution";
 import { metrics } from "../src/development";
-import { produce } from "../src/industry";
-import { recipes } from "../src/content";
+import { assign, produce } from "../src/industry";
+import { price } from "../src/economy";
+import { recipes, difficulties, industryRules } from "../src/content";
 import { valid } from "../src/construction";
 import { newCompany } from "../src/expansion";
 import { offers, deal } from "../src/diplomacy";
@@ -50,6 +51,8 @@ import {
   approachFind,
   resolve,
   trade,
+  tradeCost,
+  tradeYield,
   bridge,
   relay,
   passage,
@@ -179,13 +182,23 @@ const strategies = (["equipment", "settlement", "frontier"] as const).flatMap(
   ],
 );
 for (const seed of [52, 12, 99])
-  for (const { focus, strikes, single } of strategies) {
-    const name = `2h ${focus} ${seed} strikes=${strikes}${single ? " single workshop" : ""}`;
+  for (const { focus, strikes, single, difficulty } of [
+    ...strategies.map((v) => ({ ...v, difficulty: "standard" })),
+    ...["standard", "gentle", "hard"].map((difficulty) => ({
+      focus: "balanced" as const,
+      strikes: true,
+      single: false,
+      difficulty,
+    })),
+  ]) {
+    const name = `${difficulty} ${difficulty === "standard" ? "2h" : "scaled"} ${focus} ${seed} strikes=${strikes}${single ? " single workshop" : ""}`;
     test(name, async () => {
-      const s = create(seed),
+      const s = create(seed, difficulty),
         sim = new Simulation(s);
       const active = [0, 0, 0, 0];
-      let limit = 7200,
+      const opening = 7200 * difficulties[difficulty].cost;
+      const householdStart = focus === "balanced" || focus === "settlement";
+      let limit = opening,
         time = 0,
         gather = 0,
         trips = 0,
@@ -196,7 +209,7 @@ for (const seed of [52, 12, 99])
         for (let i = 0; i < Math.round(seconds * 10) && time < limit; i++) {
           if (sim.target && !sim.path.length) {
             gather += 0.1;
-            if (time < 7200) active[Math.floor(time / 1800)] += 0.1;
+            if (time < opening) active[Math.floor((time * 4) / opening)] += 0.1;
           }
           if (strikes && sim.target && !sim.path.length && sim.ready)
             sim.nearest();
@@ -275,6 +288,25 @@ for (const seed of [52, 12, 99])
           "ironSickle",
           "satchel",
         ],
+        balanced: [
+          "sickle",
+          "home",
+          "gleaner",
+          "basket",
+          "broadAxe",
+          "shed",
+          "scout",
+          "bronzePick",
+          "hall",
+          "socketHook",
+          "socketAxe",
+          "socketPick",
+          "satchel",
+          "ironSickle",
+          "ironPick",
+          "ironAxe",
+          "rhythm",
+        ],
         frontier: [
           "sickle",
           "basket",
@@ -301,7 +333,7 @@ for (const seed of [52, 12, 99])
         "shed+",
         ...(focus === "equipment" ? ["roll", "steelPick", "frame"] : []),
         "train",
-        "gleaner",
+        focus === "balanced" ? "forester" : "gleaner",
         "outfit",
         "paths",
         "hall+",
@@ -316,9 +348,14 @@ for (const seed of [52, 12, 99])
       ];
       const arrived = new Set<string>();
       const affordable = (cost: Goods) =>
-        Object.entries(cost).every(([k, n]) => (s.stock[k] ?? 0) >= n);
+        Object.entries(price(s, cost)).every(
+          ([k, n]) => (s.stock[k] ?? 0) >= n,
+        );
+      const homeHire = (id: string) =>
+        householdStart &&
+        id === (focus === "balanced" ? "gleaner" : "forester");
       let lastSurvey = -1000;
-      while (time < 7200) {
+      while (time < opening) {
         const base = s.sites.findIndex((t) => t.id === "hall"),
           depot = s.sites.findIndex((t) => t.id === "shed");
         const pending = Object.keys(s.finds).find((k) => !arrived.has(k));
@@ -379,8 +416,7 @@ for (const seed of [52, 12, 99])
             return base >= 0 && unlocked(s, buildings.hall.upgrade);
           if (id === "kit") return !!s.scout;
           if (id === "train" || id === "outfit") return !!s.hands.length;
-          if (id === "forester" && focus === "settlement")
-            return !!offer(s, id, 0);
+          if (homeHire(id)) return !!offer(s, id, 0);
           if (workers[id])
             return (
               base >= 0 && unlocked(s, workers[id]) && s.hands.length < beds(s)
@@ -391,17 +427,18 @@ for (const seed of [52, 12, 99])
           tick(5);
           continue;
         }
-        const cost: Goods =
-          order === "forester" && focus === "settlement"
+        const cost = price(
+          s,
+          homeHire(order)
             ? offer(s, order, 0)!
             : order === "scout"
               ? survey.price
               : order === "kit"
                 ? survey.upgrade
                 : order === "train"
-                  ? workers.forester.training
+                  ? workers[s.hands[0].id].training
                   : order === "outfit"
-                    ? workers.forester.kit
+                    ? workers[s.hands[0].id].kit
                     : order === "home" || order.endsWith("+")
                       ? buildings[order.replace("+", "")].upgrade.price
                       : (
@@ -409,7 +446,8 @@ for (const seed of [52, 12, 99])
                           workers[order] ??
                           equipment[order] ??
                           upgrades[order]
-                        ).price;
+                        ).price,
+        );
         const missing = Object.keys(cost).filter((k) => s.stock[k] < cost[k]);
         if (missing.length) {
           const extra = Object.keys(s.stock).find(
@@ -444,10 +482,10 @@ for (const seed of [52, 12, 99])
                           ? hire(
                               s,
                               id,
-                              id === "gleaner"
-                                ? depot
-                                : id === "forester" && focus === "settlement"
-                                  ? 0
+                              homeHire(id)
+                                ? 0
+                                : id === "gleaner"
+                                  ? depot
                                   : base,
                             )
                           : buildings[id]
@@ -477,15 +515,14 @@ for (const seed of [52, 12, 99])
         );
       }
       const windows = Array.from({ length: 4 }, (_, i) =>
-        events.filter((e) => Math.floor(e.at / 1800) === i),
+        events.filter((e) => Math.floor((e.at * 4) / opening) === i),
       );
       const variety = windows.map((w) => new Set(w.map((e) => e.kind)).size);
       const first = events.find((e) => e.kind === "gear")!.at;
       assert(first > 80 && first <= 300);
       const hireTime = events.find((e) => e.kind === "hire")!.at,
         explorerTime = events.find((e) => e.kind === "recruit")!.at;
-      if (focus === "settlement")
-        assert(hireTime < explorerTime && s.deliveries > 0);
+      if (householdStart) assert(hireTime < explorerTime && s.deliveries > 0);
       console.log(
         "First collector, survey and deliveries",
         Math.round(hireTime / 60),
@@ -499,8 +536,8 @@ for (const seed of [52, 12, 99])
         gear: events.filter((e) => e.kind === "gear").length,
         decisions: windows.map((w) => w.length),
         variety,
-        manual: Math.round(gather / 72),
-        byPeriod: active.map((a) => Math.round(a / 18)),
+        manual: Math.round((100 * gather) / opening),
+        byPeriod: active.map((a) => Math.round((400 * a) / opening)),
         shortage,
         visits,
         staff: s.hands.length,
@@ -513,28 +550,92 @@ for (const seed of [52, 12, 99])
       assert(shortage < 360);
       assert(atStage(s, "village"));
       assert(overview(s).earned.length >= 7);
-      // Continue the workforce runs beyond the timing sample. Finish from
+      // Continue every active opening and the continuous workforce runs. Finish from
       // real earnings and verify the world remains playable afterward.
-      if (focus === "settlement") {
-        limit = 10800;
+      if (householdStart || strikes) {
+        limit = 5 * 3600;
         function fund(cost: Goods) {
           while (time < limit && !affordable(cost)) {
-            const missing = Object.keys(cost).find(
-              (id) => (s.stock[id] ?? 0) < cost[id],
+            const due = price(s, cost);
+            const missing = Object.keys(due).find(
+              (id) => (s.stock[id] ?? 0) < due[id],
             )!;
+            if (focus === "balanced") {
+              // Keep the current plan funded. Use actual earned trading rights
+              // for deficits large enough to justify a shipment.
+              const spare = ["wood", "food", "stone"].find(
+                (r) =>
+                  s.stock[r] - (due[r] ?? 0) >=
+                  tradeCost(s, r, field.tradeBatch),
+              );
+              if (
+                spare &&
+                due[missing] - s.stock[missing] >=
+                  tradeYield(s) * (field.tradeBatch - 1) &&
+                trade(s, spare, missing, field.tradeBatch)
+              ) {
+                act("shipment");
+                continue;
+              }
+            }
             trip(missing);
           }
           assert(affordable(cost));
         }
+        const hall = s.sites.findIndex((t) => t.id === "hall");
+        const shed = s.sites.findIndex((t) => t.id === "shed");
+        if (s.sites[shed].level === 1) {
+          fund(buildings.shed.upgrade.price);
+          assert(improve(s, shed));
+        }
+        if (s.sites[hall].level === 1) {
+          fund(buildings.hall.upgrade.price);
+          assert(improve(s, hall));
+        }
+        if (s.hands[0].level === 1) {
+          fund(workers[s.hands[0].id].training);
+          assert(train(s, 0));
+        }
+        for (const id of ["gleaner", "mason"]) {
+          if (s.hands.some((h) => h.id === id)) continue;
+          fund(workers[id].price);
+          assert(hire(s, id, id === "gleaner" ? shed : hall));
+        }
         const second = s.hands[1];
         fund(workers[second.id].training);
         assert(train(s, 1));
-        for (const id of ["guild", "festival", "charter"]) {
+        if (focus === "balanced") {
+          for (const id of [
+            "rhythm",
+            "stride",
+            "packing",
+            "rhythm2",
+            "paths",
+          ]) {
+            if (s.owned.includes(id)) continue;
+            fund(upgrades[id].price);
+            assert(buy(s, id), id);
+          }
+        }
+        for (const id of [
+          "guild",
+          focus === "balanced" ? "quarters" : "festival",
+          "charter",
+        ]) {
           if (s.plans.includes(id)) continue;
           fund(projects[id].price);
           assert(complete(s, id), id);
         }
         assert.equal(development(s).id, "town");
+        if (focus === "balanced") {
+          // Reinvest in supply rather than carrying the same three workers
+          // through the whole game. Keep trades backed by real deliveries.
+          for (const id of ["forester", "gleaner"]) {
+            fund(workers[id].price);
+            assert(hire(s, id, id === "gleaner" ? shed : hall));
+            act("hire");
+          }
+        }
         console.log(
           "Current scope completed in minutes",
           Math.round(time / 60),
@@ -543,7 +644,7 @@ for (const seed of [52, 12, 99])
         trip("stone");
         assert(s.effort > effort);
         // Keep playing on the same economy, with no injected goods or goals.
-        limit = 4 * 3600;
+        limit = 7 * 3600;
         for (let step = 0; step < 30 && !s.plans.includes("roads"); step++) {
           for (const [k, type] of Object.entries(s.finds)) {
             const choices = landmarks[type].choices;
@@ -614,10 +715,12 @@ for (const seed of [52, 12, 99])
           fund(survey.upgrade);
           assert(equip(s));
         }
-        assert(canAppoint(s, "linn"), "resolve guided sites to build trust");
-        fund(tuning.councilPrice);
-        assert(appoint(s, "linn"));
-        assert(overview(s).earned.includes("adviser"));
+        if (focus !== "balanced") {
+          assert(canAppoint(s, "linn"), "resolve guided sites to build trust");
+          fund(tuning.councilPrice);
+          assert(appoint(s, "linn"));
+          assert(overview(s).earned.includes("adviser"));
+        } else assert(!s.adviser);
         assert.equal(
           ["linn", "oswin", "bren"].filter((id) => s.company[id]?.developed)
             .length,
@@ -629,7 +732,7 @@ for (const seed of [52, 12, 99])
           "orders",
           s.expeditions,
         );
-        limit = 6 * 3600;
+        limit = 9 * 3600;
         const home = { x: 0, z: 2 };
         walk(home);
         for (let n = 0; n < 40 && Object.keys(s.bonds).length < 2; n++) {
@@ -748,6 +851,8 @@ for (const seed of [52, 12, 99])
           s.expeditions,
         );
         const industryStart = time;
+        const workshopTrips = () =>
+          events.filter((e) => e.kind === "supply").length;
         walk(home);
         for (const [building, prep, recipe, worker] of strikes
           ? [
@@ -836,7 +941,10 @@ for (const seed of [52, 12, 99])
             ["iron", "sortOre", "forge"],
             ["brick", "washClay", "kiln"],
           ]) {
-            while ((s.stock[r] ?? 0) < (cost[r] ?? 0) && time < limit) {
+            while (
+              (s.stock[r] ?? 0) < (price(s, cost)[r] ?? 0) &&
+              time < limit
+            ) {
               const needs: Goods = { wood: 60 };
               for (const [id, n] of Object.entries(recipes[prep].cost))
                 needs[id] = n * 5 + 35;
@@ -847,7 +955,7 @@ for (const seed of [52, 12, 99])
               travelHome();
               const start = s.stock[r] ?? 0;
               for (let i = 0; i < 5 && (s.stock[r] ?? 0) < start + 15; i++) {
-                if ((s.stock[r] ?? 0) >= (cost[r] ?? 0)) break;
+                if ((s.stock[r] ?? 0) >= (price(s, cost)[r] ?? 0)) break;
                 const missing = ["stone", "food", "wood"].find(
                   (k) => s.stock[k] < (cost[k] ?? 0) + 50,
                 );
@@ -869,6 +977,19 @@ for (const seed of [52, 12, 99])
           const n = s.works[id]?.steps.length ?? 0;
           const t = works[id].steps[n].options[option];
           stock(t.cost);
+          // On Gentle, paying the bill may need fewer than the trial batches.
+          if (t.test?.[0] === "forgings") {
+            const status = trialStatus(s, id, t);
+            if (status.value < status.target) {
+              const goods =
+                (s.stock.iron ?? 0) +
+                (status.target - status.value) * recipes.smelt.output.iron;
+              stock({
+                ...t.cost,
+                iron: Math.ceil(goods / difficulties[difficulty].cost),
+              });
+            }
+          }
           if (t.where === "watch") {
             for (let tries = 0; tries < 40; tries++) {
               const target = [...s.seen].find(
@@ -928,6 +1049,11 @@ for (const seed of [52, 12, 99])
         step("granary", strikes ? "bands" : "vault");
         if (strikes) {
           step("foundry", "mentor");
+          if (focus === "balanced") {
+            const i = s.hands.findIndex((h) => h.id === "smelter");
+            assert(assign(s, i, "localIron"));
+            resume();
+          }
           step("court", "council");
           // Earn fresh testimony at known sites, ordering new expeditions if needed.
           while (
@@ -951,6 +1077,30 @@ for (const seed of [52, 12, 99])
           }
           step("court", "field");
           step("court", "oaths");
+          if (focus === "balanced") {
+            const trial = works.foundry.steps[1].options.metal;
+            const iron = price(s, trial.cost).iron;
+            const i = s.hands.findIndex((h) => h.id === "smelter");
+            const inputs = { ...industryRules.reserve };
+            for (const [r, n] of Object.entries(
+              price(s, recipes.localIron.cost),
+            ))
+              inputs[r] += n;
+            while (
+              time < limit &&
+              (trialStatus(s, "foundry", trial).value < trial.test![1] ||
+                s.stock.iron < iron)
+            ) {
+              const short = Object.keys(inputs).find(
+                (r) => s.stock[r] < inputs[r],
+              );
+              if (short) trip(short);
+              else trip(["food", "wood", "stone"][trips % 3]);
+            }
+            assert(s.batches.localIron > 0);
+            assert(assign(s, i, "smelt"));
+            assert(!s.adviser);
+          }
           step("foundry", "metal");
           step("foundry", single ? "abroad" : "local");
         } else {
@@ -1051,6 +1201,7 @@ for (const seed of [52, 12, 99])
         stock(vows[vow].trial.cost);
         if (
           !single &&
+          focus === "settlement" &&
           process.env.PREVALE_CHROME === "1" &&
           seed === 52 &&
           strikes
@@ -1068,6 +1219,8 @@ for (const seed of [52, 12, 99])
         assert.equal(development(s).id, "realm");
         console.log(
           "Fresh through completion",
+          focus,
+          difficulty,
           single ? "specialist" : "both",
           seed,
           strikes,
@@ -1079,6 +1232,12 @@ for (const seed of [52, 12, 99])
           "sites",
           s.deliveries,
           "deliveries",
+          workshopTrips(),
+          "supply visits",
+          trips,
+          "manual trips",
+          events.filter((e) => e.kind === "shipment").length,
+          "shipments",
         );
         resume();
         stock(civicRules.change);
@@ -1096,3 +1255,24 @@ for (const seed of [52, 12, 99])
       }
     });
   }
+
+test("large exchanges spend exactly the same goods and rights as separate orders", () => {
+  for (const d of ["gentle", "standard", "hard"]) {
+    const s = create(52, d);
+    s.plans.push("fair");
+    s.deliveries = field.tradeBatch * field.service;
+    s.stock.wood = tradeCost(s, "wood", field.tradeBatch) - 1;
+    assert(!trade(s, "wood", "food", field.tradeBatch));
+    assert(!trade(s, "wood", "food", -1));
+    assert.equal(s.trades, 0);
+    s.stock.wood++;
+    assert(drawer(s, "book").includes("bulkTrade:wood:food"));
+    const separate = structuredClone(s);
+    assert(trade(s, "wood", "food", field.tradeBatch));
+    for (let i = 0; i < field.tradeBatch; i++)
+      assert(trade(separate, "wood", "food"));
+    assert.deepEqual(s, separate);
+    s.stock.wood = 500;
+    assert(!trade(s, "wood", "food", field.tradeBatch));
+  }
+});

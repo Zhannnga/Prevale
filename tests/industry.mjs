@@ -53,6 +53,11 @@ try {
   await click("produce:" + base + ":smelt");
   await click("crew");
   await click("hire:smelter:" + base);
+  await click("train:0");
+  await click("assign:0:localIron");
+  await p.waitForFunction(
+    () => window.view.sim.s.hands[0].recipe === "localIron",
+  );
   await click("assign:0");
   await p.reload();
   await observe();
@@ -62,8 +67,26 @@ try {
       window.view?.sim.s.stock.iron === 3 &&
       window.view.sim.s.hands[0].recipe === "",
   );
+  await p.evaluate(() => {
+    const s = window.view.sim.s;
+    s.hero = { x: 0, z: 2 };
+    s.plans.push("fair");
+    s.deliveries = 120;
+    s.stock.wood = 160;
+    s.stock.food = 0;
+  });
+  await click("book");
+  await click("bulkTrade:wood:food");
+  const after = await p.evaluate(() =>
+    JSON.parse(localStorage["kingdom.world.1"]),
+  );
+  assert.equal(after.trades, 5);
+  assert.equal(after.stock.wood, 0);
+  assert.equal(after.stock.food, 90);
   assert.deepEqual(errors, []);
-  console.log("Manual production, recruitment, pause and reload passed");
+  console.log(
+    "Production, recruitment, assignments, reload and bulk exchange passed",
+  );
 } finally {
   await browser.close();
 }

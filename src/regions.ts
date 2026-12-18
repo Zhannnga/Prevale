@@ -2,12 +2,15 @@ import type { Goods, Point, Registry, Requirements } from "./content";
 import type { Landmark } from "./chapter";
 import { hash, point } from "./world";
 
+const independentSurveys = 30;
 export const frontierRules = {
+  independentSurveys,
+  salvageBonus: 12,
   entry: {
     routes: [
       { needs: ["roads"] },
       { needs: ["charter"], minimum: { appointed: 1 } },
-      { needs: ["charter"], expeditions: 30 },
+      { needs: ["charter"], expeditions: independentSurveys },
     ],
   } as Requirements,
   visitRange: 96,
@@ -67,7 +70,7 @@ export const countries: Registry<Country> = {
     people: "Kiln League",
     banner: 0xb75932,
     story:
-      "The potters have clay to spare, but their kilns go cold without timber.",
+      "The quarry carts bring ore down the slopes. The potters need timber to keep their kilns warm.",
     demand: { wood: 32 },
     emergency: { food: 30 },
     cargo: { stone: 20 },

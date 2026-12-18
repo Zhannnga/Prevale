@@ -139,3 +139,34 @@ test("optional strikes reduce time to fill a pack without changing the supply bu
     assert(active < passive && active > 0.6 * passive);
   }
 });
+
+test("one order beside a drop-off stops after one load until the player moves", () => {
+  const s = create(52),
+    sim = new Simulation(s);
+  sim.nearest();
+  run(sim, 12000);
+  assert.equal(amount(s.bag), 10);
+  assert.equal(s.effort, 10);
+  assert.equal(sim.target, undefined);
+  assert.equal(sim.path.length, 0);
+  assert.deepEqual(s.stock, create(52).stock);
+  sim.select({ x: 0, z: 2 });
+  run(sim, 12000);
+  assert.equal(amount(s.bag), 0);
+  assert.equal(s.effort, 10);
+  assert.equal(amount(s.stock), amount(create(52).stock) + 10);
+});
+
+test("the first worker can cover a food shortage, with a single household place", () => {
+  const s = create(12);
+  s.stock = { wood: 300, food: 300, stone: 300 };
+  assert(improve(s, 0) && craft(s, "wood", "broadAxe"));
+  assert(!hire(s, "gleaner", 0));
+  assert(craft(s, "food", "sickle") && hire(s, "gleaner", 0));
+  assert(!hire(s, "forester", 0));
+  s.stock.food = 0;
+  run(new Simulation(s), 6000);
+  assert(s.deliveries > 40);
+  assert.equal(s.stock.food, s.deliveries);
+  assert.equal(s.effort, 0);
+});

@@ -145,3 +145,46 @@ test("disruptions shift demand and a connected route persists across a courier s
   assert(s.posts.includes(s.bonds[other].site));
   assert.deepEqual(reload(s), s);
 });
+
+test("a paid early order survives natural renewal and pays no duplicate seal", () => {
+  const s = run(1, 28),
+    id = Object.keys(s.bonds)[0];
+  s.hero = point(s.bonds[id].site);
+  assert(deal(s, id, "meet") && deal(s, id, "trade") && deal(s, id, "rush"));
+  s.expeditions += frontierRules.renewal;
+  const next = reload(s);
+  assert(deal(next, id, "trade"));
+  assert(next.bonds[id].rushed);
+  const seals = next.seals;
+  assert(deal(next, id, "trade"));
+  assert.equal(next.seals, seals);
+  assert(!deal(next, id, "trade"));
+});
+
+test("equipped harvesters get a single local salvage premium on matching terrain", () => {
+  for (const seed of [12, 52, 99]) {
+    const s = create(seed);
+    const k = "0,-16";
+    const type = countries[district(seed, point(k))].staple;
+    const [site, action, tool] =
+      type === "wood"
+        ? ["grove", "logs", "socketAxe"]
+        : type === "food"
+          ? ["orchard", "pick", "socketHook"]
+          : ["slide", "break", "socketPick"];
+    s.stock.food = 50;
+    s.seen.add(k);
+    s.hero = point(k);
+    s.finds[k] = site;
+    const basic = structuredClone(s);
+    s.gear[type] = tool;
+    assert(
+      drawer(s, "book").includes(
+        "extra " + (type === "wood" ? "timber" : type),
+      ),
+    );
+    assert(resolve(basic, k, action) && resolve(s, k, action));
+    assert.equal(s.stock[type] - basic.stock[type], frontierRules.salvageBonus);
+    assert(!resolve(s, k, action));
+  }
+});

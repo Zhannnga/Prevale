@@ -2,6 +2,8 @@ import { key, point, distance } from "./world";
 
 import { atHome } from "./settlement";
 import { atStage, metrics } from "./development";
+import { projects, milestones } from "./chapter";
+import { buildings, upgrades, parts } from "./content";
 import { unlocked } from "./progression";
 import { countries, frontierRules } from "./regions";
 import {
@@ -23,12 +25,81 @@ import {
 import type { Game } from "./state";
 import type { Entry } from "./journal";
 
+function villageAdvice(s: Game) {
+  const has = (id: string) => unlocked(s, { needs: [id] });
+  const hall = buildings.hall;
+  if (!has("home+")) return "Improve your farmhouse to make room for a worker.";
+  if (!has("shed")) return "Build a storehouse to expand your settlement.";
+  if (!has("hall"))
+    return (
+      "Build the " + hall.name + " near the resources your workers will gather."
+    );
+  if (!has("hall+")) {
+    if (!s.hands.length) return "Hire a worker to supply the village.";
+    const n = hall.upgrade.deliveries!;
+    if (s.deliveries < n)
+      return (
+        "Let workers deliver goods (" +
+        s.deliveries +
+        "/" +
+        n +
+        "). Spend surplus stock if the stores fill."
+      );
+    if (!s.scout)
+      return "Improve your pack and tools, then keep gathering and check Workers for new recruits.";
+    if (!unlocked(s, hall.upgrade))
+      return (
+        "Send your explorer on expeditions (" +
+        s.expeditions +
+        "/" +
+        hall.upgrade.expeditions +
+        ")."
+      );
+    return "Improve the " + hall.name + " for more beds and workstations.";
+  }
+  if (!has("guild"))
+    return (
+      "Investigate surveyed sites and finish " + projects.guild.name + " below."
+    );
+  if (unlocked(s, projects.charter)) return "";
+  const trade = ["fair", "trail", "festival"].find((id) => !has(id));
+  const craft = !has("shed+")
+    ? "improve your storehouse"
+    : !has("quarters")
+      ? metrics.crew(s) === 0
+        ? "train a worker"
+        : "finish " + projects.quarters.name
+      : !has("paths")
+        ? unlocked(s, upgrades.paths)
+          ? "learn " + upgrades.paths.name
+          : "improve your pack"
+        : "learn personal skills (" +
+          metrics.skills(s) +
+          "/" +
+          milestones.craftsmanship.target +
+          ")";
+  const market =
+    trade && unlocked(s, projects[trade])
+      ? "finish " + projects[trade].name
+      : "develop trade through worker deliveries";
+  return (
+    "Choose a way forward. For trade, " +
+    market +
+    ". For craftsmanship, " +
+    craft +
+    "."
+  );
+}
 export function civicJournal(
   s: Game,
   entry: Entry,
   button: (id: string, label: string, style?: string) => string,
 ) {
-  if (!atStage(s, "town")) return "";
+  if (!atStage(s, "town")) {
+    if (!atStage(s, "village")) return "";
+    const hint = villageAdvice(s);
+    return hint ? entry("Growing your village", hint) : "";
+  }
   if (!atStage(s, "city")) {
     let text = "Continue building and exploring. ";
     if (!metrics.masters(s))
@@ -38,9 +109,13 @@ export function civicJournal(
     if (!metrics.pacts(s)) {
       if (!unlocked(s, frontierRules.entry))
         text +=
-          "Keep sending expeditions (" +
+          (unlocked(s, projects.roads)
+            ? "Finish " + projects.roads.name + " or keep sending expeditions ("
+            : "Keep sending expeditions (") +
           s.expeditions +
-          "/30)" +
+          "/" +
+          frontierRules.independentSurveys +
+          ")" +
           (metrics.masters(s) ? " or appoint a trusted adviser" : "") +
           " to open new roads. ";
       else
@@ -48,9 +123,16 @@ export function civicJournal(
           ? "Visit a community, earn two marks and sign a pact. "
           : "Survey distant land for signs of neighbours. ";
     }
-    if (!metrics.guildOrders(s))
-      text +=
-        "Build a workshop and finish a batch. Guild orders need two working crafts or one craft and a friend.";
+    if (!metrics.guildOrders(s)) {
+      if (unlocked(s, projects.supplyGuild))
+        text +=
+          "Finish " + projects.supplyGuild.name + " in the projects below.";
+      else if (!metrics.industry(s))
+        text +=
+          "Build a workshop, walk up to it and make your first finished goods.";
+      else
+        text += "Bring a second craft into production or befriend a community.";
+    }
     return entry("A town with a future", text);
   }
   const visit = (id: string) =>
@@ -60,7 +142,11 @@ export function civicJournal(
       "paper",
     );
   function choice(id: string, t: Trial, action: string) {
-    const { task, target, value, local, ready, cost } = trialStatus(s, id, t);
+    const { task, target, value, local, ready, cost, shelter } = trialStatus(
+      s,
+      id,
+      t,
+    );
     const places = {
       relay: "Stand at your relay · " + s.watches[id]?.site,
       watch: "Stand on a suitable site",
@@ -81,6 +167,17 @@ export function civicJournal(
           Math.min(value, target) +
           "/" +
           target
+        : "",
+      t.test?.[0] === "service" && value < target
+        ? "Spend or trade goods if workers stop at full stores"
+        : "",
+      t.shelter
+        ? shelter
+          ? "Shelter ready"
+          : "On one foundation within " +
+            civicRules.campRange +
+            " tiles of this camp, build " +
+            t.shelter.map((id) => parts[id].name.toLowerCase()).join(" and ")
         : "",
       !local ? places[t.where] : "",
       wait ? "Wait for your explorer" : "",

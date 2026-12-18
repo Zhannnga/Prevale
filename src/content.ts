@@ -17,6 +17,7 @@ export const balance = {
   hallEffort: 640,
   trainedRate: 0.35,
   extraLoad: 3,
+  haulingPace: 0.3,
   maxPack: 40,
   maxYield: 2,
   maxGather: 0.2,
@@ -37,9 +38,22 @@ export const resources: Registry<{
   color: string;
   start?: number;
   tool?: string;
+  fixedLot?: boolean;
 }> = {
-  ore: { label: "Bog ore", model: "ore", color: "#a25841", tool: "stone" },
-  clay: { label: "Clay", model: "clay", color: "#b97a5e", tool: "stone" },
+  ore: {
+    label: "Bog ore",
+    model: "ore",
+    color: "#a25841",
+    tool: "stone",
+    fixedLot: true,
+  },
+  clay: {
+    label: "Clay",
+    model: "clay",
+    color: "#b97a5e",
+    tool: "stone",
+    fixedLot: true,
+  },
   iron: { label: "Bar iron", model: "bar", color: "#7894a1" },
   brick: { label: "Fired brick", model: "brick", color: "#c06a40" },
   wood: { label: "Timber", model: "pine", color: "#a45b32", start: 3 },
@@ -272,7 +286,7 @@ export const upgrades: Registry<Upgrade> = {
   surveyHammer: {
     name: "Survey hammer",
     description:
-      "Spot more useful deposits when the explorer charts new ground. Carry your usual pick for gathering.",
+      "Find a deposit whenever a survey leaves clear ground in a suitable district. Gather it with your pick.",
     group: "Settlement",
     needs: ["forge"],
     minimum: { industry: 1 },
@@ -396,8 +410,10 @@ export const industryRules = {
   } as Requirements,
   reserve: { wood: 28, stone: 24, food: 24 } as Goods,
   depositChance: 0.44,
-  kitChance: 0.82,
+  kitChance: 1,
   tradeLot: 9,
+  localLimit: 60,
+  preparationSeconds: 24,
 };
 type RecipeBatch = Requirements & {
   name: string;
@@ -406,6 +422,7 @@ type RecipeBatch = Requirements & {
   output: Goods;
   seconds: number;
   automated?: boolean;
+  local?: boolean;
   efficient?: boolean;
 };
 export const recipes: Registry<RecipeBatch> = {
@@ -468,6 +485,29 @@ export const recipes: Registry<RecipeBatch> = {
     efficient: true,
   },
 };
+// A trained artisan can prepare one local lot and finish it in the same
+// shift. Derive the bill from the same recipes used at the workbench.
+for (const [id, name, prep, finish] of [
+  ["localIron", "Sort stone and smelt iron", "sortOre", "smelt"],
+  ["localBrick", "Wash earth and fire bricks", "washClay", "fireBrick"],
+  ["assayedIron", "Assay and smelt with the quarry keeper", "assay", "smelt"],
+]) {
+  const start = recipes[prep],
+    end = recipes[finish];
+  const cost = { ...start.cost };
+  for (const [r, n] of Object.entries(end.cost)) {
+    if (start.output[r] === n) continue;
+    cost[r] = (cost[r] ?? 0) + n;
+  }
+  recipes[id] = {
+    ...end,
+    name,
+    cost,
+    local: true,
+    companion: start.companion,
+    seconds: end.seconds + industryRules.preparationSeconds,
+  };
+}
 export const buildings: Registry<
   Recipe & {
     model: string;
@@ -669,7 +709,7 @@ export const workers: Registry<
     resource: "food",
     station: "shed",
     character: "hand",
-    description: "Picks fruit nearby and brings it back to the storehouse.",
+    description: "Picks nearby fruit and brings it back to storage.",
     training: { stone: 100, food: 90 },
     kit: { wood: 120, food: 120 },
     workFactor: 1.08,
@@ -720,6 +760,8 @@ export const ecology: Registry<{ capacity: number; recovery: number }> = {
 // A household can take on one local hand before it can staff workplaces.
 export const household = {
   profession: "forester",
+  alternative: "gleaner",
+  alternativeTool: "sickle",
   station: "home",
   needs: ["home+"],
   achievement: "tools",

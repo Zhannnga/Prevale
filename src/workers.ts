@@ -17,7 +17,8 @@ import { add, spend } from "./economy";
 import { beds, bonus, unlocked } from "./progression";
 import { distance, disk, key } from "./world";
 export const accepts = (id: string, site: string) =>
-  (id === household.profession && site === household.station) ||
+  ((id === household.profession || id === household.alternative) &&
+    site === household.station) ||
   workers[id]?.station === site ||
   workers[id]?.otherStations?.includes(site);
 export function offer(s: Game, id: string, base: number) {
@@ -25,7 +26,10 @@ export function offer(s: Game, id: string, base: number) {
     worker = workers[id];
   if (!site || !worker || !accepts(id, site.id)) return;
   if (site.id === household.station)
-    return !s.hands.length && unlocked(s, household)
+    return !s.hands.length &&
+      unlocked(s, household) &&
+      (id !== household.alternative ||
+        unlocked(s, { needs: [household.alternativeTool] }))
       ? household.price
       : undefined;
   return unlocked(s, worker) ? worker.price : undefined;
@@ -34,7 +38,7 @@ export function workTime(s: Game, h: Hand) {
   if (workers[h.id].production) return productionTime(s, h);
   return (
     b.workerWork *
-    (s.sites[h.base].id === household.station
+    (h.level === 1 && s.sites[h.base].id === household.station
       ? household.workFactor
       : workers[h.id].workFactor)
   );
@@ -64,6 +68,15 @@ export const roomAt = (s: Game, base: number) =>
   (s.sites[base].id === "home" ? 0 : benefit(s, "workplaces")) +
   b.stationSlots[s.sites[base].level - 1] -
   s.hands.filter((h) => h.base === base).length;
+export function hiringBlock(s: Game, base: number) {
+  if (roomAt(s, base) <= 0)
+    return s.sites[base].level === 1
+      ? "Improve this workplace or build another for a free workstation."
+      : "This workplace is full. Build another to make room.";
+  if (s.hands.length >= beds(s))
+    return "All beds are taken. Add a bed before hiring.";
+  return "";
+}
 export const loadLimit = (h: Hand, s?: Game) =>
   (s ? benefit(s, "load") : 0) + b.load + (h.kit ? b.extraLoad : 0);
 export function outfit(s: Game, i: number) {
@@ -78,8 +91,7 @@ export function hire(s: Game, id: string, base: number) {
   if (
     !cost ||
     (!target && !workers[id]?.production) ||
-    roomAt(s, base) <= 0 ||
-    s.hands.length >= beds(s) ||
+    hiringBlock(s, base) ||
     !spend(s, cost)
   )
     return false;
@@ -186,6 +198,7 @@ export function automate(s: Game, dt: number, changed = new Set<string>()) {
           b.workerSpeed *
           (1 +
             bonus(s, "pace") +
+            (h.kit && full ? b.haulingPace : 0) +
             pathSpeed(s, h) +
             (activeMandate(s, "granary") ? civicRules.crewPace : 0)),
       )

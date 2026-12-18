@@ -64,6 +64,7 @@ export function regionalSurvey(
   }
 }
 type Offer = {
+  useRush?: boolean;
   cargo?: Goods;
   title: string;
   cost: Goods;
@@ -117,17 +118,22 @@ export function offers(s: Game, id: string) {
       s.expeditions,
   );
   const deliveries = Math.max(0, rules.deliveries + b.delivered - s.deliveries);
-  const open = b.rushed || !b.trades || !remaining || !deliveries;
+  // Keep a paid early order for the next shortage if normal trading has
+  // reopened while the player was away.
+  const regular = !b.trades || !remaining || !deliveries;
+  const useRush = b.rushed && !regular;
+  const open = useRush || regular;
   const earn = s.seals < rules.reserve ? " · +1 seal" : " · seal purse full";
   // Disruptions redirect local demand until the last affected trail reopens.
   const disrupted = Object.values(s.finds).includes(id + "Risk");
   choices.trade = {
+    useRush,
     title:
       (disrupted ? "Trail closed · Relief order for " : "Exchange for ") +
       Object.entries(c.cargo)
         .map(([k, n]) => n + " " + k)
         .join(", ") +
-      (b.rushed ? "" : earn),
+      (useRush ? " · Early order" : earn),
     cost: disrupted ? c.emergency : c.demand,
     ready: market && open,
     hint: !open
@@ -140,6 +146,7 @@ export function offers(s: Game, id: string) {
   };
   if (c.deposit && c.industrialOrder && unlocked(s, industryRules.entry)) {
     choices.materials = {
+      useRush,
       title:
         "Import " + industryRules.tradeLot + " " + resources[c.deposit].label,
       cargo: { [c.deposit]: industryRules.tradeLot },
@@ -153,6 +160,7 @@ export function offers(s: Game, id: string) {
   if (c.exportOrder && friendly && s.plans.includes("supplyGuild")) {
     const order = c.exportOrder;
     choices.export = {
+      useRush,
       title:
         "Supply a guild order · " +
         Object.entries(order.cargo)
@@ -260,7 +268,7 @@ export function deal(s: Game, id: string, action: string) {
       b.order = s.expeditions;
       b.delivered = s.deliveries;
       b.trades++;
-      if (b.rushed) {
+      if (o.useRush) {
         b.rushed = false;
         return true;
       }

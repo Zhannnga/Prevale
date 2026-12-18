@@ -14,6 +14,7 @@ import {
   marketAccess,
   inReach,
   tradeYield,
+  tradeCost,
   surveyedSides,
   siteChoice,
 } from "./settlement";
@@ -239,7 +240,8 @@ export function journal(
     if (!Object.keys(find.choices).some((action) => siteChoice(s, key, action)))
       nearby += "<p>Return when prepared. This site will remain here.</p>";
     for (const [action, option] of Object.entries(find.choices)) {
-      if (!siteChoice(s, key, action)) {
+      const choice = siteChoice(s, key, action);
+      if (!choice) {
         const member = option.master ?? option.companion;
         if (
           member &&
@@ -257,7 +259,7 @@ export function journal(
       }
       nearby += entry(
         option.name,
-        option.description ?? "",
+        choice.description ?? "",
         option.cost,
         "resolve:" + key + ":" + action,
         "Choose",
@@ -374,7 +376,7 @@ export function journal(
         for (const [to, t] of Object.entries(resources).filter(
           ([, r]) => r.start !== undefined,
         ))
-          if (from !== to)
+          if (from !== to) {
             services += entry(
               r.label + " → " + t.label,
               "",
@@ -382,6 +384,22 @@ export function journal(
               "trade:" + from + ":" + to,
               "Receive " + tradeYield(s) + " " + t.label,
             );
+            const cost = tradeCost(s, from, field.tradeBatch);
+            if (trades >= field.tradeBatch && s.stock[from] >= cost)
+              services += button(
+                "bulkTrade:" + from + ":" + to,
+                field.tradeBatch +
+                  " trades · " +
+                  cost +
+                  " " +
+                  r.label +
+                  " → " +
+                  field.tradeBatch * tradeYield(s) +
+                  " " +
+                  t.label,
+                "paper",
+              );
+          }
   }
   html += services;
   const deposits = Object.entries(s.plants).filter(

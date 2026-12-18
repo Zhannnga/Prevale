@@ -23,10 +23,10 @@ import type { overview } from "./opportunities";
 import { collection } from "./collection";
 import { journal } from "./journal";
 import { field } from "./chapter";
-import { offer } from "./workers";
+
 import { workshop } from "./workshop";
 import { amount, price } from "./economy";
-import { storageLimit, loadLimit, roomAt } from "./workers";
+import { offer, hiringBlock, storageLimit, loadLimit, roomAt } from "./workers";
 import { beds, capacity, unlocked, bonus } from "./progression";
 import { Game } from "./state";
 import { slots, Saves } from "./persistence";
@@ -379,11 +379,12 @@ export function drawer(
             r.name + " · " + buildings[t.id].name + " " + (i + 1),
             r.description +
               (t.id === "home"
-                ? " Your first hire works a little slower at the farmhouse."
+                ? " Only one worker can start here. Training removes the farmhouse slowdown."
                 : "") +
-              " Free workstations: " +
-              Math.max(0, roomAt(s, i)) +
-              ".",
+              (t.id === "home"
+                ? " "
+                : " Free workstations · " + Math.max(0, roomAt(s, i)) + ". ") +
+              hiringBlock(s, i),
             cost,
             "hire:" + id + ":" + i,
             "Recruit",
@@ -399,9 +400,17 @@ export function drawer(
           : "Paused";
         const options = Object.keys(recipes)
           .flatMap((id) => {
-            const r = productionOffer(s, h.base, id);
-            return r?.automated && id !== current && (!r.efficient || h.kit)
-              ? button("assign:" + i + ":" + id, r.name, "paper")
+            const r = productionOffer(s, h.base, id, h);
+            return r && id !== current
+              ? button(
+                  "assign:" + i + ":" + id,
+                  r.name +
+                    " · " +
+                    goods(price(s, r.cost)) +
+                    " → " +
+                    goods(r.output),
+                  "paper",
+                )
               : [];
           })
           .join("");
@@ -415,11 +424,22 @@ export function drawer(
                 ? productionTime(s, h).toFixed(0) + " s per batch"
                 : state)
             : state) +
+            (current
+              ? ". Uses " +
+                goods(price(s, recipes[current].cost)) +
+                " for " +
+                goods(recipes[current].output)
+              : "") +
+            (h.level > 1
+              ? ". Local preparation stops at " +
+                industryRules.localLimit +
+                " finished goods"
+              : "") +
             ". Keeps " +
             goods(industryRules.reserve) +
             " for other work. " +
             (upgrade === "train"
-              ? "Training shortens batches."
+              ? "Train to work faster and prepare local supplies without repeated trips."
               : upgrade === "outfit"
                 ? "Equipped artisans can choose the improved workplace’s fuel-saving recipe."
                 : ""),
@@ -436,7 +456,7 @@ export function drawer(
       body += entry(
         def.name + " #" + (i + 1),
         ((s.stock[def.resource] ?? 0) >= storageLimit(s)
-          ? "Storage full"
+          ? "Storage full · spend goods or add storage"
           : h.rest
             ? "Resting"
             : h.load >= loadLimit(h, s)
@@ -453,9 +473,16 @@ export function drawer(
           (action === "train"
             ? "Training adds " +
               Math.round(balance.trainedRate * 100) +
-              "% base productivity."
+              "% base productivity." +
+              (s.sites[h.base].id === "home"
+                ? " Removes the farmhouse slowdown too."
+                : "")
             : action
-              ? "Hauling gear adds " + balance.extraLoad + " goods per trip."
+              ? "Hauling gear adds " +
+                balance.extraLoad +
+                " goods per trip and " +
+                Math.round(balance.haulingPace * 100) +
+                "% return speed."
               : "Trained and equipped."),
         action === "train" ? def.training : action ? def.kit : undefined,
         action + ":" + i,

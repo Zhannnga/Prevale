@@ -1,6 +1,7 @@
 import { buildings, harvest, Point, workers } from "./content";
 import { Game } from "./state";
-import { disk, distance, tile, key } from "./world";
+import { frontierRules } from "./regions";
+import { disk, distance, tile, key, point } from "./world";
 import { resource } from "./ecology";
 import { spend } from "./economy";
 import { open, route, segmentDistance } from "./navigation";
@@ -69,7 +70,18 @@ function keepsAccess(s: Game, id: string, p: Point) {
   }
   const home = door(s.sites[0]);
   if (!open(draft, home) && open(s, home)) return false;
-  return !!route(draft, s.hero, home, 0) || !route(s, s.hero, home, 0);
+  if (!route(draft, s.hero, home, 0) && route(s, s.hero, home, 0)) return false;
+  // Unlike walls, permanent buildings cannot be taken down. Protect the
+  // last path to a known camp, including one beyond the ordinary walk limit.
+  for (const bond of Object.values(s.bonds)) {
+    const dest = point(bond.site);
+    if (
+      !route(draft, home, dest, 0, frontierRules.visitRange) &&
+      route(s, home, dest, 0, frontierRules.visitRange)
+    )
+      return false;
+  }
+  return true;
 }
 export function build(s: Game, id: string, p: Point) {
   if (!valid(s, id, p) || !spend(s, buildings[id].price)) return false;

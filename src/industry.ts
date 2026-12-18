@@ -18,11 +18,26 @@ import type { Point } from "./content";
 import { distance, hash, key } from "./world";
 
 export const emptyIndustry = () => ({ batches: {} as Record<string, number> });
-export function productionOffer(s: Game, base: number, id: string) {
+export function productionOffer(
+  s: Game,
+  base: number,
+  id: string,
+  hand?: Hand,
+) {
   const site = s.sites[base];
   if (!site || !Object.hasOwn(recipes, id)) return;
   const recipe = recipes[id];
-  if (site.id === recipe.station && unlocked(s, recipe)) return recipe;
+  if (site.id !== recipe.station || !unlocked(s, recipe)) return;
+  if (recipe.local && (!hand || hand.level < 2)) return;
+  // Older worlds permitted an efficient assignment at a sister workshop.
+  // Honour the existing job until the player changes it.
+  if (recipe.efficient && site.level < 2 && hand?.recipe !== id) return;
+  if (
+    hand &&
+    (!recipe.automated || hand.base !== base || (recipe.efficient && !hand.kit))
+  )
+    return;
+  return recipe;
 }
 export function atWorkplace(s: Game, base: number) {
   const site = s.sites[base];
@@ -46,6 +61,7 @@ export type Production =
   | "Ready"
   | "Not enough materials"
   | "Keeping supplies in reserve"
+  | "Local stock target reached"
   | "Output storage full";
 export function productionStatus(
   s: Game,
@@ -55,6 +71,13 @@ export function productionStatus(
   count = 1,
 ): Production {
   const recipe = recipes[id];
+  if (
+    recipe.local &&
+    Object.entries(recipe.output).some(
+      ([r, n]) => (s.stock[r] ?? 0) + n * count > industryRules.localLimit,
+    )
+  )
+    return "Local stock target reached";
   if (
     Object.entries(recipe.output).some(
       ([r, n]) => (s.stock[r] ?? 0) + n * count > limit,
@@ -98,11 +121,7 @@ export function assign(s: Game, index: number, id: string) {
   const hand = s.hands[index],
     def = hand && workers[hand.id];
   if (!def?.production) return false;
-  if (id) {
-    const choice = productionOffer(s, hand.base, id);
-    if (!choice || !choice.automated || (!hand.kit && choice.efficient))
-      return false;
-  }
+  if (id && !productionOffer(s, hand.base, id, hand)) return false;
   if (hand.recipe === id) return false;
   hand.recipe = id;
   hand.work = 0;
@@ -127,7 +146,7 @@ export function process(s: Game, h: Hand, dt: number, limit: number) {
   const id = h.recipe;
   if (
     !id ||
-    !productionOffer(s, h.base, id) ||
+    !productionOffer(s, h.base, id, h) ||
     productionStatus(s, id, true, limit) !== "Ready"
   )
     return;
@@ -144,6 +163,7 @@ export function surveyDeposit(s: Game, fresh: Point[], border: Point) {
   if (!unlocked(s, industryRules.entry)) return;
   const candidates = fresh.filter(
     (p) =>
+      s.seen.has(key(p)) &&
       !s.finds[key(p)] &&
       !s.plants[key(p)] &&
       countries[district(s.seed, p)]?.deposit,
@@ -177,8 +197,7 @@ export function validateIndustry(s: Game) {
     if (
       !workers[h.id].production ||
       typeof h.recipe !== "string" ||
-      (h.recipe && !productionOffer(s, h.base, h.recipe)?.automated) ||
-      (h.recipe && recipes[h.recipe].efficient && !h.kit)
+      (h.recipe && !productionOffer(s, h.base, h.recipe, h))
     )
       throw Error("Invalid workshop assignment");
   }

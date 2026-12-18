@@ -15,9 +15,9 @@ import {
   type Goods,
 } from "./content";
 import { achieved, development, metrics, benefit } from "./development";
-import { beds, unlocked, nextEquipment } from "./progression";
+import { unlocked, nextEquipment } from "./progression";
 import type { Game } from "./state";
-import { offer, roomAt } from "./workers";
+import { offer, hiringBlock } from "./workers";
 
 export type Opportunity = {
   action: string;
@@ -67,7 +67,7 @@ export function opportunities(s: Game) {
       cost: field.bridge,
       note: "Stand beside surveyed water.",
     });
-  const hasRoom = s.hands.length < beds(s);
+
   s.sites.forEach((t, i) => {
     const b = buildings[t.id];
     if (t.level === 1 && unlocked(s, b.upgrade))
@@ -81,15 +81,12 @@ export function opportunities(s: Game) {
       const cost = offer(s, id, i);
       if (!cost) continue;
       const note =
-        roomAt(s, i) <= 0
-          ? "Needs a free workstation."
-          : !hasRoom
-            ? "Needs a free room."
-            : r.production
-              ? "Uses stored inputs and pauses at the reserve."
-              : "Requires nearby " +
-                resources[r.resource].label.toLowerCase() +
-                ".";
+        hiringBlock(s, i) ||
+        (r.production
+          ? "Uses stored inputs and pauses at the reserve."
+          : "Requires nearby " +
+            resources[r.resource].label.toLowerCase() +
+            ".");
       list.push({
         action: "hire:" + id + ":" + i,
         page: "crew",

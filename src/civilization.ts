@@ -82,7 +82,29 @@ export function trialStatus(s: Game, id: string, t: Trial) {
     t.where === "watch" && s.posts.includes(key(s.hero))
       ? civicRules.reuse
       : t.cost;
-  return { local, ready: local && value >= target, task, value, target, cost };
+  // Check the existing structure at handover. Removing pieces before
+  // payment cannot leave credit behind, and later edits remain free.
+  const shelter =
+    !t.shelter ||
+    Object.entries(s.frames).some(
+      ([k, frame]) =>
+        s.seen.has(k) &&
+        distance(point(k), point(s.bonds[id].site)) <= civicRules.campRange &&
+        t.shelter!.every((part) =>
+          Object.entries(frame).some(
+            ([slot, piece]) => slot.startsWith("0") && piece.id === part,
+          ),
+        ),
+    );
+  return {
+    local,
+    shelter,
+    ready: local && shelter && value >= target,
+    task,
+    value,
+    target,
+    cost,
+  };
 }
 // Freeze only the counters the next step needs. Other achievements are
 // lifetime facts. Multiple projects can share a single successful outing.

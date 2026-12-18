@@ -57,7 +57,7 @@ export const newCompany: Registry<Profile> = {
       price: { food: 43, wood: 18 },
     },
     hospitality: {
-      task: "Build or improve settlement buildings",
+      task: "Build different kinds of buildings beyond the farmhouse",
       metric: "buildings",
       target: 3,
       price: { food: 59 },
@@ -110,9 +110,10 @@ export const newCompany: Registry<Profile> = {
     trim: 0xd0b690,
     hair: 0x605e63,
     dress: "cap",
-    specialty: "Reopens exhausted workings and helps find useful seams.",
+    specialty:
+      "Reopens exhausted workings and wastes less stone when sorting ore.",
     join: {
-      task: "Produce goods with workers",
+      task: "Receive deliveries from gathering crews",
       metric: "service",
       target: 95,
       price: { food: 36, wood: 40 },

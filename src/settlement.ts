@@ -1,13 +1,13 @@
 import { activeMandate } from "./undertakings";
-import { frontierRules } from "./regions";
+import { countries, district, frontierRules } from "./regions";
 import { crosses } from "./architecture";
 import { contribute, policy } from "./relations";
 import { frontier } from "./frontier";
 import { balance, buildings, Point, resources } from "./content";
 import { projects, landmarks, field } from "./chapter";
 import type { Game } from "./state";
-import { add, amount, spend } from "./economy";
-import { metrics, benefit } from "./development";
+import { add, amount, spend, price } from "./economy";
+import { tier, metrics, benefit } from "./development";
 import { unlocked } from "./progression";
 import { distance, key, point, tile } from "./world";
 import { open, route } from "./navigation";
@@ -59,19 +59,24 @@ export const marketAccess = (s: Game) =>
   atHome(s) || (policy(s, "caravans") && nearPost(s));
 export const tradeYield = (s: Game) =>
   field.tradeReturn + (policy(s, "caravans") ? frontier.caravanGoods : 0);
-export function trade(s: Game, from: string, to: string) {
+// Round each lot before multiplying, just as for separate trades.
+export const tradeCost = (s: Game, from: string, count = 1) =>
+  price(s, { [from]: field.tradeSize })[from] * count;
+export function trade(s: Game, from: string, to: string, count = 1) {
   if (
+    (count !== 1 && count !== field.tradeBatch) ||
     !benefit(s, "market") ||
     !marketAccess(s) ||
     resources[from]?.start === undefined ||
     resources[to]?.start === undefined ||
     from === to ||
-    s.deliveries < (s.trades + 1) * field.service ||
-    !spend(s, { [from]: field.tradeSize })
+    s.deliveries < (s.trades + count) * field.service ||
+    !(s.stock[from] >= tradeCost(s, from, count))
   )
     return false;
-  s.trades++;
-  add(s.stock, to, tradeYield(s));
+  add(s.stock, from, -tradeCost(s, from, count));
+  s.trades += count;
+  add(s.stock, to, count * tradeYield(s));
   return true;
 }
 export function bridge(s: Game, p: Point) {
@@ -140,6 +145,27 @@ export function siteChoice(s: Game, id: string, choice: string) {
     (option.surround && surveyedSides(s, id) < 4)
   )
     return;
+  const land = countries[district(s.seed, point(id))];
+  if (
+    land &&
+    option.grant?.[land.staple] &&
+    tier(s, land.staple) >= frontierRules.expert
+  ) {
+    const type = land.staple,
+      bonus = frontierRules.salvageBonus;
+    return {
+      ...option,
+      grant: { ...option.grant, [type]: option.grant[type] + bonus },
+      description: (
+        (option.description ?? "") +
+        " Your tool recovers " +
+        bonus +
+        " extra " +
+        resources[type].label.toLowerCase() +
+        " here."
+      ).trim(),
+    };
+  }
   return option;
 }
 export function resolve(s: Game, id: string, choice: string) {

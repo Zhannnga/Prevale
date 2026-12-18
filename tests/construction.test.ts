@@ -271,3 +271,50 @@ test("permanent placement cannot strand a worker beyond a narrow approach", () =
   hand.z = 2;
   assert(valid(s, "hall", lot));
 });
+
+test("a permanent building cannot close the last corridor to a camp", () => {
+  const s = setup(),
+    lot = { x: 4, z: -2 };
+  s.sites[0].level = 2;
+  s.sites.push({ id: "shed", x: -4, z: -2, level: 1 });
+  s.effort = 1000;
+  s.seen = new Set([
+    "2,-2",
+    "6,-2",
+    "0,2",
+    "1,2",
+    "2,2",
+    "3,2",
+    "4,2",
+    "4,1",
+    "4,0",
+    "4,-1",
+    "4,-2",
+    "4,-3",
+    "4,-4",
+    "3,-1",
+    "3,-2",
+    "3,-3",
+    "5,-1",
+    "5,-2",
+    "5,-3",
+  ]);
+  for (let z = -5; z >= -12; z--) s.seen.add("4," + z);
+  s.finds["4,-12"] = "fen";
+  assert(valid(s, "hall", lot));
+  s.bonds.fen = {
+    site: "4,-12",
+    welcomed: true,
+    helped: true,
+    hosted: false,
+    trades: 1,
+    rushed: false,
+    order: 0,
+    delivered: 0,
+    rescued: false,
+    linked: false,
+    signed: true,
+  };
+  assert(!valid(s, "hall", lot));
+  assert(!build(s, "hall", lot));
+});
