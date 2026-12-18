@@ -167,6 +167,7 @@ export function drawer(
   s: Game,
   page: string,
   snapshot?: ReturnType<typeof overview>,
+  member = "",
 ) {
   const entry = (
     name: string,
@@ -208,7 +209,7 @@ export function drawer(
     body = "";
   if (page === "company") {
     title = "Company";
-    body = collection(s, entry);
+    body = collection(s, entry, member);
   }
   if (page === "build") {
     title = "Construction";

@@ -53,7 +53,7 @@ test("hospitality is a voluntary local alternative and cannot double recruit or 
     s.hero = { x: 0, z: 2 };
     assert(!enlist(s, "linn", "join"));
     assert(overview(s).fresh.has("host:linn"));
-    assert(drawer(s, "company").includes("host:linn"));
+    assert(drawer(s, "company", undefined, "linn").includes("host:linn"));
     const cost = price(s, companions.linn.hospitality.price);
     s.stock.food = cost.food - 1;
     const before = structuredClone(s);

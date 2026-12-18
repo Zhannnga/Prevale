@@ -60,6 +60,25 @@ try {
   assert(await p.locator('[data-id="buy:rhythm2"]').count());
   await click("pause");
   await click("exit");
+  await p.evaluate(() => {
+    const s = JSON.parse(localStorage["kingdom.world.1"]);
+    s.company.linn = { recruited: true, developed: false, uses: 0 };
+    s.scout = 1;
+    localStorage["kingdom.world.1"] = JSON.stringify(s);
+  });
+  await click("load:1");
+  await click("company");
+  await shot("roster");
+  assert(
+    await p.locator(".roster img").evaluate((el) => el.naturalWidth === 192),
+  );
+  await click("profile:linn");
+  await shot("profile");
+  await click("technique:ridge");
+  assert.equal(await p.locator(".drawer").count(), 0);
+  await p.keyboard.press("Escape");
+  await click("pause");
+  await click("exit");
   await click("delete:1");
   await click("worlds");
   assert(await p.locator('[data-id="load:1"]').isVisible());

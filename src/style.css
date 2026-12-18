@@ -1022,3 +1022,43 @@ button[aria-disabled="true"] {
   bottom: 12px;
   border-left: 2px solid #876339;
 }
+
+.roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.roster button.paper {
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font:
+    700 16px/1.1 "Alegreya",
+    serif;
+}
+.roster small {
+  font:
+    500 14px "Alegreya Sans",
+    sans-serif;
+}
+[data-portrait] {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: #31564c;
+}
+.biography {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+}
+.biography img {
+  width: 36%;
+  border: 2px solid #986938;
+}
+.biography b {
+  color: #31564c;
+}

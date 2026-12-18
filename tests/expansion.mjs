@@ -73,6 +73,7 @@ try {
   await p
     .locator('[data-id="resolve:' + site + ':visit"]')
     .click({ timeout: 28000 });
+  await click("profile:" + character);
   await click("join:" + character);
   await p.reload();
   await observe();

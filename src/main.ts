@@ -1,3 +1,4 @@
+import { portraits } from "./portraits";
 import { advance, decree, light, found } from "./civilization";
 import { assign, produce } from "./industry";
 import { resources, workers } from "./content";
@@ -114,7 +115,7 @@ function update() {
     )
   ) {
     const panel = main.querySelector<HTMLElement>(".drawer")!;
-    const next = drawer(s, page, viewState);
+    const next = drawer(s, page, viewState, profile);
     if (panelHTML !== next) {
       const top = panel.scrollTop;
       const sections = new Map(
@@ -140,6 +141,7 @@ function update() {
       bar.removeAttribute("data-cache");
     }
   }
+  if (page === "company") portraits(main, view.renderer, s);
   const html = counters(s);
   if (bar.getAttribute("data-cache") !== html) {
     for (const el of main.querySelectorAll<HTMLElement>("[data-good]")) {
@@ -219,7 +221,9 @@ function tool(action: string, id = "") {
     main.querySelector(".kit")!.scrollTop = y;
   } else main.insertAdjacentHTML("beforeend", html);
 }
-function show(name = "") {
+let profile = "";
+function show(name = "", member = "") {
+  profile = member;
   if (paused) last = performance.now();
   view.edit = undefined;
   visiting = "";
@@ -230,7 +234,7 @@ function show(name = "") {
   page = name;
   placing = "";
   view.ghost();
-  panelHTML = page ? drawer(sim!.s, page) : "";
+  panelHTML = page ? drawer(sim!.s, page, undefined, profile) : "";
   main.innerHTML = hud(sim!.s) + panelHTML;
   main
     .querySelector(
@@ -520,9 +524,24 @@ main.onclick = (e) => {
     save();
     return;
   }
+  if (page === "company" && id === "profile" && Object.hasOwn(s.company, arg)) {
+    show("company", arg);
+    main
+      .querySelector<HTMLElement>('[data-id="roster"]')
+      ?.focus({ preventScroll: true });
+    return;
+  }
+  if (page === "company" && id === "roster") {
+    const previous = profile;
+    show("company");
+    main
+      .querySelector<HTMLElement>('[data-id="profile:' + previous + '"]')
+      ?.focus();
+    return;
+  }
   if (id === "go" && page === "book") {
     const action = target.dataset.id!.split(":").slice(2).join(":");
-    show(arg);
+    show(arg, arg === "company" ? action.split(":")[1] : "");
     if (action)
       main
         .querySelector<HTMLElement>('.drawer [data-id="' + action + '"]')
@@ -531,14 +550,14 @@ main.onclick = (e) => {
   }
   if (id === "appoint") {
     if (!appoint(s, arg)) return notify("Check trust, location and supplies");
-    show("company");
+    show("company", arg);
     save();
     notify("Adviser appointed");
     return;
   }
   if (id === "join" || id === "develop" || id === "host") {
     if (!enlist(s, arg, id)) return notify("Check requirements and supplies");
-    show("company");
+    show("company", arg);
     save();
     notify(id !== "develop" ? "Companion recruited" : "Development complete");
     return;
