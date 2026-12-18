@@ -211,6 +211,11 @@ export function decode(raw: string): Game {
     if (Object.values(g).some((n) => !Number.isFinite(n) || n < 0))
       throw Error("Invalid resource count");
   if (!difficulties[data.difficulty]) data.difficulty = "standard";
+  if (!Number.isFinite(data.played) || data.played < 0) {
+    data.played = 0;
+    data.tracked = true;
+  }
+  data.tracked = !!data.tracked;
   const original = data.sites;
   data.sites = original.filter((t) => buildings[t.id]);
   data.hands = data.hands.filter((h) => {

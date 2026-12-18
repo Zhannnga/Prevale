@@ -1,3 +1,6 @@
+import { icons, emblem } from "./illustrations";
+import { skillTree } from "./skillTree";
+import { development } from "./development";
 import {
   atWorkplace,
   productionOffer,
@@ -27,20 +30,31 @@ import { field } from "./chapter";
 import { workshop } from "./workshop";
 import { amount, price } from "./economy";
 import { offer, hiringBlock, storageLimit, loadLimit, roomAt } from "./workers";
-import { beds, capacity, unlocked, bonus } from "./progression";
+import { beds, capacity, unlocked } from "./progression";
 import { Game } from "./state";
 import { slots, Saves } from "./persistence";
-const crest = `<svg class="crest" viewBox="0 0 100 86"><path fill="#173f37" stroke="#a87228" stroke-width="3" d="M14 7Q50 15 86 7V40Q85 66 50 82Q15 66 14 40Z"/><path fill="none" stroke="#eec377" d="M20 14Q50 20 80 14V41Q77 65 50 75Q23 63 20 41Z"/><path fill="#f4c05c" d="M28 30L41 39L50 24L59 39L72 30L66 50H34ZM34 53H66V57H34Z"/></svg>`;
-const icon = (saved: boolean) =>
-  `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">${saved ? '<path d="M3 28V6H7V10H11V6H15V14H19V6H23V10H27V6H30V28H20V22Q16 16 12 22V28Z"/>' : '<circle cx="16" cy="16" r="13"/><path d="M16 9V23M9 16H23"/>'}</svg>`;
+const crest = `<svg class="crest" viewBox="0 0 180 70" aria-hidden="true"><g fill="#efbd62" stroke="#ffe1a3" stroke-width="1.5"><path d="M65 16l15 12L90 6l10 22 15-12-6 25H71zM72 46h36v4H72z"/><path fill="#325045" d="M90 20l5 10-5 7-5-7z"/>${["", "translate(180 0) scale(-1 1)"].map((t) => `<g transform="${t}"><path fill="none" d="M81 62Q37 58 24 17"/>${[0, 1, 2, 3].map((i) => `<path transform="translate(${27 + i * 11} ${28 + i * 10 - i * i}) rotate(${-i * 9})" d="M0 0Q-13-1-17-12Q-5-11 0 0Q-6-10 1-19Q7-9 0 0"/>`).join("")}</g>`).join("")}</g></svg>`;
+function identity(seed: number) {
+  return (
+    ["Ash", "Birch", "Oak", "Willow", "Hazel", "Pine", "Elm", "Alder"][
+      Math.abs(seed) % 8
+    ] +
+    ["ford", "field", "haven", "wick", "brook", "moor", "vale", "stead"][
+      Math.floor(Math.abs(seed) / 8) % 8
+    ]
+  );
+}
+const emptySlot =
+  '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M16 9V23M9 16H23"/></svg>';
 export const button = (id: string, label: string, style = "primary") =>
   `<button class="${style}" data-id="${id}">${label}</button>`;
 export const message = (html: string) =>
   `<section class="menu panel">${html}</section>`;
 export function menu(saves: Saves) {
   return message(
-    crest +
-      '<h1>Kingdom<span>Ascension</span></h1><div class="rule">Choose a world</div>' +
+    '<div class="standard">' +
+      crest +
+      '<h1>Prevale</h1><div class="rule">Choose a settlement</div>' +
       slots
         .map((i) => {
           let s,
@@ -54,36 +68,44 @@ export function menu(saves: Saves) {
             '<div class="slot">' +
             button(
               (bad ? "broken" : s ? "load" : "new") + ":" + i,
-              icon(!!s) +
+              (s
+                ? `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 3h26v13q0 8-13 14Q3 24 3 16z" fill="${["#35594b", "#355177", "#953e31", "#674066"][Math.abs(s.seed) % 4]}" stroke="#b07b33" stroke-width="2"/><path fill="#ffda8d" d="M16 6l8 8-8 9-8-9z"/></svg>`
+                : emptySlot) +
                 "<span><small>World 0" +
                 i +
                 (s ? " · " + difficulties[s.difficulty].label : "") +
                 "</small>" +
-                (bad ? "Unavailable" : s ? "Continue" : "New world") +
+                (bad
+                  ? "Unavailable"
+                  : s
+                    ? identity(s.seed) +
+                      (s.tracked
+                        ? '<small title="Time tracked since the interface update">'
+                        : "<small>") +
+                      development(s).name +
+                      " · " +
+                      (s.tracked ? "Tracked " : "") +
+                      Math.floor(s.played / 3600) +
+                      "h " +
+                      (Math.floor(s.played / 60) % 60) +
+                      "m</small>"
+                    : "New world") +
                 "</span><i>" +
                 "›" +
                 "</i>",
               "world " + (s || i === 1 ? "" : "empty"),
             ) +
-            (s || bad ? button("delete:" + i, "✕", "text danger") : "") +
+            (s || bad
+              ? `<button class="text danger" data-id="delete:${i}" title="Delete world ${i}" aria-label="Delete world ${i}">✕</button>`
+              : "") +
             "</div>"
           );
         })
         .join("") +
-      button("settings", "⚙ &nbsp; Settings", "text"),
+      button("settings", "⚙ &nbsp; Settings", "text") +
+      "</div>",
   );
 }
-const icons: Record<string, string> = {
-  ore: '<path fill="#a25841" d="M2 20L5 9L16 5L24 12L22 22H5Z"/><path fill="#ebad78" d="M7 13L15 9L17 12L10 16Z"/>',
-  clay: '<path fill="#b97a5e" d="M1 21L6 13L10 13L16 8L22 13L25 22H3Z"/><path fill="#e5a980" d="M8 17L16 12L20 16Z"/>',
-  iron: '<path fill="#7894a1" d="M2 16L7 9L23 8L25 17L20 21H2Z"/><path fill="#b1cdd5" d="M2 16L7 9L23 8L19 15Z"/>',
-  brick:
-    '<path fill="#c06a40" d="M2 14L12 7L24 11V19L14 24L2 20Z"/><path fill="#e09162" d="M2 14L12 7L24 11L14 18Z"/>',
-  wood: '<path fill="#ae5d2d" d="M2 16L15 4Q24 3 23 13L10 24Z"/><circle fill="#ffcf84" cx="7" cy="20" r="5"/><circle fill="#b27642" cx="7" cy="20" r="2"/>',
-  stone:
-    '<path fill="#becdd1" d="M1 19L6 8L16 4L25 15L21 22H6Z"/><path fill="#778999" d="M6 22L12 14L16 4L25 15L21 22Z"/>',
-  food: '<path fill="#92bf56" d="M12 9Q10 0 22 2Q20 9 12 9"/> <path fill="#f47042" d="M13 9C26 2 27 24 15 24H10C-1 24 0 3 13 9"/>',
-};
 export function goods(g: Goods) {
   return Object.entries(g)
     .map(([id, n]) => n + " " + resources[id].label)
@@ -94,12 +116,13 @@ export function counters(s: Game) {
     Object.entries(s.stock)
       .map(
         ([id, n]) =>
-          `<span title="${resources[id].label}"><svg viewBox="0 0 26 26">${icons[id] || ""}</svg><em style="font-style:normal">${resources[id].label}</em> ${n}</span>`,
+          `<span aria-label="${resources[id].label} ${n}" title="${resources[id].label}"><svg viewBox="0 0 26 26">${icons[id] || ""}</svg><em style="font-style:normal">${resources[id].label}</em> ${n}</span>`,
       )
       .join("") +
-    '<b title="' +
+    '<b title="Pack · ' +
     goods(s.bag) +
-    '">Pack ' +
+    '">' +
+    emblem("carry") +
     amount(s.bag) +
     "/" +
     capacity(s) +
@@ -109,7 +132,7 @@ export function counters(s: Game) {
 export function hud(s: Game) {
   return (
     '<div class="top"><div class="bar"></div>' +
-    button("pause", "Ⅱ", "action") +
+    '<button class="action" data-id="pause" title="Pause · Esc" aria-label="Pause">Ⅱ</button>' +
     '</div><div class="bottom">' +
     [
       ["build", "Build"],
@@ -120,9 +143,12 @@ export function hud(s: Game) {
       ...(benefit(s, "relay")
         ? [["relay", "Send pack · " + price(s, field.relay).food + " food"]]
         : []),
-      ["focus", "◎ Follow [F]"],
+      ["focus", "Follow"],
     ]
-      .map(([id, label]) => button(id, label, "action"))
+      .map(
+        ([id, label]) =>
+          `<button class="action" data-id="${id}" title="${label}${id === "focus" ? " · F" : ""}" aria-label="${label}">${emblem(id)}<span>${id === "relay" ? "Send" : label}</span></button>`,
+      )
       .join("") +
     '</div><div class="hint"></div>'
   );
@@ -242,16 +268,8 @@ export function drawer(
           )
           .join("") +
         "</nav>";
-      if (page === "upgrade")
-        body +=
-          "<p>Gathering +" +
-          Math.round(bonus(s, "gather") * 100) +
-          "% · Walking +" +
-          Math.round((bonus(s, "stride") + bonus(s, "pace")) * 100) +
-          "% · Pack " +
-          capacity(s) +
-          "</p>";
-      if (page === "gear") body += workshop(s, entry);
+      if (page === "upgrade") body += skillTree(s);
+      else if (page === "gear") body += workshop(s);
       else
         body += Object.entries(upgrades)
           .filter(
@@ -491,8 +509,10 @@ export function drawer(
     });
   }
   return (
-    '<section class="drawer panel">' +
-    button("close", "×", "close") +
+    '<section class="drawer panel ' +
+    page +
+    '">' +
+    '<button class="close" data-id="close" aria-label="Close" title="Close · Esc">×</button>' +
     "<h2>" +
     title +
     "</h2>" +

@@ -24,6 +24,8 @@ export function create(seed: number, difficulty = "standard") {
   reveal(seen, hero);
   return {
     seed,
+    played: 0,
+    tracked: false,
     ...emptyBuild(),
     ...emptyChronicle(),
     ...emptyRegions(),

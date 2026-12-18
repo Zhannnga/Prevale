@@ -136,3 +136,9 @@ The 10–20 hour band remains a target. These efficient scripts share a workforc
 5. Extensive relationship narratives, autonomous hostile actors, and independent settlement simulation remain outside this milestone. Require play evidence for the next dependency before expanding the catalogue.
 
 Use simulation-only fixtures in tests. Test fresh, migrated, partly depleted, travelling and completed states, including stale UI commands and interrupted sessions. Run the full regression suite, production build, browser gameplay and camera checks. Record changed assumptions and any unresolved failures here.
+
+## Interface audit
+
+Follow [the interface guide](INTERFACE.md) for new screens. The current personal skill registry contains three independent two-rank chains. Each successor requires the first purchase. No subsequent personal ranks depend on world discoveries. Separate settlement improvements can affect some of the same totals. The tree reads the registry and shows only anonymous immediate successors until eligible. Future multi-parent prerequisites would need a graph layout before adding them. Equipment compares only the worn tier and accessible next purchase. Preserve stable actions and costs.
+
+Settlement labels and shield colors derive from the world seed and never consume simulation randomness. Slot numbers remain authoritative because generated labels can coincide. The optional played field in schema 13 accumulates active simulation seconds only. Worlds without timing data start at zero with a tracked-time label. No reconstruction from resources or save timestamps. Keep imported worlds and original saves intact. Validate the existing journal, building and character screens in their own design passes. Check native keyboard and trackpad comfort with players.

@@ -463,10 +463,13 @@ export class View {
       top: h / 2,
       bottom: -h / 2,
     });
+    const still = !s && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const drift =
+      s || still || !this.quality ? 0 : Math.sin(time * 0.13) * 1.45;
     const scale = s ? Math.max(1, h / 48) : 1;
     cam.far = 160 * scale;
     cam.position.set(
-      x + 14 * scale,
+      x + 14 * scale + drift,
       lift + (s ? 31 : 21) * scale,
       z + 28 * scale,
     );
@@ -724,7 +727,7 @@ export class View {
                   : 0),
           );
       });
-    } else this.sails.rotation.z = time * 0.32 + 0.5;
+    } else this.sails.rotation.z = (still ? 0 : time) * 0.32 + 0.5;
     this.renderer.render(this.scene, cam);
   }
 }

@@ -104,7 +104,7 @@ function update() {
     const button = main.querySelector('[data-id="' + id + '"]');
     const unseen = items.some((a) => !menuSeen.has(a.action));
     if (button)
-      button.textContent =
+      button.querySelector("span")!.textContent =
         (id === "build" ? "Build" : "Workers") + (unseen ? " •" : "");
   }
   if (
@@ -122,11 +122,18 @@ function update() {
           d.open,
         ]),
       );
+      const focus = panel.contains(document.activeElement)
+        ? (document.activeElement as HTMLElement).dataset.id
+        : undefined;
       panel.outerHTML = next;
       const replacement = main.querySelector<HTMLElement>(".drawer")!;
       for (const d of replacement.querySelectorAll("details")) {
         if (sections.has(d.dataset.key)) d.open = sections.get(d.dataset.key)!;
       }
+      if (focus)
+        replacement
+          .querySelector<HTMLElement>(`[data-id="${focus}"]`)
+          ?.focus({ preventScroll: true });
       replacement.scrollTop = top;
       panelHTML = next;
       bar.removeAttribute("data-cache");
@@ -144,7 +151,8 @@ function update() {
     bar.setAttribute("data-cache", html);
   }
   const book = main.querySelector('[data-id="book"]');
-  if (book) book.textContent = updates ? "Journal •" : "Journal";
+  if (book)
+    book.querySelector("span")!.textContent = updates ? "Journal •" : "Journal";
   if (view.edit) return;
   if (!placing && !ordering && !crossing && !method && stairsAt(s)) {
     hint.textContent = s.storey
@@ -223,6 +231,11 @@ function show(name = "") {
   view.ghost();
   panelHTML = page ? drawer(sim!.s, page) : "";
   main.innerHTML = hud(sim!.s) + panelHTML;
+  main
+    .querySelector(
+      `.bottom [data-id="${["gear", "settlement"].includes(page) ? "upgrade" : page}"]`,
+    )
+    ?.setAttribute("aria-pressed", "true");
   update();
   dirty = true;
 }
@@ -341,7 +354,11 @@ const input = new Input(
         show();
       else pause();
     }
-    if (paused) return;
+    if (
+      paused ||
+      (k === " " && document.activeElement instanceof HTMLButtonElement)
+    )
+      return;
     if (view.edit) {
       if (k === "r") tool("turn");
       if (k === "q") tool("layer");
@@ -381,6 +398,8 @@ function visit(id: string) {
 main.onclick = (e) => {
   const target = (e.target as HTMLElement).closest("button");
   if (!target) return;
+  if (target.getAttribute("aria-disabled") === "true")
+    return notify("Store the missing goods first");
   const [id, arg, n] = target.dataset.id!.split(":");
   if (id === "settings") return settings();
   if (id === "graphics") {
@@ -662,7 +681,21 @@ main.onclick = (e) => {
     show(page);
     const panel = main.querySelector(".drawer");
     if (panel) panel.scrollTop = scroll;
-    notify(id === "craft" ? "Crafted and equipped" : "Completed");
+    if (id === "craft" || id === "buy")
+      panel
+        ?.querySelector(
+          id === "craft"
+            ? `[data-slot="${arg}"] .wearing`
+            : `[data-skill="${arg}"] .seal`,
+        )
+        ?.classList.add("earned");
+    notify(
+      id === "craft"
+        ? "Crafted and equipped"
+        : id === "buy"
+          ? "Learned"
+          : "Completed",
+    );
     save();
   } else notify("Check stored goods and capacity");
 };
@@ -708,6 +741,7 @@ function frame(now: number) {
   if (sim && !paused) {
     const dir = input.direction(dt);
     if (dir.x || dir.z) visiting = "";
+    sim.s.played += dt;
     sim.tick(dt, dir);
     if (visiting && !sim.path.length) {
       if (distance(sim.s.hero, point(visiting)) <= field.reach) show("book");
