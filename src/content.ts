@@ -659,7 +659,7 @@ export const buildings: Registry<
     radius: 1.45,
     beds: 0,
     description:
-      "The farmhouse is your first stop after a harvest. Walk near any building to empty your pack into storage.",
+      "Walk near a functional building to empty your backpack into shared settlement stock. Manual deposits can exceed the automatic stock target.",
     upgrade: {
       price: { wood: 72, stone: 46, food: 26 },
       effect: "beds",
@@ -675,12 +675,12 @@ export const buildings: Registry<
     radius: 1,
     beds: 0,
     description:
-      "Give your workers space for 200 more of each resource. Build near a busy gathering spot to shorten your own trips.",
+      "Raises the automatic stock target by 200 per resource. Build near a gathering spot to shorten your own trips. Manual deposits remain possible above the target.",
     upgrade: {
       price: { wood: 110, stone: 80 },
       effect: "range",
       value: 2.5,
-      text: "The extra space rises from 200 to 480 per resource. You can unload from 2.5 tiles farther away.",
+      text: "The automatic stock allowance rises from 200 to 480 per resource. You can unload from 2.5 tiles farther away.",
     },
   },
   inn: {
@@ -759,7 +759,7 @@ export const workers: Registry<
     training: { food: 48, wood: 32 },
     kit: { iron: 6, stone: 24 },
     description:
-      "Smelts stored ore and timber. Stops at the reserve or storage limit.",
+      "Smelts stored ore and timber. Pauses when it needs materials, must preserve the reserve or reaches its automatic output target.",
   },
   potter: {
     name: "Kiln tender",
@@ -773,7 +773,7 @@ export const workers: Registry<
     training: { food: 46, wood: 30 },
     kit: { brick: 8, wood: 20 },
     description:
-      "Fires stored clay and timber. Stops at the reserve or storage limit.",
+      "Fires stored clay and timber. Pauses when it needs materials, must preserve the reserve or reaches its automatic output target.",
   },
   prospector: {
     name: "Prospector",

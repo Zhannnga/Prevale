@@ -1,3 +1,4 @@
+import { locationName } from "./locationNames";
 import { key, point, distance } from "./world";
 
 import { atHome } from "./settlement";
@@ -25,71 +26,6 @@ import {
 import type { Game } from "./state";
 import type { Entry } from "./journal";
 
-function villageAdvice(s: Game) {
-  const has = (id: string) => unlocked(s, { needs: [id] });
-  const hall = buildings.hall;
-  if (!has("home+")) return "Improve your farmhouse to make room for a worker.";
-  if (!has("shed")) return "Build a storehouse to expand your settlement.";
-  if (!has("hall"))
-    return (
-      "Build the " + hall.name + " near the resources your workers will gather."
-    );
-  if (!has("hall+")) {
-    if (!s.hands.length) return "Hire a worker to supply the village.";
-    const n = hall.upgrade.deliveries!;
-    if (s.deliveries < n)
-      return (
-        "Let workers deliver goods (" +
-        s.deliveries +
-        "/" +
-        n +
-        "). Spend surplus stock if the stores fill."
-      );
-    if (!s.scout)
-      return "Improve your pack and tools, then keep gathering and check Workers for new recruits.";
-    if (!unlocked(s, hall.upgrade))
-      return (
-        "Send your explorer on expeditions (" +
-        s.expeditions +
-        "/" +
-        hall.upgrade.expeditions +
-        ")."
-      );
-    return "Improve the " + hall.name + " for more beds and workstations.";
-  }
-  if (!has("guild"))
-    return (
-      "Investigate surveyed sites and finish " + projects.guild.name + " below."
-    );
-  if (unlocked(s, projects.charter)) return "";
-  const trade = ["fair", "trail", "festival"].find((id) => !has(id));
-  const craft = !has("shed+")
-    ? "improve your storehouse"
-    : !has("quarters")
-      ? metrics.crew(s) === 0
-        ? "train a worker"
-        : "finish " + projects.quarters.name
-      : !has("paths")
-        ? unlocked(s, upgrades.paths)
-          ? "learn " + upgrades.paths.name
-          : "improve your pack"
-        : "learn personal skills (" +
-          metrics.skills(s) +
-          "/" +
-          milestones.craftsmanship.target +
-          ")";
-  const market =
-    trade && unlocked(s, projects[trade])
-      ? "finish " + projects[trade].name
-      : "develop trade through worker deliveries";
-  return (
-    "Choose a way forward. For trade, " +
-    market +
-    ". For craftsmanship, " +
-    craft +
-    "."
-  );
-}
 export function civicJournal(
   s: Game,
   entry: Entry,
@@ -97,8 +33,10 @@ export function civicJournal(
 ) {
   if (!atStage(s, "town")) {
     if (!atStage(s, "village")) return "";
-    const hint = villageAdvice(s);
-    return hint ? entry("Growing your village", hint) : "";
+    return entry(
+      "Growing your village",
+      "Workplaces, deliveries, exploration and projects all contribute to settlement development. The journal records your progress across each available path.",
+    );
   }
   if (!atStage(s, "city")) {
     let text = "Continue building and exploring. ";
@@ -148,7 +86,11 @@ export function civicJournal(
       t,
     );
     const places = {
-      relay: "Stand at your relay · " + s.watches[id]?.site,
+      relay:
+        "Stand at your relay" +
+        (s.watches[id]
+          ? " · " + locationName(s, s.watches[id].site, "relay")
+          : ""),
       watch: "Stand on a suitable site",
       home: "Return home",
       field: "Walk into a district beyond home",
@@ -312,7 +254,7 @@ export function civicJournal(
   }
   for (const [id, w] of Object.entries(s.watches))
     history += entry(
-      countries[id].people + " · " + w.site,
+      countries[id].people + " · " + locationName(s, w.site, "relay"),
       w.kind === "lookout"
         ? "Launch expeditions here to chart three extra tiles."
         : "Fill friendly orders from this post.",

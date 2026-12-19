@@ -1,3 +1,5 @@
+import { locationName } from "./locationNames";
+import { hash, point } from "./world";
 import { atHome, atInn } from "./settlement";
 import { companions, frontier, techniques } from "./frontier";
 import {
@@ -141,4 +143,21 @@ export function collection(s: Game, entry: Entry, id: string) {
     );
   }
   return html;
+}
+
+// Called only after a successful encounter has added this member to the world.
+export function introduction(s: Game, id: string, place: string) {
+  if (!Object.hasOwn(s.company, id)) return "";
+  const member = companions[id];
+  const p = place ? point(place) : s.hero;
+  const style = hash(s.seed + 277, p.x, p.z) > 0.5 ? "letter" : "portrait";
+  const [name, role] = member.name.split(" · ");
+  return `<section class="drawer panel introduction ${style}" aria-label="New acquaintance">
+    <button class="close" data-id="close" aria-label="Dismiss">×</button>
+    <div class="introduction-place">${place ? locationName(s, place, "landmark") : "A chance meeting"}</div>
+    <div class="introduction-art">${portrait(id)}</div>
+    <div class="introduction-copy"><small>New acquaintance</small><h2>${name}</h2>${role ? `<h3>${role}</h3>` : ""}<p>${member.story}</p>
+    <button class="primary" data-id="profile:${id}">Meet ${name}</button>
+    <button class="text" data-id="company">Open company</button></div>
+    </section>`;
 }

@@ -158,9 +158,17 @@ function update() {
         (id === "build" ? "Build" : "Workers") + (unseen ? " •" : "");
   }
   if (
-    ["company", "book", "crew", "settlement", "build", "site", "gear"].includes(
-      page,
-    )
+    [
+      "company",
+      "book",
+      "crew",
+      "settlement",
+      "build",
+      "site",
+      "gear",
+      "inventory",
+      "handbook",
+    ].includes(page)
   ) {
     const panel = main.querySelector<HTMLElement>(".drawer")!;
     const next = drawer(s, page, viewState, profile);
@@ -189,7 +197,8 @@ function update() {
       bar.removeAttribute("data-cache");
     }
   }
-  if (page === "company") portraits(main, view.renderer, s);
+  if (page === "company" || page === "introduction")
+    portraits(main, view.renderer, s);
   const html = counters(s);
   if (bar.getAttribute("data-cache") !== html) {
     for (const el of main.querySelectorAll<HTMLElement>("[data-good]")) {
@@ -198,7 +207,12 @@ function update() {
       el.classList.toggle("funded", missing <= 0);
       el.title = missing > 0 ? missing + " more needed" : "In storage";
     }
+    const packFocused = bar.contains(document.activeElement);
     bar.innerHTML = html;
+    if (packFocused)
+      bar
+        .querySelector<HTMLButtonElement>("button")
+        ?.focus({ preventScroll: true });
     bar.setAttribute("data-cache", html);
   }
   const book = main.querySelector('[data-id="book"]');
@@ -270,7 +284,7 @@ function tool(action: string, id = "") {
   } else main.insertAdjacentHTML("beforeend", html);
 }
 let profile = "";
-function show(name = "", member = "") {
+function show(name = "", member = "", place = "") {
   profile = member;
   if (paused) last = performance.now();
   view.edit = undefined;
@@ -283,11 +297,11 @@ function show(name = "", member = "") {
   page = name;
   placing = "";
   view.ghost();
-  panelHTML = page ? drawer(sim!.s, page, undefined, profile) : "";
+  panelHTML = page ? drawer(sim!.s, page, undefined, profile, place) : "";
   main.innerHTML = hud(sim!.s) + panelHTML;
   main
     .querySelector(
-      `.bottom [data-id="${["gear", "settlement"].includes(page) ? "upgrade" : page}"]`,
+      `.bottom [data-id="${["gear", "settlement"].includes(page) ? "upgrade" : page === "introduction" ? "company" : page}"]`,
     )
     ?.setAttribute("aria-pressed", "true");
   update();
@@ -522,6 +536,8 @@ main.onclick = (e) => {
       "company",
       "build",
       "book",
+      "inventory",
+      "handbook",
       "crew",
       "upgrade",
       "gear",
@@ -632,6 +648,8 @@ main.onclick = (e) => {
       "company",
       "build",
       "book",
+      "inventory",
+      "handbook",
       "crew",
       "upgrade",
       "gear",
@@ -665,13 +683,33 @@ main.onclick = (e) => {
     );
     return;
   }
+  if (
+    id === "journal" &&
+    page === "book" &&
+    ["options", "projects", "earned"].includes(arg)
+  ) {
+    const section = main.querySelector<HTMLDetailsElement>(
+      '.drawer [data-key="' + arg + '"]',
+    );
+    if (section) {
+      section.open = true;
+      section.scrollIntoView({ block: "start" });
+      section.querySelector("summary")?.focus({ preventScroll: true });
+      void audio.play("click", 0.5);
+    }
+    return;
+  }
   if (id === "review" && page === "book") {
     review(s);
     update();
     save();
     return;
   }
-  if (page === "company" && id === "profile" && Object.hasOwn(s.company, arg)) {
+  if (
+    (page === "company" || page === "introduction") &&
+    id === "profile" &&
+    Object.hasOwn(s.company, arg)
+  ) {
     show("company", arg);
     main
       .querySelector<HTMLElement>('[data-id="roster"]')
@@ -780,7 +818,7 @@ main.onclick = (e) => {
     return;
   }
   if (["resolve", "complete", "trade", "bulkTrade", "passage"].includes(id)) {
-    const known = Object.keys(s.company).length;
+    const known = new Set(Object.keys(s.company));
     const ok =
       id === "resolve"
         ? resolve(s, arg, n)
@@ -798,7 +836,19 @@ main.onclick = (e) => {
       sim.stop();
       input.follow = true;
       show();
-    } else show(Object.keys(s.company).length > known ? "company" : "book");
+    } else {
+      const discovery = Object.keys(s.company).find((id) => !known.has(id));
+      if (discovery) {
+        save();
+        show("introduction", discovery, arg);
+        audio.introduction();
+        main
+          .querySelector<HTMLButtonElement>(".introduction .primary")
+          ?.focus({ preventScroll: true });
+        return;
+      }
+      show("book");
+    }
     save();
     void audio.play(
       id === "resolve" ? "discovery" : id === "complete" ? "learn" : "purchase",

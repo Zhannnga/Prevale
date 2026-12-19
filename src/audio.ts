@@ -63,6 +63,7 @@ export class AudioManager {
   private gap = 0;
   private last = performance.now();
   private starting = false;
+  private duckUntil = 0;
 
   constructor(private storage: Storage) {
     try {
@@ -221,6 +222,37 @@ export class AudioManager {
     };
     source.start();
   }
+  introduction() {
+    const c = this.context;
+    if (
+      !c ||
+      c.state !== "running" ||
+      !this.active ||
+      this.settings.muted ||
+      !this.settings.effects ||
+      !this.settings.master
+    )
+      return;
+    this.duckUntil = c.currentTime + 1.8;
+    // A short original plucked phrase shares the sound-effects bus.
+    [392, 493.88, 587.33, 783.99].forEach((frequency, index) => {
+      const note = c.createOscillator(),
+        gain = c.createGain();
+      const start = c.currentTime + 0.12 + index * 0.18;
+      note.type = "triangle";
+      note.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.1, start + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.36);
+      note.connect(gain).connect(this.buses!.effects);
+      note.onended = () => {
+        note.disconnect();
+        gain.disconnect();
+      };
+      note.start(start);
+      note.stop(start + 0.38);
+    });
+  }
   setActive(active: boolean) {
     this.active = active;
     this.last = performance.now();
@@ -305,7 +337,8 @@ export class AudioManager {
       ? p.duration - p.currentTime
       : 3;
     this.fade!.gain.setTargetAtTime(
-      Math.max(0, Math.min(1, p.currentTime / 2, remaining / 2)),
+      Math.max(0, Math.min(1, p.currentTime / 2, remaining / 2)) *
+        (t < this.duckUntil ? 0.22 : 1),
       t,
       0.12,
     );

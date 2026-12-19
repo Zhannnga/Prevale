@@ -26,3 +26,11 @@ Read INTERNAL_DESIGN.md alongside GAME_DESIGN.md before gameplay work. Maintain 
 ## Milestone delivery
 
 After completing and testing every development milestone, commit all relevant changes and push them to the current GitHub development branch. Include the latest commit hash in the completion report. Review staged files before committing and always exclude local saves, credentials and secrets. Keep completion reports spoiler-free.
+
+## Resource-efficient development
+
+- Use targeted searches for structure and relevant symbols before opening large files. Read only the sections necessary for the current milestone.
+- Use deterministic Python, Node or shell scripts for repetitive transformations, bulk extraction, asset processing, simulation summaries and log filtering. Keep raw datasets, full logs and unrelated source out of model context.
+- Reuse registries, components, assets and established architecture. Avoid unrelated refactoring, duplicate documentation and repeated whole-project audits.
+- Run focused tests while developing and one full regression suite before the final commit. Summarize passing output and inspect detailed failures. Use a few representative browser screenshots to validate layout and interaction.
+- Keep updates and handovers concise and spoiler-free. Maintain confidential design notes separately from player-facing material. Efficiency must preserve saves, gameplay correctness and meaningful verification.

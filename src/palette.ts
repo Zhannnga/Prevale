@@ -82,7 +82,11 @@ export function palette(s: Game, b: Brush) {
 }
 export function inspect(s: Game, b: Brush, p: Point) {
   const result = plan(s, b, p);
-  const title = parts[b.id].name + " · " + key(p) + " · ";
+  const title =
+    parts[b.id].name +
+    " · " +
+    (b.level ? "Upper floor" : "Ground floor") +
+    " · ";
   if (typeof result === "string") return { ok: false, text: title + result };
   const old = result.old;
   const action = b.remove

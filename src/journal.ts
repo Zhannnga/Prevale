@@ -1,3 +1,6 @@
+import { emblem } from "./illustrations";
+import { meter, resourceIcon } from "./inventory";
+import { locationName, settlementName } from "./locationNames";
 import { activeMandate } from "./undertakings";
 import { civicJournal } from "./civicJournal";
 import { industryRules } from "./content";
@@ -32,6 +35,17 @@ export type Entry = (
 ) => string;
 type Button = (id: string, label: string, style?: string) => string;
 
+const sectionIcons: Record<string, string> = {
+  goals: "book",
+  paths: "book",
+  sites: "focus",
+  options: "upgrade",
+  other: "book",
+  projects: "build",
+  deposits: "gather",
+  earned: "company",
+  services: "carry",
+};
 const pages: Record<string, string> = {
   company: "Company",
   gear: "Workshop",
@@ -52,6 +66,7 @@ function section(
         '"' +
         (expanded ? " open" : "") +
         "><summary>" +
+        emblem(sectionIcons[key] ?? "book") +
         title +
         "</summary>" +
         content +
@@ -73,36 +88,64 @@ export function journal(
   const upcoming = active.filter((id) => next?.goals.includes(id));
   const goal = (id: string) => {
     const m = milestones[id];
+    const value = Math.min(metrics[m.metric](s), m.target);
     const label =
-      (fresh.has("goal:" + id) && m.show ? "New · " : "") +
+      '<span class="objective-copy">' +
+      (m.target === 1
+        ? '<span aria-hidden="true" class="goal-mark">◇</span> '
+        : "") +
+      (fresh.has("goal:" + id) && m.show
+        ? '<small class="new">New</small> '
+        : "") +
       m.task +
-      " · " +
-      metrics[m.metric](s) +
+      "</span><b>" +
+      value +
       "/" +
-      m.target;
-    return m.page
-      ? button("go:" + m.page, label, "objective")
-      : "<p>" + label + "</p>";
+      m.target +
+      "</b>";
+    const progressBar = meter(value, m.target, m.task);
+    return (
+      '<div class="journal-goal">' +
+      (m.page
+        ? button("go:" + m.page, label, "objective")
+        : '<div class="goal-label">' + label + "</div>") +
+      (m.target > 1 ? progressBar : "") +
+      "</div>"
+    );
   };
   let html =
-    '<div class="development"><h3>' +
-    (stage.storage && fresh.has("stage:" + stage.id) ? "New · " : "") +
+    '<div class="development"><div class="stage-title">' +
+    emblem("build") +
+    "<div><small>" +
+    settlementName(s.seed) +
+    "</small><h3>" +
     stage.name +
-    "</h3><p>Buildings " +
+    "</h3></div>" +
+    (stage.storage && fresh.has("stage:" + stage.id)
+      ? '<span class="new">New</span>'
+      : "") +
+    "</div>" +
+    '<div class="journal-stats"><span>' +
+    emblem("build") +
+    "<b>" +
     s.sites.length +
-    " · Workers " +
+    "</b><small>Buildings</small></span><span>" +
+    emblem("crew") +
+    "<b>" +
     s.hands.length +
-    " · Projects " +
+    "</b><small>Workers</small></span><span>" +
+    emblem("book") +
+    "<b>" +
     s.plans.length +
-    "</p>";
-  if (s.hands.length) html += "<p>Goods delivered " + s.deliveries + "</p>";
-  if (s.scout)
+    "</b><small>Projects</small></span></div>";
+  if (s.hands.length || s.scout)
     html +=
-      "<p>Expeditions " +
-      s.expeditions +
-      " · Sites resolved " +
-      s.resolved +
-      "</p>";
+      '<div class="journal-records">' +
+      (s.hands.length ? "Goods delivered " + s.deliveries : "") +
+      (s.scout
+        ? " · Expeditions " + s.expeditions + " · Sites resolved " + s.resolved
+        : "") +
+      "</div>";
   const here =
     countries[
       district(s.seed, { x: Math.round(s.hero.x), z: Math.round(s.hero.z) })
@@ -146,11 +189,33 @@ export function journal(
     html += "<p>+" + stage.storage + " automatic storage per resource</p>";
   if (fresh.size) html += button("review", "Mark updates as seen", "text");
   html += "</div>";
+  html +=
+    '<nav class="journal-index" aria-label="Journal sections">' +
+    (actions.length
+      ? button("journal:options", "Opportunities " + actions.length, "paper")
+      : "") +
+    (plans.length
+      ? button("journal:projects", "Projects " + plans.length, "paper")
+      : "") +
+    button(
+      "journal:earned",
+      "Accomplishments " + (earned.length + s.plans.length),
+      "paper",
+    ) +
+    "</nav>";
   if (upcoming.length)
     html += section(
       "goals",
-      "Development · " + (next!.required - remaining) + "/" + next!.required,
-      "<p>Complete " +
+      "Active objectives · " +
+        (next!.required - remaining) +
+        "/" +
+        next!.required,
+      meter(
+        next!.required - remaining,
+        next!.required,
+        "Settlement stage progress",
+      ) +
+        "<p>Complete " +
         remaining +
         " more to advance. Choose your own path.</p>" +
         upcoming.map(goal).join(""),
@@ -184,7 +249,7 @@ export function journal(
       find.name +
       (s.guided.includes(key) ? " · Guided" : "") +
       " · " +
-      key;
+      locationName(s, key, "landmark");
     if (s.bonds[id]) {
       const b = s.bonds[id],
         c = countries[id],
@@ -267,7 +332,13 @@ export function journal(
     }
   }
   html =
-    nearby +
+    (nearby
+      ? '<div class="nearby-site"><h3>' +
+        emblem("focus") +
+        "Nearby discoveries</h3>" +
+        nearby +
+        "</div>"
+      : "") +
     html +
     section("sites", "Surveyed sites · Walk to investigate", remote);
   const updates = actions.filter((a) => fresh.has(a.action)).length;
@@ -281,6 +352,7 @@ export function journal(
             '<span class="' +
             (stored >= n ? "funded" : "") +
             '">' +
+            resourceIcon(r) +
             Math.min(n, stored) +
             "/" +
             n +
@@ -291,9 +363,12 @@ export function journal(
         })
         .join(" · ");
       return (
-        '<div class="entry">' +
+        '<div class="entry opportunity">' +
         mark(a.action) +
         "<strong>" +
+        emblem(
+          a.page === "gear" ? "upgrade" : pages[a.page] ? a.page : "book",
+        ) +
         a.name +
         "</strong><small>" +
         amounts +
@@ -324,18 +399,36 @@ export function journal(
     "More objectives · " + other.length,
     other.map(goal).join(""),
   );
-  if (plans.length) html += "<h3>Settlement projects</h3>";
+  let availableProjects = "";
   for (const id of plans) {
     const p = projects[id],
       n = Math.min(progress(s, id), p.target);
-    html += entry(
-      (mark("ready:" + id) || mark("project:" + id)) + p.name,
-      p.task + " · " + n + "/" + p.target + ". " + p.effect,
-      p.price,
-      n === p.target ? "complete:" + id : "",
-      "Complete",
-    );
+    availableProjects +=
+      '<div class="project-row">' +
+      entry(
+        (mark("ready:" + id) || mark("project:" + id)) + p.name,
+        '<span class="project-state">' +
+          (n === p.target ? "Ready to fund" : "In progress") +
+          "</span><br>" +
+          p.task +
+          " · " +
+          n +
+          "/" +
+          p.target +
+          meter(n, p.target, p.task) +
+          p.effect,
+        p.price,
+        n === p.target ? "complete:" + id : "",
+        "Complete",
+      ) +
+      "</div>";
   }
+  html += section(
+    "projects",
+    "Settlement projects · " + plans.length,
+    availableProjects,
+    true,
+  );
   let services = "";
   const lanterns = activeMandate(s, "roadsmen");
   if (
@@ -358,7 +451,8 @@ export function journal(
     for (const id of s.posts)
       services += button(
         "passage:" + id,
-        (benefit(s, "roads") || lanterns ? "Travel to " : "From home to ") + id,
+        (benefit(s, "roads") || lanterns ? "Travel to " : "From home to ") +
+          locationName(s, id, "post"),
         "paper",
       );
   }
@@ -409,7 +503,7 @@ export function journal(
               );
           }
   }
-  html += services;
+  html += section("services", "Settlement services", services, true);
   const deposits = Object.entries(s.plants).filter(
     ([k, id]) => s.seen.has(k) && resources[id]?.tool,
   );
@@ -419,7 +513,11 @@ export function journal(
       "Surveyed deposits",
       deposits
         .map(([k, id]) =>
-          button("deposit:" + k, resources[id].label + " · " + k, "paper"),
+          button(
+            "deposit:" + k,
+            resources[id].label + " · " + locationName(s, k, "deposit"),
+            "paper",
+          ),
         )
         .join(""),
     );
@@ -448,7 +546,7 @@ export function journal(
       .join("");
   html += section(
     "earned",
-    "Completed · " + (earned.length + s.plans.length),
+    "Accomplishments · " + (earned.length + s.plans.length),
     history || "<p>Completed milestones and projects will appear here.</p>",
   );
   return html;

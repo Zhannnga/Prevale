@@ -1,3 +1,8 @@
+import { settlementName, locationName } from "./locationNames";
+import { inventory, resourceIcon } from "./inventory";
+import { handbook, knownWorker, workerRequirements } from "./handbook";
+import { introduction } from "./collection";
+import { key } from "./world";
 import { icons, emblem } from "./illustrations";
 import { skillTree } from "./skillTree";
 import { development } from "./development";
@@ -11,6 +16,7 @@ import { atInn } from "./settlement";
 import { benefit } from "./development";
 import {
   survey,
+  household,
   balance,
   buildings,
   parts,
@@ -29,20 +35,10 @@ import { field } from "./chapter";
 
 import { workshop } from "./workshop";
 import { amount, price } from "./economy";
-import { offer, hiringBlock, storageLimit, loadLimit, roomAt } from "./workers";
+import { offer, accepts, storageLimit, loadLimit, roomAt } from "./workers";
 import { beds, capacity, unlocked } from "./progression";
 import { Game } from "./state";
 import { slots, Saves } from "./persistence";
-function identity(seed: number) {
-  return (
-    ["Ash", "Birch", "Oak", "Willow", "Hazel", "Pine", "Elm", "Alder"][
-      Math.abs(seed) % 8
-    ] +
-    ["ford", "field", "haven", "wick", "brook", "moor", "vale", "stead"][
-      Math.floor(Math.abs(seed) / 8) % 8
-    ]
-  );
-}
 const emptySlot =
   '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M16 9V23M9 16H23"/></svg>';
 export const button = (id: string, label: string, style = "primary") =>
@@ -56,7 +52,11 @@ export function title(saves: Saves) {
     try {
       const s = saves.load(last);
       if (s)
-        resume = button("load:" + last, "Continue · " + identity(s.seed), "");
+        resume = button(
+          "load:" + last,
+          "Continue · " + settlementName(s.seed),
+          "",
+        );
     } catch {
       /* damaged slots stay in the picker */
     }
@@ -89,7 +89,7 @@ export function menu(saves: Saves) {
                 (bad
                   ? "Unavailable"
                   : s
-                    ? identity(s.seed) +
+                    ? settlementName(s.seed) +
                       (s.tracked
                         ? '<small title="Time tracked since the interface update">'
                         : "<small>") +
@@ -129,14 +129,15 @@ export function counters(s: Game) {
           `<span aria-label="${resources[id].label} ${n}" title="${resources[id].label}"><svg viewBox="0 0 26 26">${icons[id] || ""}</svg><em style="font-style:normal">${resources[id].label}</em> ${n}</span>`,
       )
       .join("") +
-    '<b title="Pack · ' +
+    '<button class="pack-counter" data-id="inventory" aria-label="Inventory and backpack" title="Open inventory · Pack · ' +
     goods(s.bag) +
     '">' +
     emblem("carry") +
+    "<em>Pack</em> " +
     amount(s.bag) +
     "/" +
     capacity(s) +
-    "</b>"
+    "</button>"
   );
 }
 export function hud(s: Game) {
@@ -168,6 +169,7 @@ export function drawer(
   page: string,
   snapshot?: ReturnType<typeof overview>,
   member = "",
+  place = "",
 ) {
   const entry = (
     name: string,
@@ -191,6 +193,9 @@ export function drawer(
               '" data-price="' +
               n +
               '">' +
+              (["book", "settlement", "site"].includes(page)
+                ? resourceIcon(key)
+                : "") +
               (page === "book" || page === "company"
                 ? Math.min(n, s.stock[key] ?? 0) + "/"
                 : "") +
@@ -233,29 +238,22 @@ export function drawer(
   if (page === "book") {
     title = "Progression journal";
     body =
-      journal(s, entry, button, snapshot) +
-      '<details data-key="handbook"><summary>Controls and building guide</summary>' +
-      "<p>WASD to walk. Click the base of a tree, rock or berry bush to gather continuously. E selects a nearby source. Fresh sites give a quick first harvest. When the ring glows, press E or click the same site for an extra strike. Focus carries between sites. Gold marks larger supplies, green faster recovery and blue faster focus. Walk to stop. Bring your pack to a building. Supplies are finite. Leave depleted sites to recover while you work elsewhere. Only surveyed ground is accessible.</p><p>Pan with two fingers, right drag or arrows. Zoom with a pinch, mouse wheel or +/−. F follows your character. Click a building to improve it.</p>" +
-      entry(
-        "Build by hand",
-        "Choose Build, then Build by hand. Click to lay foundations. R turns a piece or picks a wall edge. Add stairs, then press Q to extend the upper floor over foundations. X dismantles a matching piece. Esc finishes building. Stand on stairs and press Space to climb or descend. Only settlement buildings house workers.<br><b>Available</b> · " +
-          Object.values(parts)
-            .filter((d) => unlocked(s, d))
-            .map((d) => d.name)
-            .join(" · "),
-      ) +
-      list
-        .map(([, r]) =>
-          entry(
-            r.name,
-            r.description +
-              (unlocked(s, r.upgrade)
-                ? "<br><b>Upgrade</b> · " + r.upgrade.text
-                : ""),
-          ),
-        )
-        .join("") +
-      "</details>";
+      '<nav class="journal-nav">' +
+      button("inventory", "Inventory", "paper") +
+      button("handbook", "Handbook", "paper") +
+      "</nav>" +
+      journal(s, entry, button, snapshot);
+  }
+  if (page === "inventory") {
+    title = "Inventory";
+    body = inventory(s, button);
+  }
+  if (page === "handbook") {
+    title = "Handbook";
+    body = handbook(s, entry, button);
+  }
+  if (page === "introduction") {
+    return introduction(s, member, place);
   }
   if (["upgrade", "gear", "settlement", "site"].includes(page)) {
     const group =
@@ -282,31 +280,42 @@ export function drawer(
       if (page === "upgrade") body += skillTree(s);
       else if (page === "gear") body += workshop(s);
       else
-        body += Object.entries(upgrades)
-          .filter(
-            ([id, u]) =>
-              u.group === group && (s.owned.includes(id) || unlocked(s, u)),
-          )
-          .map(([id, u]) => {
-            const owned = s.owned.includes(id);
-            const parent = u.needs?.find((k) => upgrades[k]?.group === group);
-            return entry(
-              (parent ? "↳ " : "") + u.name + (owned ? " ✓" : ""),
-              u.description,
-              owned ? undefined : u.price,
-              "buy:" + id,
-              group === "Skills" ? "Learn" : "Upgrade",
-            );
-          })
-          .join("");
+        body +=
+          '<div class="settlement-heading">' +
+          emblem("build") +
+          "<div><h3>" +
+          settlementName(s.seed) +
+          "</h3><p>" +
+          development(s).name +
+          "</p></div></div>" +
+          Object.entries(upgrades)
+            .filter(
+              ([id, u]) =>
+                u.group === group && (s.owned.includes(id) || unlocked(s, u)),
+            )
+            .map(([id, u]) => {
+              const owned = s.owned.includes(id);
+              const parent = u.needs?.find((k) => upgrades[k]?.group === group);
+              return entry(
+                (parent ? "↳ " : "") + u.name + (owned ? " ✓" : ""),
+                u.description,
+                owned ? undefined : u.price,
+                "buy:" + id,
+                group === "Skills" ? "Learn" : "Upgrade",
+              );
+            })
+            .join("");
     }
     if (page === "settlement" || page === "site") {
       body += s.sites
         .map((t, i) => {
           const r = buildings[t.id];
           const main = entry(
-            r.name + " · " + t.level,
-            r.description +
+            emblem("build") + r.name + " · " + t.level,
+            '<small class="place-label">' +
+              locationName(s, key(t), "workplace") +
+              "</small>" +
+              r.description +
               (t.level > 1
                 ? "<br><b>Fully improved</b> · " + r.upgrade.text
                 : unlocked(s, r.upgrade)
@@ -368,6 +377,9 @@ export function drawer(
         "<p>Workers pause at " +
         storageLimit(s) +
         " stored goods per resource. You can still unload by hand.</p>";
+    body +=
+      button("handbook", "Recruitment and workplace guide", "text") +
+      button("inventory", "Check stores", "text");
     if (s.scout || unlocked(s, survey)) {
       if (!s.scout)
         body += entry(
@@ -405,7 +417,11 @@ export function drawer(
         const cost = offer(s, id, i);
         if (cost)
           body += entry(
-            r.name + " · " + buildings[t.id].name + " " + (i + 1),
+            r.name +
+              " · " +
+              buildings[t.id].name +
+              " · " +
+              locationName(s, key(t), "workplace"),
             r.description +
               (t.id === "home"
                 ? " Only one worker can start here. Training removes the farmhouse slowdown."
@@ -413,10 +429,21 @@ export function drawer(
               (t.id === "home"
                 ? " "
                 : " Free workstations · " + Math.max(0, roomAt(s, i)) + ". ") +
-              hiringBlock(s, i),
+              workerRequirements(s, id, i),
             cost,
             "hire:" + id + ":" + i,
             "Recruit",
+          );
+        else if (
+          knownWorker(s, id) &&
+          (t.id !== "home" || !s.hands.length) &&
+          (t.id !== "home" || id === "forester") &&
+          accepts(id, t.id)
+        )
+          body += entry(
+            r.name,
+            "Recruitment requirements · " + workerRequirements(s, id, i),
+            t.id === "home" ? household.price : r.price,
           );
       }
     });
@@ -485,7 +512,7 @@ export function drawer(
       body += entry(
         def.name + " #" + (i + 1),
         ((s.stock[def.resource] ?? 0) >= storageLimit(s)
-          ? "Storage full · spend goods or add storage"
+          ? "Automation at stock target · spend goods or expand automatic storage"
           : h.rest
             ? "Resting"
             : h.load >= loadLimit(h, s)

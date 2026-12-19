@@ -245,7 +245,7 @@ try {
   await click("book");
   assert(!(await p.locator(".drawer").innerText()).includes("Linn"));
   await click("resolve:1,2:visit");
-  assert.equal(await p.locator(".roster img").count(), 1);
+  assert.equal(await p.locator(".introduction img").count(), 1);
   await click("profile:linn");
   await click("join:linn");
   await click("book");
