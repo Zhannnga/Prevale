@@ -30,7 +30,7 @@ import { overview, review } from "./opportunities";
 import { field } from "./chapter";
 import { key, point, distance } from "./world";
 
-import { recruit, send, equip } from "./exploration";
+import { recruit, send, equip, surveySelectable } from "./exploration";
 import { patch, quantity } from "./ecology";
 
 import { harvest, balance, buildings, difficulties, Point } from "./content";
@@ -66,6 +66,12 @@ let sim: Simulation | undefined,
   dirty = true,
   timeout = 0;
 let fps = Number(localStorage.getItem("ka.fps")) || 60;
+view.gridEnabled = localStorage.getItem("ka.grid") === "on";
+function toggleGrid() {
+  view.gridEnabled = !view.gridEnabled;
+  localStorage.setItem("ka.grid", view.gridEnabled ? "on" : "off");
+  dirty = true;
+}
 const graphics = localStorage.getItem("ka.graphics");
 view.quality = graphics === "low" || graphics === "medium" ? graphics : "high";
 function notify(text: string) {
@@ -235,7 +241,7 @@ function update() {
     : method && !ordering
       ? "Choose nearby clear surveyed ground · Esc to cancel"
       : ordering
-        ? "Click fog next to reachable land · Esc to cancel"
+        ? "Amber outlines mark the frontier · Hover to check a tile · Esc to cancel"
         : placing
           ? "Click to build · Esc to cancel"
           : sim.path.length
@@ -259,8 +265,8 @@ function update() {
                 : !input.follow
                   ? "F · Return to character"
                   : s.effort < 4
-                    ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Pinch or +/− to zoom"
-                    : "E · Gather nearby    ｜    Journal · Progress    ｜    Esc · Pause";
+                    ? "WASD · Walk     ｜     Click a tree, rock or bush to gather     ｜     Pinch or +/− to zoom · G grid"
+                    : "E · Gather · G · Tile grid · Esc · Pause";
 }
 let previewAt = -Infinity,
   previewCell = "";
@@ -289,6 +295,7 @@ function show(name = "", member = "", place = "") {
   profile = member;
   if (paused) last = performance.now();
   view.edit = undefined;
+  view.gridTarget = undefined;
   visiting = "";
   crossing = false;
   method = "";
@@ -310,6 +317,7 @@ function show(name = "", member = "", place = "") {
 }
 function pause() {
   view.edit = undefined;
+  view.gridTarget = undefined;
   visiting = "";
   crossing = false;
   method = "";
@@ -339,6 +347,11 @@ function settings() {
         "paper",
       ) +
       button("fps", "Frame limit · " + fps + " FPS", "paper") +
+      button(
+        "grid",
+        "Tile grid (G) · " + (view.gridEnabled ? "On" : "Off"),
+        "paper",
+      ) +
       '<div class="audio-settings"><h3>Audio</h3>' +
       volumes
         .map(
@@ -479,6 +492,10 @@ const input = new Input(
       (k === " " && document.activeElement instanceof HTMLButtonElement)
     )
       return;
+    if (k === "g") {
+      toggleGrid();
+      return;
+    }
     if (view.edit) {
       if (k === "r") tool("turn");
       if (k === "q") tool("layer");
@@ -527,6 +544,7 @@ main.onclick = (e) => {
       "settings",
       "graphics",
       "fps",
+      "grid",
       "back",
       "new",
       "create",
@@ -577,6 +595,10 @@ main.onclick = (e) => {
     localStorage.setItem("ka.graphics", view.quality);
     view.resize();
     dirty = true;
+    return settings();
+  }
+  if (id === "grid") {
+    toggleGrid();
     return settings();
   }
   if (id === "fps") {
@@ -969,6 +991,9 @@ document.addEventListener("visibilitychange", () => {
   else resume();
 });
 let lastGhost: (Point & { id: string }) | undefined;
+let surveyHover = "",
+  surveyAt = -Infinity,
+  surveyOK = false;
 let nextFrame = 0,
   last = 0,
   ui = 0;
@@ -1019,12 +1044,31 @@ function frame(now: number) {
     }
     if (now - lastSave > balance.autosave) save();
   }
-  if (
-    view.edit &&
-    sim &&
-    !paused &&
-    !view.renderer.domElement.matches(":hover")
-  ) {
+  view.gridMode =
+    sim && !paused
+      ? ordering
+        ? "survey"
+        : view.edit || placing || crossing || method
+          ? "build"
+          : ""
+      : "";
+  const overMap = view.renderer.domElement.matches(":hover");
+  if (!view.gridMode || !overMap) view.gridTarget = undefined;
+  if (!ordering || !overMap) surveyHover = "";
+  if (sim && !paused && ordering && overMap) {
+    const p = point(key(view.pick(input.pointer.x, input.pointer.y)));
+    const id = key(p);
+    if (surveyHover !== id || now - surveyAt > 180) {
+      surveyHover = id;
+      surveyAt = now;
+      surveyOK = surveySelectable(sim.s, p, method);
+    }
+    view.gridTarget = { p, ok: surveyOK };
+    main.querySelector(".hint")!.textContent = surveyOK
+      ? "Click highlighted tile to send the explorer · Further discoveries depend on the survey"
+      : "Choose fog beside reachable land and check supplies · Esc to cancel";
+  }
+  if (view.edit && sim && !paused && !overMap) {
     if (previewCell || now - previewAt > 180) {
       previewAt = now;
       view.ghost();
@@ -1039,20 +1083,27 @@ function frame(now: number) {
       previewAt = now;
       const result = inspect(sim.s, view.edit, p);
       view.partGhost(p, view.edit, result.ok);
+      view.gridTarget = { p, ok: result.ok };
       main.querySelector(".hint")!.textContent = result.text;
     }
   }
-  if (placing && sim && !paused) {
+  if (placing && sim && !paused && overMap) {
     const p = view.pick(input.pointer.x, input.pointer.y);
     if (
       !lastGhost ||
       lastGhost.id !== placing ||
+      key(lastGhost) !== key(p) ||
       Math.hypot(lastGhost.x - p.x, lastGhost.z - p.z) > 0.02
     ) {
-      view.ghost(placing, p);
+      const ok = valid(sim.s, placing, p);
+      view.ghost(placing, p, ok);
+      view.gridTarget = { p, ok };
       lastGhost = { ...p, id: placing };
     }
-  } else lastGhost = undefined;
+  } else {
+    if (lastGhost && placing) view.ghost();
+    lastGhost = undefined;
+  }
   view.draw(now / 1000);
   dirty = false;
 }

@@ -128,7 +128,8 @@ export class Landscape {
     for (let i = 0; i < 4; i++) {
       const a = ring[i],
         b = ring[(i + 1) % 4];
-      const shade = 0.9 + 0.16 * hash(this.seed + i, x, z);
+      const shade =
+        (0.92 + 0.13 * hash(this.seed + i, x, z)) * (0.95 + 0.1 * r);
       const nx = x + banks[i][0],
         nz = z + banks[i][1];
       const known = !this.seen || this.seen.has(nx + "," + nz);

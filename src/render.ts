@@ -1,3 +1,4 @@
+import { TileGrid, type TileHighlight } from "./tileGrid";
 import { CloudBank, skyline } from "./atmosphere";
 import { Landscape, waves, menuRiver } from "./landscape";
 import { Motion, turn } from "./motion";
@@ -73,6 +74,7 @@ export class View {
     this.ghost();
     this.ghostKey = signature;
     if (!b.remove && old?.id === b.id && old.turn === b.turn) return;
+    if (!this.sim?.s.seen.has(k)) return;
     const batch = new Batch(Math.round(p.x), Math.round(p.z));
     const color = ok ? (b.remove ? 0xffa120 : 0x76ffad) : 0xff5850;
     batch.box(color, 0, b.level * buildingRules.height + 0.16, 0, 1, 0.028, 1);
@@ -88,6 +90,10 @@ export class View {
     this.preview.position.y = 0.022;
     this.scene.add(this.preview);
   }
+  grid = new TileGrid();
+  gridEnabled = false;
+  gridMode: "survey" | "build" | "" = "";
+  gridTarget?: TileHighlight;
   private clouds = new CloudBank();
   private vista = skyline();
   sails = blades();
@@ -188,6 +194,7 @@ export class View {
     this.ring.rotation.x = -Math.PI / 2;
     this.marker.renderOrder = 2;
     this.scene.add(
+      this.grid,
       this.clouds,
       this.vista,
       this.explorer,
@@ -229,6 +236,9 @@ export class View {
     dispose(this.preview);
     this.figures.forEach(dispose);
     this.figures = [];
+    this.grid.visible = false;
+    this.gridMode = "";
+    this.gridTarget = undefined;
     this.clouds.visible = !!sim;
     this.vista.visible = !sim;
     this.sails.removeFromParent();
@@ -428,13 +438,13 @@ export class View {
     const v = ray.ray.intersectPlane(ground, new T.Vector3())!;
     return { x: v.x, z: v.z };
   }
-  ghost(id?: string, p?: Point) {
+  ghost(id?: string, p?: Point, ok?: boolean) {
     dispose(this.preview);
     this.ghostKey = "";
-    if (!id || !p || !this.sim) return;
+    if (!id || !p || !this.sim || !this.sim.s.seen.has(key(p))) return;
     const batch = new Batch(p.x, p.z);
     batch.box(
-      valid(this.sim.s, id, p) ? 0x79ff94 : 0xff4747,
+      (ok ?? valid(this.sim.s, id, p)) ? 0x79ff94 : 0xff4747,
       0,
       0.11,
       0,
@@ -518,7 +528,22 @@ export class View {
       this.clouds.rebuild(s.seen, this.seen, time);
       this.indexMap(s.seen);
     }
-    if (s) this.clouds.update(time, still, x, z, w, h);
+    if (s) {
+      this.clouds.update(time, still, x, z, w, h);
+      const destination =
+        s.trip && !s.trip.returning ? s.trip.destination : undefined;
+      this.grid.update(
+        s,
+        this.gridEnabled || !!this.gridMode,
+        this.gridMode === "survey",
+        (this.edit?.level ?? s.storey) * buildingRules.height,
+        h,
+        this.gridTarget ??
+          (destination
+            ? { p: destination, ok: true, selected: true }
+            : undefined),
+      );
+    }
     if (this.sim) {
       for (const id of this.sim.changed) {
         const p = point(id),

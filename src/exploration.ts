@@ -14,7 +14,7 @@ import { disk, key, point } from "./world";
 import { balance, Point, survey } from "./content";
 import type { Game } from "./state";
 import { open, route, follow } from "./navigation";
-import { spend } from "./economy";
+import { price, spend } from "./economy";
 import { benefit, tier } from "./development";
 import { bonus, unlocked } from "./progression";
 
@@ -43,15 +43,33 @@ export function equip(s: Game) {
   s.scout++;
   return true;
 }
+// Only consult the known approach; the destination's contents stay concealed.
+function approach(s: Game, destination: Point) {
+  if (s.storey || !s.scout || s.trip || s.seen.has(key(destination))) return;
+  for (const border of neighbors(destination)) {
+    if (!open(s, border)) continue;
+    const path = route(s, s.hero, border, 0);
+    if (path) return { border, path };
+  }
+}
+export function surveySelectable(s: Game, p: Point, method = "") {
+  const mode = available(s, method);
+  if (method && mode?.kind !== "survey") return false;
+  if (
+    Object.entries(price(s, mode?.cost ?? survey.supplies)).some(
+      ([id, n]) => !(s.stock[id] >= n),
+    )
+  )
+    return false;
+  return !!approach(s, point(key(p)));
+}
 export function send(s: Game, p: Point, method = "") {
   const mode = available(s, method);
   if (method && mode?.kind !== "survey") return false;
   const destination = point(key(p));
-  if (s.storey || !s.scout || s.trip || s.seen.has(key(p))) return false;
-  for (const border of neighbors(destination)) {
-    if (!open(s, border)) continue;
-    const path = route(s, s.hero, border, 0);
-    if (!path) continue;
+  const result = approach(s, destination);
+  if (result) {
+    const { border, path } = result;
     if (!spend(s, mode?.cost ?? survey.supplies)) return false;
     const back = [{ ...s.hero }, ...path].reverse().slice(1);
     s.trip = { ...s.hero, path, back, destination, returning: false };

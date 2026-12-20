@@ -83,12 +83,9 @@ export class CloudBank extends T.Group {
     const add = (id: string, opening: boolean) => {
       const { x, z } = point(id),
         r = hash(26, x, z);
-      m.position.set(
-        x + 0.12 * Math.sin(67 * r),
-        -0.13 + r * 0.1,
-        z + 0.14 * Math.cos(74 * r),
-      );
-      m.scale.set(1.04 + r * 0.52, 0.48 + r * 0.75, 1.25);
+      m.position.set(x, -0.3 + r * 0.04, z);
+      // Puff radius is .77. Keep the full rotated silhouette inside the cell.
+      m.scale.set(0.6 + r * 0.04, 0.42 + r * 0.18, 0.64);
       m.rotation.y = r * 6;
       m.updateMatrix();
       bank.setMatrixAt(i, m.matrix);
