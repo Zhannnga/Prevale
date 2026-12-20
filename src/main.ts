@@ -66,7 +66,8 @@ let sim: Simulation | undefined,
   dirty = true,
   timeout = 0;
 let fps = Number(localStorage.getItem("ka.fps")) || 60;
-view.quality = localStorage.getItem("ka.graphics") !== "low";
+const graphics = localStorage.getItem("ka.graphics");
+view.quality = graphics === "low" || graphics === "medium" ? graphics : "high";
 function notify(text: string) {
   aside.innerHTML = '<div class="float"></div>';
   aside.firstElementChild!.textContent = text;
@@ -197,7 +198,7 @@ function update() {
       bar.removeAttribute("data-cache");
     }
   }
-  if (page === "company" || page === "introduction")
+  if (page === "company" || page === "introduction" || page === "gear")
     portraits(main, view.renderer, s);
   const html = counters(s);
   if (bar.getAttribute("data-cache") !== html) {
@@ -333,7 +334,8 @@ function settings() {
     "<h2>Settings</h2>" +
       button(
         "graphics",
-        "Graphics · " + (view.quality ? "High" : "Low"),
+        "Graphics · " +
+          { high: "High", medium: "Medium", low: "Low" }[view.quality],
         "paper",
       ) +
       button("fps", "Frame limit · " + fps + " FPS", "paper") +
@@ -569,8 +571,10 @@ main.onclick = (e) => {
   if (id === "worlds") return home(true);
   if (id === "settings") return settings();
   if (id === "graphics") {
-    view.quality = !view.quality;
-    localStorage.setItem("ka.graphics", view.quality ? "high" : "low");
+    view.quality = ({ high: "medium", medium: "low", low: "high" } as const)[
+      view.quality
+    ];
+    localStorage.setItem("ka.graphics", view.quality);
     view.resize();
     dirty = true;
     return settings();

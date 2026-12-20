@@ -1,3 +1,5 @@
+import { CloudBank, skyline } from "./atmosphere";
+import { Landscape, waves, menuRiver } from "./landscape";
 import { Motion, turn } from "./motion";
 import { finished } from "./undertakings";
 import { countries, district } from "./regions";
@@ -26,7 +28,7 @@ import { valid } from "./construction";
 const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
 export class View {
   private chips = new T.InstancedMesh(
-    new T.BoxGeometry(),
+    new T.OctahedronGeometry(0.72),
     new T.MeshBasicMaterial(),
     12,
   );
@@ -39,7 +41,7 @@ export class View {
   });
   camera = new T.OrthographicCamera(-10, 10, 10, -10, 0.1, 160);
   scene = new T.Scene();
-  sun = new T.DirectionalLight(0xffebc3, 2.35);
+  sun = new T.DirectionalLight(0xffe1ab, 2.65);
   center = { x: 0, z: 0 };
   zoom = 14;
   chunks = new Map<string, T.Group>();
@@ -86,21 +88,23 @@ export class View {
     this.preview.position.y = 0.022;
     this.scene.add(this.preview);
   }
+  private clouds = new CloudBank();
+  private vista = skyline();
   sails = blades();
   ring = new T.Mesh(
-    new T.RingGeometry(0.67, 0.72, 32),
+    new T.RingGeometry(0.667, 0.72, 12),
     new T.MeshBasicMaterial({ color: 0xfff3a1, side: T.DoubleSide }),
   );
   marker = new T.Mesh(
     new T.OctahedronGeometry(0.12),
     new T.MeshBasicMaterial({
-      color: 0xffcf4e,
+      color: 0xffb62c,
       depthTest: false,
       transparent: true,
     }),
   );
   version = "";
-  explorer = actor(survey.color);
+  explorer = actor(survey.color, "scout");
   readonly tilt = 31 / Math.hypot(14, 31, 28);
   private mapped = new Map<string, Point & { count: number }>();
   private seen = -1;
@@ -148,7 +152,11 @@ export class View {
     this.seen = seen.size;
   }
   sim?: Simulation;
-  quality = true;
+  quality: "low" | "medium" | "high" = "high";
+  private detail = true;
+  private distant = false;
+  private needed = new Set<string>();
+  private reduced = matchMedia("(prefers-reduced-motion: reduce)");
   constructor() {
     this.gain.className = "harvest-gain";
     this.gain.hidden = true;
@@ -156,9 +164,10 @@ export class View {
     this.scene.add(this.chips);
     this.chips.frustumCulled = false;
     this.chips.visible = false;
-    this.scene.background = new T.Color(0x87bac1);
+    this.scene.background = new T.Color(0xbad8de);
+    this.scene.fog = new T.Fog(0xd3e4df, 38, 67);
     this.scene.add(
-      new T.HemisphereLight(0xfffaff, 0xe0deb6, 1.74),
+      new T.HemisphereLight(0xfff9ee, 0xb4b5d1, 1.63),
       this.sun,
       this.sun.target,
     );
@@ -171,6 +180,7 @@ export class View {
       near: 1,
       far: 75,
     });
+    this.sun.shadow.camera.updateProjectionMatrix();
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.normalBias = 0.018;
     this.sun.shadow.bias = -0.00025;
@@ -178,6 +188,8 @@ export class View {
     this.ring.rotation.x = -Math.PI / 2;
     this.marker.renderOrder = 2;
     this.scene.add(
+      this.clouds,
+      this.vista,
       this.explorer,
       this.village,
       this.preview,
@@ -186,9 +198,18 @@ export class View {
     );
   }
   resize() {
-    this.renderer.shadowMap.enabled = this.quality;
+    this.renderer.shadowMap.enabled = this.quality !== "low";
+    const size = this.quality === "high" ? 2048 : 1024;
+    if (this.sun.shadow.mapSize.x !== size) {
+      this.sun.shadow.mapSize.set(size, size);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
     this.renderer.setPixelRatio(
-      this.quality ? Math.min(1.75, devicePixelRatio) : 1,
+      Math.min(
+        this.quality === "high" ? 1.6 : this.quality === "medium" ? 1.25 : 1,
+        devicePixelRatio,
+      ),
     );
     this.renderer.setSize(innerWidth, innerHeight);
   }
@@ -208,6 +229,8 @@ export class View {
     dispose(this.preview);
     this.figures.forEach(dispose);
     this.figures = [];
+    this.clouds.visible = !!sim;
+    this.vista.visible = !sim;
     this.sails.removeFromParent();
     if (!sim) {
       this.sails.position.set(2, 2.62, -3.13);
@@ -222,7 +245,8 @@ export class View {
   terrain(cx: number, cz: number) {
     const batch = new Batch(),
       s = this.sim?.s,
-      seed = s?.seed ?? 34;
+      seed = s?.seed ?? 34,
+      land = new Landscape(seed, s?.seen);
     for (let x = cx * b.chunk; x < (cx + 1) * b.chunk; x++)
       for (let z = cz * b.chunk; z < (cz + 1) * b.chunk; z++) {
         batch.x = x;
@@ -233,11 +257,18 @@ export class View {
         if (s && !s.seen.has(key({ x, z }))) continue;
         const { rand: r, color, water } = tile(seed, x, z);
         const node = s ? resource(s, { x, z }) : "";
-        const river = s
-          ? water
-          : z > 3.7 + Math.sin(x * 0.64) * 0.85 &&
-            z < 8 + Math.sin(x * 0.65) * 1.3;
+        const river = s ? water : menuRiver(x, z);
         const id = key({ x, z });
+        const road = !s && (z === 2 || (x === 1 && z < 2 && z > -6));
+        land.tile(
+          x,
+          z,
+          river,
+          road,
+          (s && countries[district(seed, { x, z })]?.tint) || color,
+          r,
+          !!node,
+        );
         if (s?.bridges.includes(id)) {
           for (let i = -2; i <= 2; i++)
             batch.box(
@@ -261,41 +292,7 @@ export class View {
             );
           continue;
         }
-        if (river) {
-          batch.box(
-            r > 0.6 ? 0x30b8dc : 0x37bfdf,
-            0,
-            -0.48,
-            0,
-            1.002,
-            0.48,
-            1.002,
-          );
-          if (r > 0.28)
-            batch.box(
-              0x98eaf1,
-              r - 0.5,
-              -0.23,
-              r - 0.4,
-              0.12 + r * 0.42,
-              0.01,
-              0.033,
-            );
-          continue;
-        }
-        const road = !s && (z === 2 || (x === 1 && z < 2 && z > -6));
-        batch.box(0xb38951, 0, -0.39, 0, 1, 0.5, 1);
-        batch.box(
-          road
-            ? 0xecc47a
-            : (s && countries[district(seed, { x, z })]?.tint) || color,
-          0,
-          -0.085,
-          0,
-          1.001,
-          0.17,
-          1.001,
-        );
+        if (river) continue;
         if (s?.frames[id]) {
           drawFrame(batch, s.frames[id], this.cut, this.roofs);
           continue;
@@ -361,12 +358,16 @@ export class View {
             z > 6 ||
             (x < 0 && z === 3) ||
             (x === -1 && z === 0));
-        if (s && node) {
+        if (s && node && !this.detail && this.distant && !s.nodes[id]) {
+          const model = resources[node].model;
+          batch.selectable = true;
+          batch.distantNode(model, r);
+        } else if (s && node) {
           batch.selectable = true;
           const dep = s.nodes[key({ x, z })];
           const model = resources[node].model;
           const ratio = dep ? dep.left / supply(s, { x, z }) : 1;
-          if (ratio > 0) {
+          if (ratio > 0 && this.detail) {
             const accent = patch(s, { x, z })!.color;
             for (const sign of [-1, 1])
               batch.box(
@@ -374,9 +375,9 @@ export class View {
                 sign * 0.14,
                 0.09,
                 0.39,
-                0.14,
-                0.1,
-                0.12,
+                0.105,
+                0.085,
+                0.09,
                 sign * 0.35,
               );
           }
@@ -395,24 +396,17 @@ export class View {
               model,
               r,
               model === "berry" ? ratio : 0.54 + ratio * 0.46,
+              this.detail,
             );
-        } else if (wild && r > 0.38)
-          batch.node(r > 0.48 ? "pine" : "rock", r, 1.28);
-        else if (!road && r > 0.48) {
-          for (let i = 0; i < 3; i++)
-            batch.box(
-              i === 1 && r > 0.88 ? 0xffefbc : 0x8eb73c,
-              r - 0.6 + i * 0.09,
-              0.08,
-              r - 0.5,
-              0.045,
-              0.11 + i * 0.035,
-              0.046,
-              (1 - i) * 0.4,
-            );
-        }
+        } else if (
+          wild &&
+          r > (z > 6 ? 0.69 : 0.55) &&
+          !(Math.abs(x - z * 0.5 + 3.7) < 2.1 && z > 0)
+        )
+          batch.node(r > 0.48 ? "pine" : "rock", r, 1.09);
+        else if (!road && this.detail && r > 0.72) batch.meadow(r);
       }
-    return batch.finish();
+    return land.add(batch.finish());
   }
   pick(x: number, y: number, objects = false) {
     const ray = new T.Raycaster();
@@ -448,7 +442,7 @@ export class View {
       0.15,
       buildings[id].radius * 2,
     );
-    batch.house(buildings[id].model);
+    batch.house(buildings[id].model, 1, id);
     this.preview = batch.finish();
     this.scene.add(this.preview);
   }
@@ -479,21 +473,31 @@ export class View {
       top: h / 2,
       bottom: -h / 2,
     });
-    const still = !s && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = this.reduced.matches;
+    const detail = this.quality !== "low" && h < (this.detail ? 35 : 30);
+    const distant = h > (this.distant ? 43 : 50);
+    this.detail = detail;
+    this.distant = distant;
+    waves.value = still || !this.detail ? 0 : time;
     const drift =
-      s || still || !this.quality ? 0 : Math.sin(time * 0.13) * 1.45;
+      s || still || this.quality === "low" ? 0 : Math.sin(time * 0.13) * 1.45;
     const scale = s ? Math.max(1, h / 48) : 1;
     cam.far = 160 * scale;
+    const fog = this.scene.fog as T.Fog;
+    fog.color.setHex(s ? 0xd3e4df : 0xffebbc);
+    fog.near = (s ? 44 : 31) * scale;
+    fog.far = fog.near + Math.max(s ? 32 : 21, h * 1.25);
     cam.position.set(
       x + 14 * scale + drift,
-      lift + (s ? 31 : 21) * scale,
+      lift + (s ? 31 : 10) * scale,
       z + 28 * scale,
     );
-    this.renderer.shadowMap.enabled = this.quality && h <= 36;
-    cam.lookAt(x, lift, z);
+    this.renderer.shadowMap.enabled =
+      this.quality !== "low" && h <= (this.quality === "high" ? 36 : 24);
+    cam.lookAt(x, s ? lift : 1.75, z);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
-    this.sun.position.set(x - 11, 21, z + 9);
+    this.sun.position.set(x - 12, s ? 17 : 12, z + (s ? 5 : -4));
     this.sun.target.position.set(x, 0, z);
     this.explorer.visible = !!s?.trip;
     if (s?.trip) {
@@ -511,8 +515,10 @@ export class View {
         );
     }
     if (s && this.seen !== s.seen.size) {
+      this.clouds.rebuild(s.seen, this.seen, time);
       this.indexMap(s.seen);
     }
+    if (s) this.clouds.update(time, still, x, z, w, h);
     if (this.sim) {
       for (const id of this.sim.changed) {
         const p = point(id),
@@ -525,20 +531,21 @@ export class View {
       }
       this.sim.changed.clear();
     }
-    const a = chunk(x - w * 0.46 - h * 0.44),
-      c = chunk(x + w * 0.46 + h * 0.44 + 3),
-      d = chunk(z - h * 0.83 - w * 0.24),
-      e = chunk(z + h * 0.83 + w * 0.24 + 4);
-    const needed = new Set<string>();
+    const depth = s ? h : h * 2.28;
+    const a = chunk(x - w * 0.46 - depth * 0.44),
+      c = chunk(x + w * 0.46 + depth * 0.44 + 3),
+      d = chunk(z - depth * 0.83 - w * 0.24),
+      e = chunk(z + depth * 0.83 + w * 0.24 + 4);
+    const needed = this.needed;
+    needed.clear();
+    const lod = this.distant ? 2 : this.detail ? 0 : 1;
+    const pending: Point[] = [];
     const include = (i: number, j: number) => {
       const id = i + "," + j;
       if (s && !this.mapped.has(id)) return;
       needed.add(id);
-      if (!this.chunks.has(id)) {
-        const g = this.terrain(i, j);
-        this.scene.add(g);
-        this.chunks.set(id, g);
-      }
+      if (this.chunks.get(id)?.userData.lod !== lod)
+        pending.push({ x: i, z: j });
     };
     // At distant zoom, visit known chunks only, even for widely separated discoveries.
     if (s && this.mapped.size < (c - a + 1) * (e - d + 1)) {
@@ -552,6 +559,27 @@ export class View {
         dispose(g);
         this.chunks.delete(id);
       }
+    // Retain the previous detail level until its replacement is ready.
+    // Budget large zoom jumps, prioritizing missing chunks around the camera.
+    if (pending.length) {
+      const priority = (p: Point) =>
+        (this.chunks.has(p.x + "," + p.z) ? 1e6 : 0) +
+        (p.x + 0.5 - x / b.chunk) ** 2 +
+        (p.z + 0.5 - z / b.chunk) ** 2;
+      const bulk = s && pending.length > 10;
+      if (bulk) pending.sort((a, b) => priority(a) - priority(b));
+      const start = performance.now();
+      for (const p of pending) {
+        const id = p.x + "," + p.z;
+        const old = this.chunks.get(id);
+        const g = this.terrain(p.x, p.z);
+        g.userData.lod = lod;
+        if (old) dispose(old);
+        this.scene.add(g);
+        this.chunks.set(id, g);
+        if (bulk && performance.now() - start > 5) break;
+      }
+    }
     const hit = this.sim?.impact;
     if (hit && this.sim) {
       this.burst = time;
@@ -642,14 +670,15 @@ export class View {
           batch.selectable = true;
           batch.x = t.x;
           batch.z = t.z;
-          batch.house(buildings[t.id].model, t.level);
+          batch.house(buildings[t.id].model, t.level, t.id);
           if (s.legacy && t.id === "hall") batch.beacon(1.1, true);
         }
         batch.selectable = false;
         roster.forEach(([id, master], i) => {
-          batch.x = i === 0 ? -0.99 : i === 1 ? 0.99 : 1.48;
-          batch.z = i < 2 ? 1.29 : 0.25;
-          batch.companion(companions[id], master);
+          const side = i % 2 ? 1 : -1;
+          batch.x = side * (i < 2 ? 0.97 : 1.58);
+          batch.z = i < 2 ? 1.32 : 1.1 - Math.floor((i - 2) / 2) * 0.72;
+          batch.companion(companions[id], master, id);
         });
         this.village = batch.finish();
         this.scene.add(this.village);
@@ -660,6 +689,7 @@ export class View {
         if (!g) {
           g = actor(
             characters[i ? workers[s.hands[i - 1].id].character : "hero"].color,
+            i ? workers[s.hands[i - 1].id].resource : "hero",
           );
           this.scene.add(g);
           g.rotation.order = "YXZ";

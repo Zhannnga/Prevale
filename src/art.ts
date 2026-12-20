@@ -4,22 +4,36 @@ import { finishes, hides } from "./content";
 import * as T from "three";
 const shapes = {
   box: new T.BoxGeometry(),
-  pine: new T.ConeGeometry(1, 1, 7),
-  rock: new T.DodecahedronGeometry(1),
+  pine: new T.ConeGeometry(1, 1, 6),
+  rock: new T.IcosahedronGeometry(1),
+  gable: new T.CylinderGeometry(1, 1, 1, 3)
+    .rotateX(-Math.PI / 2)
+    .translate(0, -0.25, 0)
+    .scale(1 / Math.sqrt(3), 2 / 3, 1),
   roof: new T.CylinderGeometry(0.45, 1, 1, 4, 1, false, Math.PI / 4).scale(
     Math.SQRT2,
     1,
     Math.SQRT2,
   ),
+  tunic: new T.CylinderGeometry(0.42, 0.57, 1, 7),
   cylinder: new T.CylinderGeometry(1, 1, 1, 8),
 };
 const mat = new T.MeshStandardMaterial({ flatShading: true, roughness: 1 });
-const brown = 0x693c28,
-  beam = 0x894627,
-  cream = 0xffdf9c,
-  slate = 0x79818a,
-  red = 0xd44a25,
-  blue = 0x2365a0;
+export const timber = {
+  oak: 0x985337,
+  dark: 0x58332a,
+  plank: 0xd49757,
+  rock: 0x777e89,
+  wall: 0xffe2af,
+  red: 0xc55232,
+  blue: 0x385a78,
+};
+const brown = timber.dark,
+  beam = timber.oak,
+  cream = timber.wall,
+  slate = timber.rock,
+  red = timber.red,
+  blue = timber.blue;
 type Shape = keyof typeof shapes;
 export class Batch {
   private transform = new T.Object3D();
@@ -91,73 +105,194 @@ export class Batch {
     }
     return g;
   }
-  node(model: string, r: number, scale = 1) {
+  node(model: string, r: number, scale = 1, detail = true) {
+    // Offsets stay local so ray hits still carry the logical tile coordinates.
+    const x = 0.115 * Math.sin(149 * r),
+      z = 0.105 * Math.cos(91 * r);
     if (model === "pine") {
-      const height = (1.75 + r * 0.95) * scale;
-      this.box(brown, 0, height * 0.22, 0, 0.16, height * 0.44, 0.16);
-      const palette =
-        r > 0.68
-          ? [0x41782c, 0x619a32, 0x98b938]
-          : [0x11543d, 0x196d43, 0x338747];
-      palette.forEach((c, i) => {
-        const w = height * (0.28 - i * 0.042);
-        this.part(
-          "pine",
-          c,
-          0,
-          height * (0.43 + i * 0.2),
-          0,
-          w,
-          height * 0.53,
-          w,
-          0,
-          r * 4 + i,
-        );
-      });
-    } else if (model === "rock" || model === "clay" || model === "ore") {
-      for (let i = 0; i < 4; i++) {
-        const w = (0.53 - i * 0.1) * scale;
+      const height = (1.65 + 0.94 * r) * scale;
+      this.box(brown, x, height * 0.24, z, 0.15, height * 0.53, 0.15);
+      if (r < 0.34 || r > 0.91) {
+        for (const side of [-1, 1]) {
+          this.box(
+            beam,
+            x + side * 0.14,
+            height * 0.47,
+            z,
+            0.082,
+            height * 0.42,
+            0.09,
+            -side * 0.49,
+          );
+          this.part(
+            "rock",
+            side === 1 ? 0x6a9d32 : 0x487e32,
+            x + side * 0.26,
+            height * 0.69,
+            z + side * 0.1,
+            height * 0.29,
+            height * 0.31,
+            height * 0.3,
+            side * 0.6,
+            r * 13,
+          );
+        }
         this.part(
           "rock",
-          (model === "clay"
-            ? [0xb77758, 0xc68562, 0x995e50, 0xd29875]
-            : model === "ore"
-              ? [0x755c50, 0x9b5844, 0x625c65, 0xb87c5f]
-              : [0x848994, 0xa4a7a0, 0x646e7e, 0xb9b7aa])[i],
-          Math.cos(i * 2) * 0.32,
+          0x92bd38,
+          x,
+          height * 0.88,
+          z,
+          height * 0.31,
+          height * 0.3,
+          height * 0.3,
+          r * 6,
+          r * 4,
+        );
+        return;
+      }
+      const greens =
+        r > 0.76
+          ? [0x376638, 0x52833b, 0x80a848]
+          : r > 0.43
+            ? [0x194c44, 0x23684f, 0x42874e]
+            : [0x215942, 0x337744, 0x60a44f];
+      const spread = 0.25 + 0.058 * Math.sin(69 * r);
+      for (let i = 0; i < 4; i++) {
+        const w = height * (spread - 0.029 * i);
+        this.part(
+          "pine",
+          greens[Math.min(2, i)],
+          x + i * 0.033 * Math.cos(48 * r),
+          height * (0.47 + i * 0.147),
+          z,
+          w,
+          height * (0.4 + i * 0.032),
+          w * 0.93,
+          (r - 0.5) * 0.33,
+          r * 6 + i * 1.2,
+        );
+      }
+      if (detail && r > 0.64)
+        this.part(
+          "pine",
+          greens[1],
+          -0.29,
+          0.37 * scale,
+          0.23,
+          0.23 * scale,
+          0.68 * scale,
+          0.25 * scale,
+          0.13,
+          r * 5,
+        );
+    } else if (model === "rock" || model === "clay" || model === "ore") {
+      const tones =
+        model === "clay"
+          ? [0xa9624b, 0xd99868, 0xc07851]
+          : model === "ore"
+            ? [0x665767, 0xa0694d, 0xcf8652]
+            : [0x647487, 0x96a0aa, 0xbfc1b2];
+      for (let i = 0; i < 3; i++) {
+        const w = (0.52 - i * 0.11) * scale;
+        this.part(
+          "rock",
+          tones[i],
+          x + Math.cos(r * 6 + i * 2) * 0.29,
           w * 0.48,
-          Math.sin(i * 2) * 0.36,
+          z + Math.sin(r * 6 + i * 2) * 0.27,
           w,
-          w * (1 + r),
-          w,
+          w * (1 + r * 0.81),
+          w * 0.89,
           0.3 + i,
           r * 5,
         );
       }
     } else {
-      for (let i = 0; i < 4; i++)
+      for (let i = 0; i < 3; i++)
         this.part(
           "rock",
-          i % 2 ? 0x4b8a22 : 0x639c26,
-          Math.cos(i * 2) * 0.24,
-          0.32,
-          Math.sin(i * 2) * 0.24,
+          [0x246048, 0x367c3f, 0x559638][i],
+          x + Math.cos(i * 2) * 0.21,
+          0.23 + scale * 0.09,
+          z + Math.sin(i * 2) * 0.22,
           0.38,
-          0.42,
+          0.31 + r * 0.13,
           0.38,
           0.3,
-          i,
+          i + r,
         );
-      for (let i = 0; i < Math.ceil(11 * scale); i++)
+      for (let i = 0; i < Math.ceil((detail ? 8 : 3) * scale); i++)
         this.part(
           "rock",
-          0xe52b19,
-          Math.cos(i * 4) * 0.49,
-          0.5 + 0.14 * Math.sin(i),
-          Math.sin(i * 4) * 0.49,
+          i % 3 ? 0xc53232 : 0xff6550,
+          x + Math.cos(i * 4) * 0.41,
+          0.49 + 0.09 * Math.sin(i),
+          z + Math.sin(i * 4) * 0.41,
           0.09,
+          0.1,
           0.09,
-          0.09,
+        );
+    }
+  }
+  // One shared silhouette batch per chunk at atlas scale.
+  distantNode(model: string, r: number) {
+    if (model === "pine") {
+      this.part(
+        "rock",
+        r > 0.6 ? 0x508335 : 0x255f42,
+        0,
+        0.93,
+        0,
+        0.58,
+        1.17,
+        0.57,
+        0.03,
+        r * 6,
+      );
+    } else if (model === "berry") {
+      this.part("rock", 0x528433, 0, 0.3, 0, 0.53, 0.38, 0.49);
+      this.part("rock", 0xd74732, 0, 0.64, 0.13, 0.185, 0.13, 0.156);
+    } else
+      this.part(
+        "rock",
+        model === "clay" ? 0xc07851 : model === "ore" ? 0x875d50 : 0x839097,
+        0,
+        0.33,
+        0,
+        0.6,
+        0.59,
+        0.54,
+        0.29,
+        r * 5,
+      );
+  }
+  meadow(r: number) {
+    const x = 0.31 * Math.sin(143 * r),
+      z = 0.32 * Math.cos(77 * r);
+    for (let i = -1; i <= 1; i++) {
+      this.part(
+        "pine",
+        i ? 0x6d993b : 0x9bbf51,
+        x + i * 0.081,
+        0.065,
+        z + i * 0.037,
+        0.046,
+        0.11 + r * 0.13,
+        0.042,
+        -0.34 * i,
+        r * 12,
+      );
+      if (r > 0.93 && i !== 0)
+        this.part(
+          "rock",
+          r > 0.965 ? 0xffedbc : 0x8c72e0,
+          x + i * 0.11,
+          0.19,
+          z + i * 0.037,
+          0.056,
+          0.043,
+          0.057,
         );
     }
   }
@@ -187,11 +322,12 @@ export class Batch {
           );
         }
         this.box(brown, 0, 0.58, 0, 0.055, 1.16, 0.055);
-        this.box(color, 0.16, 1.06, 0, 0.31, 0.19, 0.045);
+        this.box(color, 0.16, 1.06, 0, 0.31, 0.19, 0.045, -0.12);
         break;
       case "tent":
         for (const side of [-1, 1])
           this.box(cream, 0.205 * side, 0.38, 0, 0.06, 0.87, 0.78, side * 0.5);
+        this.part("gable", color, 0, 0.37, -0.32, 0.81, 0.74, 0.1);
         this.box(brown, 0, 0.76, 0, 0.09, 0.09, 0.92);
         break;
       case "arch":
@@ -199,14 +335,24 @@ export class Batch {
           this.box(slate, 0.31 * side, 0.5, 0, 0.21, 1, 0.38);
           this.box(0xc6c6ab, 0.31 * side, 0.18, 0, 0.28, 0.36, 0.44);
         }
-        this.box(0xbcbba9, 0, 1, 0, 0.94, 0.22, 0.42);
+        this.part("roof", 0xbcbba9, 0, 1, 0, 0.98, 0.29, 0.47);
         this.box(color, 0, 1, 0.23, 0.19, 0.19, 0.07, 0.78);
         break;
       case "cart":
         this.box(beam, 0, 0.3, 0, 0.76, 0.18, 0.66, 0.12);
-        this.box(cream, 0.09, 0.51, 0, 0.44, 0.28, 0.5, 0.12);
+        this.part("roof", cream, 0.09, 0.51, 0, 0.52, 0.38, 0.62, 0.12);
         for (const side of [-1, 1])
-          this.box(brown, 0.04, 0.23, 0.34 * side, 0.36, 0.36, 0.09, 0.5);
+          this.part(
+            "rock",
+            brown,
+            0.04,
+            0.23,
+            0.34 * side,
+            0.24,
+            0.24,
+            0.067,
+            0.5,
+          );
         break;
       case "thorns":
         for (let i = -1; i <= 1; i++) {
@@ -221,15 +367,67 @@ export class Batch {
         this.box(beam, 0, 0.79, 0, 0.09, 0.44, 0.11, 0.52);
     }
   }
-  companion(c: (typeof companions)[string], master: boolean) {
-    this.box(c.coat, 0, 0.43, 0, 0.36, 0.46, 0.27);
-    this.box(0xffbd7e, 0, 0.8, 0, 0.33, 0.32, 0.32);
-    this.box(c.hair, 0, 0.95, -0.02, 0.37, 0.14, 0.37);
-    this.box(c.trim, 0, 0.63, 0, 0.41, 0.1, 0.33);
-    this.box(master ? 0xfcd459 : brown, 0, 0.36, 0, 0.38, 0.06, 0.3);
+  figure(coat: number, hair: number, trim: number, master = false) {
+    this.part("tunic", coat, 0, 0.443, 0, 0.38, 0.436, 0.31);
+    this.part("cylinder", 0xffbd83, 0, 0.8, 0, 0.184, 0.302, 0.175, 0, 0.39);
+    this.part(
+      "rock",
+      hair,
+      -0.018,
+      0.947,
+      -0.015,
+      0.224,
+      0.138,
+      0.219,
+      -0.14,
+      0.32,
+    );
+    this.part("cylinder", trim, 0, 0.634, 0, 0.214, 0.087, 0.181);
+    this.part("cylinder", brown, 0, 0.366, 0, 0.202, 0.06, 0.168);
+    this.box(master ? 0xffdf73 : 0xd08b39, 0, 0.366, 0.164, 0.07, 0.064, 0.026);
     for (const side of [-1, 1]) {
-      this.box(brown, 0.073 * side, 0.81, 0.162, 0.033, 0.045, 0.02);
-      this.box(brown, 0.1 * side, 0.13, 0, 0.13, 0.26, 0.16);
+      this.box(0x38262a, 0.071 * side, 0.811, 0.164, 0.032, 0.049, 0.022);
+      this.box(0x4c332d, 0.093 * side, 0.138, 0, 0.127, 0.268, 0.15);
+      this.box(brown, 0.093 * side, 0.069, 0.036, 0.139, 0.133, 0.202);
+      this.part(
+        "rock",
+        hair,
+        0.146 * side,
+        0.87,
+        -0.034,
+        0.06,
+        0.135,
+        0.14,
+        side * 0.3,
+      );
+    }
+  }
+  companion(c: (typeof companions)[string], master: boolean, id: string) {
+    this.figure(c.coat, c.hair, c.trim, master);
+    if (id === "ivo" || id === "nessa" || id === "alis") {
+      this.part("rock", c.hair, -0.13, 1.028, -0.109, 0.123, 0.129, 0.14);
+      this.part("cylinder", c.trim, -0.31, 0.4, 0, 0.042, 0.79, 0.042, -0.12);
+      this.part(
+        "rock",
+        id === "ivo" ? slate : c.trim,
+        -0.264,
+        0.816,
+        0,
+        0.13,
+        0.11,
+        0.081,
+        0.31,
+      );
+    } else if (
+      c.dress === "scarf" ||
+      c.dress === "apron" ||
+      c.dress === "cap"
+    ) {
+      this.box(brown, 0, 0.526, 0.164, 0.042, 0.394, 0.04, -0.68);
+      this.box(beam, 0.196, 0.34, 0.15, 0.16, 0.188, 0.095);
+      this.part("rock", c.trim, -0.207, 0.56, 0, 0.146, 0.132, 0.155);
+    }
+    for (const side of [-1, 1]) {
       this.box(c.coat, 0.225 * side, 0.46, 0, 0.12, 0.31, 0.18, 0.08 * side);
       this.box(0xffbd7e, 0.24 * side, 0.27, 0, 0.12, 0.11, 0.14);
     }
@@ -260,13 +458,13 @@ export class Batch {
       this.part("cylinder", c.trim, 0, 1.02, 0, 0.32, 0.13, 0.31);
       this.box(c.coat, 0.03, 0.99, 0.16, 0.33, 0.055, 0.22);
     } else {
-      this.part("roof", c.coat, 0, 1.03, 0, 0.24, 0.23, 0.24);
+      this.part("rock", c.coat, 0, 0.955, -0.045, 0.283, 0.25, 0.236);
       for (const side of [-1, 1])
         this.box(c.coat, 0.19 * side, 0.82, 0, 0.08, 0.33, 0.42);
       this.box(c.trim, 0, 0.7, 0.16, 0.37, 0.105, 0.1);
     }
   }
-  house(model: string, level = 1) {
+  house(model: string, level = 1, kind = model) {
     if (model === "forge" || model === "kiln") {
       this.box(slate, 0, 0.16, 0, 1.6, 0.32, 1.48);
       this.part(
@@ -288,6 +486,10 @@ export class Batch {
         0.65,
         0.42,
       );
+      this.part("roof", slate, -0.36, 1.57, -0.18, 0.54, 0.21, 0.56);
+      if (model === "forge")
+        this.part("roof", brown, 0.45, 0.65, 0.35, 0.44, 0.24, 0.32);
+      else this.part("cylinder", 0xca6743, 0.45, 0.7, 0.32, 0.18, 0.23, 0.18);
       this.box(0xac652e, -0.34, 0.43, 0.34, 0.49, 0.3, 0.12);
       this.box(0xf39b41, -0.34, 0.39, 0.42, 0.31, 0.13, 0.07);
       this.box(beam, 0.45, 0.49, 0.32, 0.66, 0.12, 0.58);
@@ -352,50 +554,76 @@ export class Batch {
     this.box(0xffcb55, 0.15, 0.55, d / 2 + 0.16, 0.08, 0.08, 0.08);
     this.box(0xb3a797, 0, 0.09, d / 2 + 0.25, 0.83, 0.18, 0.45);
     this.box(brown, 0, h + 0.08, 0, w + 0.4, 0.14, d + 0.4);
-    for (let a of [-1, 1]) {
-      const span = w / 2 + 0.22,
-        angle = 0.59;
-      for (let i = 0; i < 10; i++)
-        this.box(
-          i % 2 ? roof : roof === red ? 0xe6622b : 0x337bbb,
-          (a * span) / 2,
-          h + 0.17 + span * 0.33,
-          ((i - 4.5) * (d + 0.44)) / 10,
-          span / Math.cos(angle),
-          i % 2 ? 0.135 : 0.15,
-          (d + 0.46) / 10,
-          -a * angle,
-        );
-      this.box(
-        beam,
-        (a * span) / 2,
-        h + 0.16 + span * 0.33,
-        d / 2 + 0.24,
-        span * 1.24,
-        0.115,
-        0.12,
-        -a * angle,
-      );
-    }
-    for (let i = 0; i < 8; i++)
-      this.box(
-        i % 2 ? beam : brown,
-        0,
-        h + 0.16 + i * 0.095,
-        d / 2,
-        (8 - i) * 0.32,
-        0.1,
-        0.1,
-      );
-    this.box(
-      brown,
+    const span = w / 2 + 0.22,
+      rise = span * (hall ? 0.86 : 0.68),
+      slope = Math.atan2(rise, span);
+    this.part(
+      "gable",
+      shed ? timber.plank : cream,
       0,
-      h + 0.22 + (w / 2 + 0.22) * 0.66,
+      h + 0.15 + rise / 2,
       0,
-      0.17,
-      0.18,
-      d + 0.64,
+      w,
+      rise,
+      d,
     );
+    for (const a of [-1, 1]) {
+      const length = Math.hypot(span, rise);
+      this.box(
+        roof,
+        (a * span) / 2,
+        h + 0.16 + rise / 2,
+        0,
+        length,
+        0.14,
+        d + 0.5,
+        -a * slope,
+      );
+      this.box(
+        brown,
+        (a * span) / 2,
+        h + 0.16 + rise / 2,
+        d / 2 + 0.26,
+        length + 0.09,
+        0.12,
+        0.115,
+        -a * slope,
+      );
+      this.box(beam, a * span * 0.94, h + 0.14, 0, 0.13, 0.16, d + 0.54);
+      this.box(beam, a * 0.31, 1.07, d / 2 + 0.14, 0.1, 0.38, 0.11, a * 0.65);
+    }
+    this.box(brown, 0, h + 0.21 + rise, 0, 0.16, 0.16, d + 0.67);
+    this.box(
+      beam,
+      0,
+      h + 0.13 + rise * 0.43,
+      d / 2 + 0.04,
+      0.1,
+      rise * 0.9,
+      0.1,
+    );
+    if (!shed) this.box(blue, 0, 1.21, d / 2 + 0.17, 0.85, 0.11, 0.42);
+    if (hall || level > 1) {
+      this.part("cylinder", cream, 0, h + rise + 0.34, -0.33, 0.29, 0.55, 0.29);
+      this.part("pine", roof, 0, h + rise + 0.91, -0.33, 0.42, 0.72, 0.42);
+    }
+    if (shed) {
+      for (let i = 0; i < 3; i++) {
+        const lodge = kind === "lodge";
+        this.part(
+          lodge ? "rock" : "box",
+          lodge ? 0x51733d : timber.plank,
+          0.55 + 0.11 * i,
+          0.23 + i * 0.08,
+          0.7,
+          0.22,
+          0.27,
+          0.23,
+          0,
+          i * 0.25,
+        );
+      }
+    }
     if (!shed) {
       this.box(slate, 0.64, h + 0.7, -0.4, 0.33, 1.32, 0.37);
       this.box(0xc3bca9, 0.64, h + 1.38, -0.4, 0.43, 0.16, 0.46);
@@ -405,6 +633,7 @@ export class Batch {
     this.part("cylinder", cream, 0, 1.5, 0, 0.76, 3, 0.76);
     for (const y of [0.18, 1.7, 2.9])
       this.part("cylinder", brown, 0, y, 0, 0.82, 0.2, 0.82);
+    this.part("cylinder", beam, 0, 2.24, 0, 0.8, 0.09, 0.8);
     this.part("pine", blue, 0, 3.47, 0, 1.04, 1.13, 1.04);
     this.box(brown, 0, 0.53, 0.72, 0.5, 1, 0.1);
   }
@@ -428,21 +657,43 @@ export function blades() {
   b.box(beam, 0, 0, 0.1, 0.3, 0.3, 0.25);
   return b.finish();
 }
-export function actor(color: number) {
+export function actor(color: number, role = "hero") {
   const b = new Batch();
-  b.box(color, 0, 0.44, 0, 0.34, 0.43, 0.25);
-  b.box(0xffbd7e, 0, 0.81, 0, 0.32, 0.32, 0.31);
-  b.box(brown, 0, 0.95, -0.025, 0.36, 0.14, 0.37);
-  b.box(0xeeb337, 0, 0.63, 0, 0.4, 0.085, 0.31);
-  b.box(beam, 0, 0.46, -0.17, 0.28, 0.29, 0.18);
-  for (const a of [-1, 1]) {
-    b.box(brown, 0.073 * a, 0.81, 0.156, 0.033, 0.045, 0.02);
-    b.box(0x492a20, a * 0.098, 0.13, 0, 0.13, 0.26, 0.16);
+  b.figure(color, brown, role === "hero" ? 0xf7ac31 : cream);
+  if (role === "hero") {
+    b.part("rock", beam, 0.061, 1.008, -0.022, 0.154, 0.093, 0.165, 0.42);
+    b.box(0xd4642e, -0.13, 0.532, -0.184, 0.105, 0.288, 0.033, -0.34);
+  } else {
+    const brim = role === "food" || role === "scout";
+    b.part(
+      "cylinder",
+      brim ? 0xd6a24b : color,
+      0,
+      0.965,
+      0,
+      brim ? 0.296 : 0.213,
+      0.073,
+      brim ? 0.288 : 0.214,
+    );
+    b.part(
+      "tunic",
+      role === "stone" ? slate : color,
+      0,
+      1.043,
+      0,
+      0.35,
+      0.134,
+      0.343,
+    );
+    if (role === "stone") b.box(0xffc558, 0, 0.984, 0.2, 0.095, 0.071, 0.045);
   }
-  const g = b.finish();
+  // Preserve the body, left arm and right arm pivots for Motion.
+  const g = new T.Group();
+  g.add(b.finish());
   for (const a of [-1, 1]) {
     const arm = new Batch();
     arm.box(color, 0, -0.115, 0, 0.115, 0.25, 0.15);
+    arm.box(beam, 0, -0.212, 0, 0.13, 0.062, 0.16);
     arm.box(0xffba76, 0, -0.27, 0, 0.12, 0.13, 0.13);
     const m = arm.finish();
     if (a === 1) {
@@ -462,7 +713,8 @@ export function actor(color: number) {
 export function packModel(level: number) {
   const b = new Batch(),
     color = hides[level];
-  b.box(color, 0, 0.48, -0.27, 0.35, 0.32, 0.21);
+  b.part("tunic", color, 0, 0.48, -0.27, 0.366, 0.33, 0.235);
+  b.part("roof", color, 0, 0.64, -0.27, 0.377, 0.104, 0.245);
   b.box(brown, 0, 0.54, -0.27, 0.37, 0.045, 0.235);
   if (level === 1)
     for (const y of [0.38, 0.44, 0.5, 0.6])
@@ -495,7 +747,8 @@ export function packModel(level: number) {
 export function toolModel(slot: string, level: number) {
   const b = new Batch(),
     metal = finishes[level];
-  b.box(brown, 0, 0, 0.18, 0.055, 0.055, 0.64);
+  b.box(beam, 0, 0, 0.18, 0.055, 0.055, 0.64);
+  b.box(brown, 0, 0, -0.056, 0.067, 0.068, 0.17);
   if (level) b.box(metal, 0, 0, 0.08, 0.074, 0.074, 0.1);
   // A cast socket, forged collar and bound grip distinguish the later tools.
   if (level >= 2) b.box(metal, 0, 0, 0.305, 0.09, 0.09, 0.18);
@@ -506,7 +759,7 @@ export function toolModel(slot: string, level: number) {
     b.box(0xe1ac49, 0, 0, 0.35, 0.1, 0.1, 0.035);
   }
   if (slot === "wood") {
-    b.box(metal, 0, -0.06, 0.45, 0.096, 0.24, 0.14);
+    b.part("roof", metal, 0, -0.054, 0.45, 0.11, 0.246, 0.226);
     b.box(
       level >= 3 ? 0xf6f2db : metal,
       0,
@@ -528,7 +781,8 @@ export function toolModel(slot: string, level: number) {
         0.09,
         level === 4 ? 0.17 : 0.1,
       );
-    b.box(metal, 0, 0, 0.45, 0.087, 0.43, 0.09);
+    b.part("roof", metal, 0, 0.105, 0.45, 0.095, 0.238, 0.123);
+    b.part("roof", metal, 0, -0.105, 0.45, 0.095, 0.238, 0.123, Math.PI);
     for (const sign of [-1, 1])
       b.box(metal, 0, 0.26 * sign, 0.403, 0.07, 0.17, 0.064);
   } else {
@@ -546,5 +800,6 @@ export function dispose(g: T.Group) {
   g.removeFromParent();
   g.traverse((m) => {
     if (m instanceof T.InstancedMesh) m.dispose();
+    else if (m instanceof T.Mesh && m.userData.surface) m.geometry.dispose();
   });
 }

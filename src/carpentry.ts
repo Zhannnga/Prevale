@@ -1,10 +1,7 @@
-import { Batch } from "./art";
+import { Batch, timber } from "./art";
 import { buildingRules as rules, parts, type Frame } from "./architecture";
 
-const oak = 0x874629,
-  dark = 0x5e3624,
-  plank = 0xd59350,
-  rock = 0x898992;
+const { oak, dark, plank, rock } = timber;
 export function piece(
   b: Batch,
   id: string,
@@ -37,13 +34,13 @@ export function piece(
       tilt,
       a,
     );
-  const wall = parts[id].stone ? rock : 0xffe2ad;
+  const wall = parts[id].stone ? rock : timber.wall;
   switch (id) {
     case "foundation":
     case "floor":
       box(dark, 0, 0.05, 0, 1, 0.1, 1);
       for (let i = -2; i <= 2; i++)
-        box(i % 2 ? plank : 0xc17a42, i * 0.2, 0.115, 0, 0.19, 0.05, 1);
+        box(i % 2 ? plank : 0xbe743e, i * 0.2, 0.115, 0, 0.19, 0.05, 1);
       if (h)
         for (const i of [-1, 1])
           for (const j of [-1, 1])
@@ -51,23 +48,31 @@ export function piece(
       break;
     case "paving":
     case "path":
-      for (let i = -1; i <= 1; i++)
-        for (let j = -1; j <= 1; j++)
+      if (id === "path") {
+        box(0xcead79, 0, 0.013, 0, 0.94, 0.061, 0.96);
+        for (let i = -1; i <= 1; i++)
           box(
-            (i + j) % 2
-              ? id === "paving"
-                ? 0xa8503c
-                : 0xb8a792
-              : id === "paving"
-                ? 0xe29a70
-                : 0xdac8a3,
-            i * 0.326,
-            0.026,
-            j * 0.326,
-            0.309,
-            0.066,
-            0.307,
+            i ? 0xdfc38c : 0xd7b47c,
+            0.11 * i,
+            0.042,
+            0.29 * i,
+            0.63,
+            0.025,
+            0.24,
+            0,
           );
+      } else
+        for (let j = -1; j <= 1; j++)
+          for (const i of [-1, 1])
+            box(
+              j * i > 0 ? 0xb77354 : 0xd19369,
+              i * 0.243,
+              0.026,
+              j * 0.326,
+              0.47,
+              0.066,
+              0.303,
+            );
       break;
     case "wall":
     case "masonry":
@@ -77,12 +82,13 @@ export function piece(
         box(dark, 0.445 * i, 0.8, 0.455, 0.105, 1.36, 0.1);
         if (id === "window") box(wall, i * 0.34, 0.85, 0.46, 0.16, 0.57, 0.06);
       }
+      if (id !== "door") box(dark, 0, 0.178, 0.45, 1, 0.075, 0.12);
       box(oak, 0, 1.4, 0.45, 1, 0.12, 0.12);
       if (id === "masonry") {
         for (let r = 0; r < 5; r++)
           for (let j = -1; j <= 1; j++)
             box(
-              (r + j) % 2 ? rock : 0xb0adb0,
+              (r + j) % 2 ? rock : 0xa9a7a2,
               j * 0.27,
               0.26 + r * 0.24,
               0.46,
@@ -109,23 +115,17 @@ export function piece(
       for (const i of [-1, 1]) {
         box(oak, 0.44 * i, 0.79, 0.44 * i, 0.1, 1.34, 0.1);
         box(dark, 0, 1.45, i * 0.43, 1, 0.11, 0.1);
-        for (let j = 0; j < 4; j++)
-          box(
-            id === "slate"
-              ? j % 2
-                ? 0x425e80
-                : 0x547399
-              : j % 2
-                ? 0xc87930
-                : 0xdda148,
-            i * (0.07 + j * 0.131),
-            1.85 - j * 0.1,
-            0,
-            0.19,
-            0.09,
-            1.025,
-            -i * 0.65,
-          );
+        box(
+          id === "slate" ? timber.blue : timber.red,
+          i * 0.255,
+          1.716,
+          0,
+          0.675,
+          0.088,
+          1.025,
+          -i * 0.65,
+        );
+        box(dark, i * 0.49, 1.52, 0, 0.071, 0.105, 1.039);
       }
       box(dark, 0, 1.94, 0, 0.105, 0.105, 1.055);
       break;
@@ -157,7 +157,18 @@ export function piece(
     case "planter":
       box(0xaa5034, 0, 0.21, -0.27, 0.6, 0.35, 0.32);
       for (let i = -1; i <= 1; i++) {
-        box(0x559135, 0.19 * i, 0.42, -0.27, 0.19, 0.23, 0.25);
+        b.part(
+          "rock",
+          tint ?? 0x49864a,
+          0.19 * i * cos - 0.27 * sin,
+          y + 0.42,
+          -0.27 * cos - 0.19 * i * sin,
+          0.14,
+          0.18,
+          0.15,
+          0.3,
+          a,
+        );
         box(i ? 0xf9db52 : 0xe85d52, 0.19 * i, 0.58, -0.27, 0.125, 0.14, 0.14);
       }
   }
