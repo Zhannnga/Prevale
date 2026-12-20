@@ -965,7 +965,8 @@ document.addEventListener("visibilitychange", () => {
   else resume();
 });
 let lastGhost: (Point & { id: string }) | undefined;
-let last = 0,
+let nextFrame = 0,
+  last = 0,
   ui = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -973,9 +974,13 @@ function frame(now: number) {
     suspended ||
     document.hidden ||
     (paused && !dirty) ||
-    (!dirty && now - last < 1000 / (sim ? fps : 30) - 0.6)
+    (!dirty && now < nextFrame - 0.6)
   )
     return;
+  // Carry fractional refresh intervals forward without replaying missed frames.
+  const interval = 1000 / (sim ? fps : 30);
+  nextFrame =
+    (dirty || now - nextFrame >= interval ? now : nextFrame) + interval;
   const dt = Math.max(0, Math.min((now - last) / 1000, 0.09));
   last = now;
   if (sim && !paused) {
@@ -996,7 +1001,7 @@ function frame(now: number) {
       visiting = "";
     }
 
-    input.updateCamera(dt, sim.s.hero);
+    input.updateCamera(dt, sim.s.hero, before);
     if (now - ui > 100) {
       update();
       ui = now;

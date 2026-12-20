@@ -1,3 +1,4 @@
+import { Motion, turn } from "./motion";
 import { finished } from "./undertakings";
 import { countries, district } from "./regions";
 import { companions } from "./frontier";
@@ -43,6 +44,8 @@ export class View {
   zoom = 14;
   chunks = new Map<string, T.Group>();
   figures: T.Group[] = [];
+  private motions = new WeakMap<T.Group, Motion>();
+  private lastDraw = 0;
   village = new T.Group();
   preview = new T.Group();
   edit?: Brush;
@@ -99,7 +102,7 @@ export class View {
   version = "";
   explorer = actor(survey.color);
   readonly tilt = 31 / Math.hypot(14, 31, 28);
-  private mapped = new Map<string, Point>();
+  private mapped = new Map<string, Point & { count: number }>();
   private seen = -1;
   private span = { width: 0, height: 0 };
   get maxZoom() {
@@ -113,7 +116,8 @@ export class View {
     );
   }
   private indexMap(seen: Set<string>) {
-    this.mapped.clear();
+    const previous = this.mapped;
+    this.mapped = new Map();
     // Include enough margin to see the opposite edge while following any discovered tile.
     let left = Infinity,
       right = -Infinity,
@@ -123,7 +127,10 @@ export class View {
       const p = point(id),
         x = chunk(p.x),
         z = chunk(p.z);
-      this.mapped.set(x + "," + z, { x, z });
+      const k = x + "," + z;
+      const entry = this.mapped.get(k);
+      if (entry) entry.count++;
+      else this.mapped.set(k, { x, z, count: 1 });
       const u = (2 * p.x - p.z) / Math.sqrt(5),
         v = (p.x + 2 * p.z) / Math.sqrt(5);
       left = Math.min(left, u);
@@ -132,6 +139,12 @@ export class View {
       bottom = Math.max(bottom, v);
     }
     this.span = { width: right - left + 2, height: bottom - top + 5 };
+    // Surveys only append tiles. Other edits arrive separately via sim.changed.
+    for (const [k, g] of this.chunks) {
+      if (previous.get(k)?.count === this.mapped.get(k)?.count) continue;
+      dispose(g);
+      this.chunks.delete(k);
+    }
     this.seen = seen.size;
   }
   sim?: Simulation;
@@ -181,6 +194,7 @@ export class View {
   }
   reset(sim?: Simulation) {
     this.gain.hidden = true;
+    this.lastDraw = 0;
     this.burst = -Infinity;
     this.sim = sim;
     this.edit = undefined;
@@ -439,6 +453,8 @@ export class View {
     this.scene.add(this.preview);
   }
   draw(time: number) {
+    const dt = Math.max(0, Math.min(0.09, time - this.lastDraw));
+    this.lastDraw = time;
     const { x, z } = this.center,
       s = this.sim?.s,
       aspect = innerWidth / innerHeight;
@@ -488,13 +504,13 @@ export class View {
         t.z,
       );
       if (t.path.length)
-        this.explorer.rotation.y = Math.atan2(
-          t.path[0].x - t.x,
-          t.path[0].z - t.z,
+        this.explorer.rotation.y = turn(
+          this.explorer.rotation.y,
+          Math.atan2(t.path[0].x - t.x, t.path[0].z - t.z),
+          dt,
         );
     }
     if (s && this.seen !== s.seen.size) {
-      this.clear();
       this.indexMap(s.seen);
     }
     if (this.sim) {
@@ -646,29 +662,35 @@ export class View {
             characters[i ? workers[s.hands[i - 1].id].character : "hero"].color,
           );
           this.scene.add(g);
+          g.rotation.order = "YXZ";
+          this.motions.set(g, new Motion());
           this.figures.push(g);
         }
-        const dx = p.x - g.position.x,
-          dz = p.z - g.position.z,
-          moving = Math.hypot(dx, dz) > 0.0001;
-        if (moving) g.rotation.y = Math.atan2(dx, dz);
-        const contact = !i && !moving && age < 0.18;
-        const work = i ? s.hands[i - 1].work : contact ? 1 : this.sim!.phase;
-        g.position.set(
-          p.x,
-          (i ? 0 : s.storey * buildingRules.height) +
-            (s.frames[key(p)]?.["0base"]?.id === "foundation" ? 0.14 : 0) +
-            (moving ? Math.abs(Math.sin(time * 10)) * 0.11 : 0),
-          p.z,
-        );
-
-        const focus = i
-          ? s.hands[i - 1].target
-          : contact
-            ? this.chips.position
-            : this.sim!.target;
-        if (work && focus)
-          g.rotation.y = Math.atan2(focus.x - p.x, focus.z - p.z);
+        const motion = this.motions.get(g)!;
+        const ground =
+          (i ? 0 : lift) +
+          (s.frames[key(p)]?.["0base"]?.id === "foundation" ? 0.14 : 0);
+        const moving = motion.move(g, p, ground, dt, !!i);
+        const hand = i ? s.hands[i - 1] : undefined;
+        const contact = !hand && !moving && age < 0.16;
+        const focus = moving
+          ? undefined
+          : hand
+            ? hand.target
+            : (this.sim!.target ?? (contact ? this.chips.position : undefined));
+        // A worker resets work to zero on the exact frame its load increases.
+        const phase = hand
+          ? hand.work
+            ? hand.work / workTime(s, hand)
+            : 0
+          : this.sim!.phase;
+        const active =
+          !moving &&
+          (phase > 0 ||
+            (hand
+              ? hand.load > motion.load && !!focus
+              : contact || (!!focus && !this.sim!.path.length)));
+        if (hand) motion.load = hand.load;
         const tool = g.getObjectByName("tool")!,
           cargo = g.getObjectByName("cargo")!;
         const resourceId = i
@@ -676,10 +698,12 @@ export class View {
           : focus
             ? resource(s, focus)
             : "";
-        const slot = resourceId
+        const equipped = resourceId
           ? (resources[resourceId]?.tool ??
             (resources[resourceId]?.start === undefined ? "stone" : resourceId))
           : "";
+        if (active && equipped) tool.userData.slot = equipped;
+        const slot: string = tool.userData.slot ?? "";
         const rank = i ? s.hands[i - 1].level : slot ? tier(s, slot) : 0;
         const pack = i ? (s.hands[i - 1].kit ? 3 : 0) : tier(s, "pack");
         if (cargo.userData.rank !== pack) {
@@ -690,42 +714,25 @@ export class View {
         cargo.visible = i
           ? s.hands[i - 1].load > 0
           : pack > 0 || Object.keys(s.bag).length > 0;
-        tool.visible = !!work && !!slot;
-        if (tool.visible && tool.userData.model !== slot + rank) {
+        if (active && slot && tool.userData.model !== slot + rank) {
           if (tool.children.length) dispose(tool.children[0] as T.Group);
           tool.add(toolModel(slot, rank));
           tool.userData.model = slot + rank;
         }
-        const phase = i ? work / workTime(s, s.hands[i - 1]) : work;
-        // Raise, then accelerate into contact at the resource tick.
-        const lift = slot === "stone" ? 0.76 : slot === "food" ? 0.48 : 0.62;
-        const swing =
-          phase < lift
-            ? Math.sin(((phase / lift) * Math.PI) / 2)
-            : 1 - ((phase - lift) / (1 - lift)) ** 2;
-        const recoil =
-          !i && work && age < 0.18
-            ? (1 - age / 0.18) * (this.chips.userData.strong ? 1.5 : 1)
-            : 0;
-        g.rotation.x = work ? 0.19 * (1 - swing) + recoil * 0.14 : 0;
-        g.rotation.z = work
-          ? (slot === "food" ? 0.32 : slot === "wood" ? 0.16 : 0.04) *
-            Math.sin(phase * 2 * Math.PI)
+        const recoil = contact
+          ? (1 - age / 0.16) * (this.chips.userData.strong ? 1.5 : 1)
           : 0;
-        tool.rotation.y = work && slot === "food" ? (swing - 0.5) * 1.3 : 0;
-        tool.rotation.z = work && slot === "wood" ? 0.45 * swing : 0;
-        g.children
-          .slice(1, 3)
-          .forEach(
-            (arm, j) =>
-              (arm.rotation.x = work
-                ? j
-                  ? -0.08 - swing * (1.45 + rank * 0.15)
-                  : -0.48 - swing * 0.55
-                : moving
-                  ? Math.sin(time * 10) * (j ? 1 : -1) * 0.62
-                  : 0),
-          );
+        motion.pose(
+          g,
+          tool,
+          active ? focus : undefined,
+          active,
+          Math.min(1, phase),
+          slot,
+          rank,
+          recoil,
+          dt,
+        );
       });
     } else this.sails.rotation.z = (still ? 0 : time) * 0.32 + 0.5;
     this.renderer.render(this.scene, cam);

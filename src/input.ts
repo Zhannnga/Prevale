@@ -152,13 +152,21 @@ export class Input {
     if (change) this.zoom(Math.exp(change * dt * 1.8));
     return rotate(axis("d", "a"), axis("s", "w"));
   }
-  updateCamera(dt: number, hero: Point) {
+  updateCamera(dt: number, hero: Point, before = hero) {
     const view = this.view;
-    const ease = 1 - Math.exp(-24 * dt);
+    const ease = -Math.expm1(-24 * dt);
+    // Integrate the moving target across the frame. Sampling only its endpoint
+    // makes the follow distance pulse when frame lengths alternate.
+    const followEase = -Math.expm1(-30 * dt);
+    const lag =
+      this.follow && dt ? followEase / (30 * dt) - (1 - followEase) : 0;
     const goal = this.follow ? hero : this.target;
     for (const axis of ["x", "z"] as const) {
       const delta = goal[axis] - view.center[axis];
-      view.center[axis] += Math.abs(delta) < 0.0001 ? delta : delta * ease;
+      const step = this.follow
+        ? delta * followEase - (hero[axis] - before[axis]) * lag
+        : delta * ease;
+      view.center[axis] += Math.abs(delta) < 0.0001 ? delta : step;
     }
     const ratio = Math.log(this.targetZoom / view.zoom);
     view.zoom =

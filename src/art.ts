@@ -22,6 +22,7 @@ const brown = 0x693c28,
   blue = 0x2365a0;
 type Shape = keyof typeof shapes;
 export class Batch {
+  private transform = new T.Object3D();
   hits: Record<string, Record<number, { x: number; z: number }>> = {};
   selectable = false;
   parts = new Map<Shape, [T.Matrix4, T.Color][]>();
@@ -41,7 +42,7 @@ export class Batch {
     rz = 0,
     ry = 0,
   ) {
-    const o = new T.Object3D();
+    const o = this.transform;
     o.position.set(this.x + x, y, this.z + z);
     o.scale.set(w, h, d);
     o.rotation.set(0, ry, rz);
@@ -52,7 +53,7 @@ export class Batch {
         x: this.x,
         z: this.z,
       };
-    this.parts.get(shape)!.push([o.matrix, new T.Color(c)]);
+    this.parts.get(shape)!.push([o.matrix.clone(), new T.Color(c)]);
   }
   box(...params: Parameters<typeof this.block>) {
     this.block(...params);
