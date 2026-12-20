@@ -1,9 +1,9 @@
 import { settlementName, locationName } from "./locationNames";
-import { inventory, resourceIcon } from "./inventory";
+import { inventory } from "./inventory";
 import { handbook, knownWorker, workerRequirements } from "./handbook";
 import { introduction } from "./collection";
 import { key } from "./world";
-import { icons, emblem } from "./illustrations";
+import { icons, emblem, requirements } from "./illustrations";
 import { skillTree } from "./skillTree";
 import { development } from "./development";
 import {
@@ -158,7 +158,7 @@ export function hud(s: Game) {
     ]
       .map(
         ([id, label]) =>
-          `<button class="action" data-id="${id}" title="${label}${id === "focus" ? " · F" : ""}" aria-label="${label}">${emblem(id)}<span>${id === "relay" ? "Send" : label}</span></button>`,
+          `<button class="action" data-id="${id}" title="${label}${id === "focus" ? " · F" : ""}" aria-label="${label}">${emblem(id)}<span>${id === "relay" ? "Send " + requirements(s, price(s, field.relay), { compact: true }) : label}</span></button>`,
       )
       .join("") +
     '</div><div class="hint"></div>'
@@ -185,26 +185,10 @@ export function drawer(
     "</p>" +
     (cost
       ? "<small>" +
-        Object.entries(price(s, cost))
-          .map(
-            ([key, n]) =>
-              '<span data-good="' +
-              key +
-              '" data-price="' +
-              n +
-              '">' +
-              (["book", "settlement", "site"].includes(page)
-                ? resourceIcon(key)
-                : "") +
-              (page === "book" || page === "company"
-                ? Math.min(n, s.stock[key] ?? 0) + "/"
-                : "") +
-              n +
-              " " +
-              resources[key].label +
-              "</span>",
-          )
-          .join(" · ") +
+        requirements(s, price(s, cost), {
+          icon: ["book", "settlement", "site"].includes(page),
+          progress: page === "book" || page === "company",
+        }) +
         "</small>" +
         (id ? button(id, label) : "")
       : "") +
@@ -346,7 +330,15 @@ export function drawer(
                 productionStatus(s, id, false, Infinity, 5) === "Ready"
                   ? button(
                       "batch:" + i + ":" + id,
-                      "Make five batches",
+                      "Make five batches · " +
+                        requirements(
+                          s,
+                          Object.fromEntries(
+                            Object.entries(price(s, recipe.cost)).map(
+                              ([id, n]) => [id, n * 5],
+                            ),
+                          ),
+                        ),
                       "paper",
                     )
                   : "")
@@ -462,7 +454,7 @@ export function drawer(
                   "assign:" + i + ":" + id,
                   r.name +
                     " · " +
-                    goods(price(s, r.cost)) +
+                    requirements(s, price(s, r.cost)) +
                     " → " +
                     goods(r.output),
                   "paper",
@@ -482,7 +474,7 @@ export function drawer(
             : state) +
             (current
               ? ". Uses " +
-                goods(price(s, recipes[current].cost)) +
+                requirements(s, price(s, recipes[current].cost)) +
                 " for " +
                 goods(recipes[current].output)
               : "") +

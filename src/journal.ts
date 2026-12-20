@@ -1,5 +1,5 @@
-import { emblem } from "./illustrations";
-import { meter, resourceIcon } from "./inventory";
+import { emblem, requirements } from "./illustrations";
+import { meter } from "./inventory";
 import { locationName, settlementName } from "./locationNames";
 import { activeMandate } from "./undertakings";
 import { civicJournal } from "./civicJournal";
@@ -345,23 +345,10 @@ export function journal(
   const choices = actions
     .sort((a, b) => Number(fresh.has(b.action)) - Number(fresh.has(a.action)))
     .map((a) => {
-      const amounts = Object.entries(price(s, a.cost))
-        .map(([r, n]) => {
-          const stored = s.stock[r] ?? 0;
-          return (
-            '<span class="' +
-            (stored >= n ? "funded" : "") +
-            '">' +
-            resourceIcon(r) +
-            Math.min(n, stored) +
-            "/" +
-            n +
-            " " +
-            resources[r].label +
-            "</span>"
-          );
-        })
-        .join(" · ");
+      const amounts = requirements(s, price(s, a.cost), {
+        icon: true,
+        progress: true,
+      });
       return (
         '<div class="entry opportunity">' +
         mark(a.action) +
@@ -492,9 +479,7 @@ export function journal(
                 "bulkTrade:" + from + ":" + to,
                 field.tradeBatch +
                   " trades · " +
-                  cost +
-                  " " +
-                  r.label +
+                  requirements(s, { [from]: cost }) +
                   " → " +
                   field.tradeBatch * tradeYield(s) +
                   " " +

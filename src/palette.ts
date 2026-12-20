@@ -3,6 +3,7 @@ import { type Brush, partPrice, plan } from "./assembly";
 import { type Goods, type Point, resources } from "./content";
 import { unlocked } from "./progression";
 import { type Game } from "./state";
+import { requirements } from "./illustrations";
 import { button } from "./ui";
 import { key } from "./world";
 
@@ -62,7 +63,7 @@ export function palette(s: Game, b: Brush) {
     "</div><p><b>" +
     d.name +
     "</b> · " +
-    materials(partPrice(s, b.id)) +
+    requirements(s, partPrice(s, b.id)) +
     "</p><p>" +
     hint +
     "</p>" +
@@ -87,7 +88,7 @@ export function inspect(s: Game, b: Brush, p: Point) {
     " · " +
     (b.level ? "Upper floor" : "Ground floor") +
     " · ";
-  if (typeof result === "string") return { ok: false, text: title + result };
+  if (typeof result === "string") return { ok: false, html: title + result };
   const old = result.old;
   const action = b.remove
     ? "Remove " + parts[old!.id].name
@@ -98,10 +99,12 @@ export function inspect(s: Game, b: Brush, p: Point) {
       : "Place";
   return {
     ok: true,
-    text:
+    html:
       title +
       action +
-      (materials(result.cost) ? " · Pay " + materials(result.cost) : "") +
+      (materials(result.cost)
+        ? " · Pay " + requirements(s, result.cost, { credit: result.refund })
+        : "") +
       (old && (b.remove || old.id !== b.id)
         ? " · Recover " + (materials(result.refund) || "nothing")
         : ""),

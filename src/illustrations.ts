@@ -38,11 +38,90 @@ export const icons: Record<string, string> = {
     '<path fill="#becdd1" d="M1 19L6 8L16 4L25 15L21 22H6Z"/><path fill="#778999" d="M6 22L12 14L16 4L25 15L21 22Z"/>',
   food: '<path fill="#92bf56" d="M12 9Q10 0 22 2Q20 9 12 9"/> <path fill="#f47042" d="M13 9C26 2 27 24 15 24H10C-1 24 0 3 13 9"/>',
 };
-export function bill(s: Game, cost: Goods) {
-  return Object.entries(price(s, cost))
-    .map(([k, n]) => {
-      const have = s.stock[k] ?? 0;
-      return `<span class="cost" data-good="${k}" data-price="${n}" title="${resources[k].label} · ${have} stored" aria-label="${n} ${resources[k].label}, ${have} stored"><svg viewBox="0 0 26 26">${icons[k]}</svg>${n}</span>`;
+type RequirementOptions = {
+  icon?: boolean;
+  progress?: boolean;
+  compact?: boolean;
+  credit?: Goods;
+};
+
+function requirementStatus(
+  label: string,
+  required: number,
+  stored: number,
+  credit: number,
+) {
+  const available = stored + credit;
+  const missing = Math.max(0, required - available);
+  return {
+    funded: missing === 0,
+    description:
+      required +
+      " " +
+      label +
+      " · " +
+      stored +
+      " stored" +
+      (credit ? " + " + credit + " refunded" : "") +
+      (missing ? " · " + missing + " more needed" : " · Affordable"),
+  };
+}
+
+// Amounts are already adjusted for difficulty by the caller.
+export function requirements(
+  s: Game,
+  cost: Goods,
+  options: RequirementOptions = {},
+) {
+  return Object.entries(cost)
+    .filter(([, n]) => n > 0)
+    .map(([id, n]) => {
+      const label = resources[id].label;
+      const stored = s.stock[id] ?? 0;
+      const credit = options.credit?.[id] ?? 0;
+      const status = requirementStatus(label, n, stored, credit);
+      const icon =
+        options.icon || options.compact
+          ? `<svg class="resource-icon" viewBox="0 0 26 26" aria-hidden="true">${icons[id]}</svg>`
+          : "";
+      const quantity = n + (options.compact ? "" : " " + label);
+      const display = options.progress
+        ? `<span data-have>${Math.min(n, stored + credit)}/${quantity}</span>`
+        : quantity;
+      return `<span class="requirement${options.compact ? " cost" : ""}${status.funded ? " funded" : " unfunded"}" data-good="${id}" data-price="${n}"${credit ? ` data-credit="${credit}"` : ""} title="${status.description}" aria-label="${status.description}">${icon}${display}</span>`;
     })
-    .join("");
+    .join(options.compact ? "" : " · ");
+}
+
+// Also update long-lived controls such as the construction palette and HUD.
+export function refreshRequirements(root: HTMLElement, s: Game) {
+  for (const el of root.querySelectorAll<HTMLElement>(
+    ".requirement[data-good]",
+  )) {
+    const id = el.dataset.good!;
+    const required = Number(el.dataset.price);
+    const stored = s.stock[id] ?? 0;
+    const credit = Number(el.dataset.credit ?? 0);
+    const status = requirementStatus(
+      resources[id].label,
+      required,
+      stored,
+      credit,
+    );
+    el.classList.toggle("funded", status.funded);
+    el.classList.toggle("unfunded", !status.funded);
+    el.title = status.description;
+    el.setAttribute("aria-label", status.description);
+    const display = el.querySelector("[data-have]");
+    if (display)
+      display.textContent =
+        Math.min(required, stored + credit) +
+        "/" +
+        required +
+        (el.classList.contains("cost") ? "" : " " + resources[id].label);
+  }
+}
+
+export function bill(s: Game, cost: Goods) {
+  return requirements(s, price(s, cost), { compact: true });
 }

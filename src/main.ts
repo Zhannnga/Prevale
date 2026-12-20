@@ -7,6 +7,7 @@ import {
 } from "./audio";
 import { stages } from "./chapter";
 import { tile, disk } from "./world";
+import { refreshRequirements } from "./illustrations";
 import { portraits } from "./portraits";
 import { advance, decree, light, found } from "./civilization";
 import { assign, produce } from "./industry";
@@ -173,6 +174,7 @@ function update() {
       "build",
       "site",
       "gear",
+      "upgrade",
       "inventory",
       "handbook",
     ].includes(page)
@@ -208,12 +210,7 @@ function update() {
     portraits(main, view.renderer, s);
   const html = counters(s);
   if (bar.getAttribute("data-cache") !== html) {
-    for (const el of main.querySelectorAll<HTMLElement>("[data-good]")) {
-      const missing =
-        Number(el.dataset.price) - (s.stock[el.dataset.good!] ?? 0);
-      el.classList.toggle("funded", missing <= 0);
-      el.title = missing > 0 ? missing + " more needed" : "In storage";
-    }
+    refreshRequirements(main, s);
     const packFocused = bar.contains(document.activeElement);
     bar.innerHTML = html;
     if (packFocused)
@@ -1084,7 +1081,7 @@ function frame(now: number) {
       const result = inspect(sim.s, view.edit, p);
       view.partGhost(p, view.edit, result.ok);
       view.gridTarget = { p, ok: result.ok };
-      main.querySelector(".hint")!.textContent = result.text;
+      main.querySelector(".hint")!.innerHTML = result.html;
     }
   }
   if (placing && sim && !paused && overMap) {

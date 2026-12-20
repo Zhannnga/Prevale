@@ -366,11 +366,45 @@ aside {
   font-size: 13px;
 }
 
-.entry .funded {
-  color: var(--ink);
+/* Shared affordability states across text, icons and action previews. */
+.requirement {
+  --affordable: #365d44;
+  --insufficient: #923c30;
+  font-weight: 650;
+  white-space: nowrap;
 }
-.entry .funded::before {
-  content: "✓ ";
+.requirement.funded {
+  color: var(--affordable);
+}
+.requirement.unfunded {
+  color: var(--insufficient);
+}
+.requirement::after {
+  margin-left: 0.2em;
+}
+.requirement.funded::after {
+  content: "✓";
+}
+.requirement.unfunded::after {
+  content: "!";
+}
+/* Keep the placement hint's resource labels in its existing inline text flow. */
+.hint:has(.requirement) {
+  display: block;
+}
+/* The HUD and placement hint use a dark translucent surface. */
+.hint .requirement,
+.bottom .requirement {
+  --affordable: #b9e0bb;
+  --insufficient: #ffb5ad;
+}
+.bottom .requirement.cost {
+  margin: 0;
+  font-size: 12px;
+}
+.bottom .requirement.cost svg {
+  width: 14px;
+  height: 14px;
 }
 
 html:has(canvas:hover),
@@ -638,14 +672,7 @@ main:has(.drawer:not(.kit)) .hint {
     bold 13px "Alegreya Sans",
     sans-serif;
   margin: 3px;
-  color: var(--danger);
   gap: 2px;
-}
-.cost.funded {
-  color: var(--success);
-}
-.cost.funded:after {
-  content: "✓";
 }
 .cost svg {
   width: 23px;
