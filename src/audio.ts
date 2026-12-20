@@ -39,9 +39,10 @@ const defaults = {
   muted: false,
 };
 export const audioTracks = [
-  { title: "Master of the Feast", isrc: "USUAN1400019", file: "master" },
-  { title: "Thatched Villagers", isrc: "USUAN1100720", file: "villagers" },
-  { title: "Folk Round", isrc: "USUAN1100357", file: "round" },
+  { title: "Elementary", file: "elementary" },
+  { title: "Life Is", file: "life-is" },
+  { title: "Childhood", file: "childhood" },
+  { title: "Sleep", file: "sleep" },
 ];
 export class AudioManager {
   settings = { ...defaults };
@@ -132,7 +133,8 @@ export class AudioManager {
           .connect(this.fade)
           .connect(this.buses.music);
         this.player.addEventListener("ended", () => {
-          this.gap = 3 + Math.random() * 5;
+          this.gap = 60 + Math.random() * 120;
+          this.last = performance.now();
         });
         this.player.addEventListener("error", () => {
           this.gap = 8;
@@ -311,7 +313,7 @@ export class AudioManager {
   }
   private update() {
     const now = performance.now(),
-      dt = Math.min(0.5, (now - this.last) / 1000);
+      dt = Math.max(0, (now - this.last) / 1000);
     this.last = now;
     const c = this.context,
       p = this.player;
@@ -329,7 +331,7 @@ export class AudioManager {
     }
     if (this.gap > 0) {
       this.gap = Math.max(0, this.gap - dt);
-      return;
+      if (this.gap > 0) return;
     }
     if (!p.src || p.ended || p.error) this.next();
     else if (p.paused) void p.play().catch(() => {});

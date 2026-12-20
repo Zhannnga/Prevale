@@ -56,6 +56,7 @@ try {
     };
   });
   const click = (id) => p.locator('[data-id="' + id + '"]').click();
+  await p.clock.install();
   await p.goto("http://127.0.0.1:5173");
   assert.equal(await p.evaluate(() => audioProbe.contexts.length), 0);
   await click("settings");
@@ -91,7 +92,11 @@ try {
   await click("mute");
   await p.waitForFunction(() => !audioProbe.players[0].paused);
   await click("credits");
-  assert(await p.getByText("Master of the Feast").isVisible());
+  for (const title of ["Elementary", "Life Is", "Childhood", "Sleep"])
+    assert(await p.getByText(title, { exact: true }).isVisible());
+  assert(
+    await p.getByText("Music by Scott Buckley", { exact: false }).isVisible(),
+  );
   await click("settings");
   await click("back");
   await click("worlds");
@@ -113,24 +118,36 @@ try {
   });
   await p.keyboard.up("d");
   console.log("Repeated gathering and footsteps played.");
-  // Real media completion triggers the shuffled queue and the silence interval.
+  // Seek to real media completion. Advance the browser clock to exercise
+  // the long active-time silence without waiting minutes in each test.
   const tracks = new Set([first]);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 4; i++) {
     const previous = await p.evaluate(() => {
       const a = audioProbe.players[0];
       a.currentTime = a.duration - 0.25;
       return a.src;
     });
+    await p.waitForFunction(() => audioProbe.players[0].ended);
+    await p.clock.fastForward(58000);
+    assert.equal(await p.evaluate(() => audioProbe.players[0].src), previous);
+    assert(await p.evaluate(() => audioProbe.players[0].ended));
+    await p.clock.fastForward(123000);
     await p.waitForFunction(
       (src) =>
         audioProbe.players[0].src !== src &&
         audioProbe.players[0].currentTime > 0.15,
       previous,
-      { timeout: 18000 },
+      { timeout: 15000 },
     );
-    tracks.add(await p.evaluate(() => audioProbe.players[0].src));
+    const currentTrack = await p.evaluate(() => audioProbe.players[0].src);
+    if (i < 3) assert(!tracks.has(currentTrack));
+    tracks.add(currentTrack);
   }
-  assert.equal(tracks.size, 3);
+  assert.equal(tracks.size, 4);
+  assert.deepEqual(
+    [...tracks].map((url) => new URL(url).pathname.split("/").pop()).sort(),
+    ["childhood.mp3", "elementary.mp3", "life-is.mp3", "sleep.mp3"],
+  );
   const current = await p.evaluate(() => audioProbe.players[0].currentTime);
   await p.evaluate(() => dispatchEvent(new Event("blur")));
   await p.waitForFunction(
@@ -157,7 +174,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "Audio output, effects, four persistent volumes, mute, three tracks, continuity and suspension passed.",
+    "Audio output, effects, four persistent volumes, mute, four tracks, 60–180-second intervals, continuity and suspension passed.",
   );
 } finally {
   await browser.close();

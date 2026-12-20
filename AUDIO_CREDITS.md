@@ -2,11 +2,12 @@
 
 ## Music
 
-Music by Kevin MacLeod (incompetech.com), licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The original compressed MP3 files are distributed without edits. Playback volume and fades are applied in-game.
+Music by Scott Buckley (www.scottbuckley.com.au), released under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Downloaded from the official track pages and re-encoded as compressed stereo MP3 for distribution. Playback volume and fades are applied in-game.
 
-- [Master of the Feast](https://www.incompetech.com/music/royalty-free/index.html?isrc=USUAN1400019)
-- [Thatched Villagers](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100720)
-- [Folk Round](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100357)
+- [Elementary](https://www.scottbuckley.com.au/library/elementary/)
+- [Life Is](https://www.scottbuckley.com.au/library/life-is/)
+- [Childhood](https://www.scottbuckley.com.au/library/childhood/)
+- [Sleep](https://www.scottbuckley.com.au/library/sleep/)
 
 ## Sound effects
 
