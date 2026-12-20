@@ -324,6 +324,7 @@ function pause() {
       button("save", "Save world", "paper") +
       button("settings", "Settings", "paper") +
       button("exit", "Save and quit", "text"),
+    "pause-menu",
   );
   dirty = true;
 }

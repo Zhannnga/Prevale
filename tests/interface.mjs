@@ -23,9 +23,25 @@ try {
   await click("new:1");
   await click("create:standard");
   await shot("hud");
+  await click("pause");
+  await shot("pause");
+  assert(await p.locator(".pause-menu").isVisible());
+  await click("settings");
+  assert(await p.locator('input[data-volume="master"]').isVisible());
+  await click("back");
+  await click("close");
   await click("upgrade");
   await shot("skills");
-  assert(await p.locator('[data-id="buy:rhythm"]').isDisabled());
+  const unavailable = p.locator('[data-id="buy:rhythm"]');
+  assert(await unavailable.isDisabled());
+  const initialBackground = await unavailable.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  await unavailable.hover();
+  assert.equal(
+    await unavailable.evaluate((el) => getComputedStyle(el).backgroundColor),
+    initialBackground,
+  );
   assert.equal(await p.locator('[data-id="buy:rhythm2"]').count(), 0);
   await click("gear");
   await shot("gear");

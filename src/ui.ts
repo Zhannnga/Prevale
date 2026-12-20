@@ -43,8 +43,8 @@ const emptySlot =
   '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M16 9V23M9 16H23"/></svg>';
 export const button = (id: string, label: string, style = "primary") =>
   `<button class="${style}" data-id="${id}">${label}</button>`;
-export const message = (html: string) =>
-  `<section class="menu panel">${html}</section>`;
+export const message = (html: string, variant = "") =>
+  `<section class="menu panel ${variant}">${html}</section>`;
 export function title(saves: Saves) {
   const last = Number(localStorage.getItem("prevale.last"));
   let resume = "";
