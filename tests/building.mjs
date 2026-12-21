@@ -77,6 +77,9 @@ try {
   assert(!(await read()).frames["1,2"]["1roof"]);
   await p.keyboard.press("Escape");
   await p.keyboard.press("Space");
+  await p.waitForFunction(
+    () => JSON.parse(localStorage["kingdom.world.1"]).storey === 1,
+  );
   assert.equal((await read()).storey, 1);
   await p.reload();
   await observe();
@@ -92,6 +95,9 @@ try {
     timeout: 3000,
   });
   await p.keyboard.press("Space");
+  await p.waitForFunction(
+    () => JSON.parse(localStorage["kingdom.world.1"]).storey === 0,
+  );
   assert.equal((await read()).storey, 0);
   await click("pause");
   await click("settings");

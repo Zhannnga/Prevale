@@ -25,6 +25,10 @@ export const balance = {
   stationSlots: [1, 3],
   load: 6,
   search: 10,
+  sourceCandidates: 4,
+  workerPlansPerTick: 3,
+  workerRouteLimit: 20,
+  workerHireRouteLimit: 14,
   autosave: 15000,
 };
 export const difficulties: Registry<{ label: string; cost: number }> = {
@@ -417,6 +421,9 @@ export const upgrades: Registry<Upgrade> = {
 export const buildingRules = {
   height: 1.46,
   refund: 0.75,
+  demolitionRefund: 0.5,
+  relocationFraction: 0.1,
+  stairTime: 0.72,
   pathPace: 0.22,
   pavingPace: 0.35,
   storage: 18,
@@ -822,7 +829,7 @@ export const workers: Registry<
     description: "Cuts nearby trees and brings the timber back.",
     training: { food: 120, stone: 80 },
     kit: { wood: 155, stone: 70, food: 95 },
-    workFactor: 1,
+    workFactor: 1.13,
   },
   mason: {
     name: "Stoneworker",
@@ -830,7 +837,7 @@ export const workers: Registry<
     deliveries: 60,
     expeditions: 1,
     kit: { wood: 140, stone: 100, food: 90 },
-    workFactor: 0.85,
+    workFactor: 1.12,
     price: { wood: 380, food: 310, stone: 210 },
     resource: "stone",
     station: "hall",

@@ -45,7 +45,14 @@ export function equip(s: Game) {
 }
 // Only consult the known approach; the destination's contents stay concealed.
 function approach(s: Game, destination: Point) {
-  if (s.storey || !s.scout || s.trip || s.seen.has(key(destination))) return;
+  if (
+    s.storey ||
+    s.stairJourney ||
+    !s.scout ||
+    s.trip ||
+    s.seen.has(key(destination))
+  )
+    return;
   for (const border of neighbors(destination)) {
     if (!open(s, border)) continue;
     const path = route(s, s.hero, border, 0);

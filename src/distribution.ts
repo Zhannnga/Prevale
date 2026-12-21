@@ -34,6 +34,18 @@ function surroundings(s: Game, p: Point) {
   };
 }
 
+const introducesCompanion = (id: string) =>
+  Object.values(landmarks[id].choices).some((option) => !!option.meet);
+const companionReady = (s: Game, id: string) =>
+  !introducesCompanion(id) ||
+  s.expeditions - s.lastCompanion >= frontier.companionSpacing;
+function recordIntroduction(s: Game, id: string, p: Point) {
+  if (!introducesCompanion(id)) return;
+  s.lastCompanion = s.expeditions;
+  const k = key(p);
+  if (!s.specialPlaces.includes(k)) s.specialPlaces.push(k);
+}
+
 // Called exactly once at survey arrival, only with newly reached, clear land.
 // Rank the tile and encounter together. Misses count eligible opportunities,
 // so an old world's expedition count cannot exhaust a new site's grace period.
@@ -79,7 +91,8 @@ export function encounter(
       highest = -Infinity;
     for (const id of eligible) {
       const def = landmarks[id];
-      if (!def.once || s.history.includes(id)) continue;
+      if (!def.once || s.history.includes(id) || !companionReady(s, id))
+        continue;
       const c = candidate(id),
         r = def.rarity;
       const age = s.waiting[id] ?? 0;
@@ -109,6 +122,7 @@ export function encounter(
       s.specialPlaces.push(key(winner.position));
       delete s.waiting[winner.id];
       s.lastSpecial = s.expeditions;
+      recordIntroduction(s, winner.id, winner.position);
       return winner;
     }
   }
@@ -151,6 +165,7 @@ export function expandedEncounter(
       !def.expansion ||
       !def.once ||
       s.history.includes(id) ||
+      !companionReady(s, id) ||
       !unlocked(s, def.appears ?? {})
     )
       continue;
@@ -159,10 +174,16 @@ export function expandedEncounter(
       ? ground.filter((p) => !approaches.has(key(p)))
       : ground;
     if (!safe.length) continue;
-    const native = safe.filter((p) => district(s.seed, p) === def.district);
+    const separated = safe.filter((p) =>
+      s.specialPlaces.every(
+        (k) => distance(point(k), p) >= frontier.separation,
+      ),
+    );
     const age = s.waiting[id] ?? 0;
     const roll = hash(seed, ground[0].x, ground[0].z);
-    const intro = Object.values(def.choices).some((o) => o.meet);
+    const intro = introducesCompanion(id);
+    const pool = intro && separated.length ? separated : safe;
+    const native = pool.filter((p) => district(s.seed, p) === def.district);
     s.waiting[id] = age + 1;
     // Prefer local discoveries and meeting people before finding their work.
     const score =
@@ -173,8 +194,13 @@ export function expandedEncounter(
           (guided ? 0.1 : 0) +
           (intro ? 0.09 : 0) -
           roll;
-    if (score < 0 || (winner && winner.score >= score)) continue;
-    const candidates = native.length ? native : safe;
+    if (
+      score < 0 ||
+      (winner && winner.score >= score) ||
+      (intro && !separated.length && age < def.rarity.limit)
+    )
+      continue;
+    const candidates = native.length ? native : pool;
     winner = {
       id,
       position: candidates.reduce((a, b) =>
@@ -185,6 +211,7 @@ export function expandedEncounter(
   }
   if (winner) {
     s.history.push(winner.id);
+    recordIntroduction(s, winner.id, winner.position);
     delete s.waiting[winner.id];
   }
   return winner;

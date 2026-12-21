@@ -1,7 +1,13 @@
-import { buildingRules, parts, type Goods, type Point } from "./content";
+import {
+  balance,
+  buildingRules,
+  parts,
+  type Goods,
+  type Point,
+} from "./content";
 export { buildingRules, parts };
 import type { Game } from "./state";
-import { key, point } from "./world";
+import { key, point, distance } from "./world";
 
 export type Piece = { id: string; turn: number; paid: Goods };
 export type Frame = Record<string, Piece>;
@@ -28,6 +34,42 @@ export function pathSpeed(s: Game, p: Point) {
 }
 export const stairsAt = (s: Game) =>
   s.frames[key(s.hero)]?.["0prop"]?.id === "stairs";
+// The stair flight occupies one logical cell. Its visual tread direction is
+// identical to the modular piece's rotation.
+export function stairEndpoints(s: Game, id: string, from: number) {
+  const stair = s.frames[id]?.["0prop"],
+    center = point(id);
+  if (stair?.id !== "stairs" || !steps[stair.turn]) return;
+  const dir = steps[stair.turn],
+    sign = from ? -1 : 1;
+  return {
+    start: {
+      x: center.x + dir.x * 0.4 * sign,
+      z: center.z + dir.z * 0.4 * sign,
+    },
+    end: { x: center.x - dir.x * 0.4 * sign, z: center.z - dir.z * 0.4 * sign },
+  };
+}
+export function stairPose(s: Game) {
+  const journey = s.stairJourney;
+  if (!journey) return;
+  const ends = stairEndpoints(s, journey.tile, journey.from);
+  if (!ends) return;
+  const approach = distance(journey.start, ends.start) / balance.speed;
+  const t = Math.max(
+    0,
+    Math.min(1, (journey.elapsed - approach) / buildingRules.stairTime),
+  );
+  const a = journey.elapsed < approach ? journey.start : ends.start;
+  const b = journey.elapsed < approach ? ends.start : ends.end;
+  const u = journey.elapsed < approach ? journey.elapsed / approach : t;
+  return {
+    x: a.x + (b.x - a.x) * u,
+    z: a.z + (b.z - a.z) * u,
+    elevation: (journey.from ? 1 - t : t) * buildingRules.height,
+    done: t === 1,
+  };
+}
 export function edge(s: Game, p: Point, i: number, h = 0) {
   return (
     s.frames[key(p)]?.[h + "edge" + i] ??

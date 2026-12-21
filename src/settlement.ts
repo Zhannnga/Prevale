@@ -39,9 +39,13 @@ export function relay(s: Game) {
   return true;
 }
 export const inReach = (s: Game, p: Point) =>
-  !s.storey && distance(s.hero, p) <= field.reach && !crosses(s, s.hero, p);
+  !s.storey &&
+  !s.stairJourney &&
+  distance(s.hero, p) <= field.reach &&
+  !crosses(s, s.hero, p);
 export const atInn = (s: Game, level = 1) =>
   !s.storey &&
+  !s.stairJourney &&
   s.sites.some(
     (t) =>
       t.id === "inn" &&
@@ -51,10 +55,13 @@ export const atInn = (s: Game, level = 1) =>
   );
 export const atHome = (s: Game) =>
   !s.storey &&
+  !s.stairJourney &&
   distance(s.hero, s.sites[0]) <= balance.deposit + buildings.home.radius &&
   !crosses(s, s.hero, s.sites[0]);
 export const nearPost = (s: Game, except = "") =>
-  !s.storey && s.posts.some((k) => k !== except && inReach(s, point(k)));
+  !s.storey &&
+  !s.stairJourney &&
+  s.posts.some((k) => k !== except && inReach(s, point(k)));
 export const marketAccess = (s: Game) =>
   atHome(s) ||
   (s.owned.includes("innTrade") && atInn(s)) ||
@@ -106,7 +113,12 @@ export function bridge(s: Game, p: Point) {
   return true;
 }
 export function approachFind(s: Game, id: string) {
-  if (s.storey || (!s.finds[id] && !s.posts.includes(id)) || !s.seen.has(id))
+  if (
+    s.storey ||
+    s.stairJourney ||
+    (!s.finds[id] && !s.posts.includes(id)) ||
+    !s.seen.has(id)
+  )
     return;
   const p = point(id);
   const opts = [

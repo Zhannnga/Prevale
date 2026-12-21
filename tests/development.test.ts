@@ -18,7 +18,7 @@ import { buy, craft, unlocked } from "../src/progression";
 import { build, improve } from "../src/construction";
 import { hire, storageLimit, train } from "../src/workers";
 import { complete } from "../src/settlement";
-import { decode } from "../src/persistence";
+import { decode, saveVersion } from "../src/persistence";
 import { recruit, send, travel } from "../src/exploration";
 import { take } from "../src/ecology";
 function rich() {
@@ -117,7 +117,7 @@ test("journal announcements survive a round trip with a working crew and expedit
   assert(!overview(restored).fresh.has("earned:tools"));
   links(restored);
   assert.throws(() =>
-    decode(JSON.stringify({ ...s, version: 14, seen: [...s.seen] })),
+    decode(JSON.stringify({ ...s, version: saveVersion + 1, seen: [...s.seen] })),
   );
 });
 test("diverse development can replace repeated manual labour but cannot skip infrastructure", () => {

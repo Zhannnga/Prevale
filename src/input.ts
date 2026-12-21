@@ -24,6 +24,10 @@ export class Input {
     this.target = { ...this.view.center };
     this.targetZoom = this.view.zoom;
   }
+  focusOn(p: Point) {
+    this.follow = false;
+    this.target = { ...p };
+  }
   private zoom(factor: number) {
     this.targetZoom = Math.max(
       2.6,

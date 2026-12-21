@@ -65,3 +65,9 @@ The journal reads the same world facts and prices as the simulation. Store ackno
 Let players learn a region by working there. Terrain, gathering and tools should suggest where to send the next expedition. Preserve the starting economy and keep settlement growth possible without a particular discovery. Only ordered surveys introduce new neighbours and hazards.
 
 Give each community a reason to visit, a need that can change, and several ways to earn trust. Let the player leave a blocked trail, prepare or go around. Long-term cooperation should change how the player uses familiar buildings, workers and routes. Explain commitments before payment. Keep allegiances reversible and preserve established relationships when changing partners.
+
+## Settlement management
+
+Let a player reclaim surveyed resource tiles through an explicit permanent clearing confirmation. Do not award extra goods for clearing. Protect a reachable renewable starter source of each basic material. Deliberate planting can restore a cleared tile where an existing ability permits it.
+
+Allow functional buildings to move on clear surveyed land for a modest transport fee while preserving their level, paid materials and assignments. Keep the farmhouse as a stable anchor. Demolish vacant buildings for partial salvage, preserving housing, earned development and saved goods. A trained worker may move to another compatible workplace with a free position and a reachable door, keeping their training, equipment and carried goods. Workers prefer productive round trips and share finite supplies. A nearby storehouse can shorten a delivery without replacing the worker’s assigned workplace. Stairs are a brief physical journey between the existing two levels.

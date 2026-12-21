@@ -1,7 +1,13 @@
 import { countries, district } from "./regions";
-import { deck, stairsAt, crosses, upperRoute, pathSpeed } from "./architecture";
+import {
+  stairsAt,
+  crosses,
+  upperRoute,
+  pathSpeed,
+  stairPose,
+} from "./architecture";
 import { balance as b, harvest, buildings, Point } from "./content";
-import { route, follow, open } from "./navigation";
+import { route, follow, clearSegment } from "./navigation";
 import { disk, key, point, distance, tile } from "./world";
 import { Game } from "./state";
 import {
@@ -74,13 +80,19 @@ export class Simulation {
     this.work = 0;
   }
   climb() {
-    if (!stairsAt(this.s)) return false;
+    const s = this.s;
+    if (s.stairJourney || !stairsAt(s)) return false;
     this.stop();
-    this.s.storey = 1 - this.s.storey;
-    Object.assign(this.s.hero, point(key(this.s.hero)));
+    s.stairJourney = {
+      tile: key(s.hero),
+      from: s.storey,
+      start: { ...s.hero },
+      elapsed: 0,
+    };
     return true;
   }
   select(p: Point) {
+    if (this.s.stairJourney) return;
     if (this.s.storey) {
       this.stop();
       const path = upperRoute(this.s, this.s.hero, p);
@@ -117,7 +129,7 @@ export class Simulation {
     }
   }
   nearest() {
-    if (this.s.storey) return;
+    if (this.s.storey || this.s.stairJourney) return;
     if (this.target) return this.strike();
     const p = this.s.hero;
     let best = b.reach;
@@ -148,6 +160,20 @@ export class Simulation {
             this.sound?.(deposited ? "workerDeposit" : "worker", id, location)
         : undefined,
     );
+    if (s.stairJourney) {
+      s.stairJourney.elapsed += dt;
+      const pose = stairPose(s);
+      if (pose) {
+        h.x = pose.x;
+        h.z = pose.z;
+        this.moving = true;
+        if (pose.done) {
+          s.storey = 1 - s.stairJourney.from;
+          s.stairJourney = null;
+        }
+      } else s.stairJourney = null;
+      return;
+    }
     const manual = dir.x || dir.z;
     if (manual) this.stop();
     const road = s.storey ? 0 : pathSpeed(s, h);
@@ -170,18 +196,34 @@ export class Simulation {
           frontier = true;
           continue;
         }
-        if (
-          !open(s, p) ||
-          crosses(s, h, p, s.storey) ||
-          (s.storey && !deck(s.frames[key(p)]))
-        )
-          continue;
+        if (!clearSegment(s, h, p, s.storey)) continue;
         if (h[axis] !== p[axis]) this.moving = true;
         h[axis] = p[axis];
       }
-    } else if (this.path.length && crosses(s, h, this.path[0], s.storey))
-      this.stop();
-    else this.moving = follow(h, this.path, step);
+    } else if (this.path.length) {
+      // A route is already checked in full. Verify the short movement about
+      // to happen, so walking remains safe without rescanning a long segment
+      // every simulation tick.
+      const next = this.path[0],
+        d = distance(h, next),
+        n = Math.min(step, d);
+      const p = d
+        ? {
+            x: h.x + ((next.x - h.x) * n) / d,
+            z: h.z + ((next.z - h.z) * n) / d,
+          }
+        : next;
+      if (!clearSegment(s, h, p, s.storey)) {
+        const end = this.path[this.path.length - 1];
+        const alternate = s.storey
+          ? upperRoute(s, h, end)
+          : route(s, h, end, 0);
+        if (alternate?.length && clearSegment(s, h, alternate[0], s.storey))
+          this.path = alternate;
+        else this.stop();
+      } else if (!d) this.path.shift();
+      else this.moving = follow(h, this.path, n);
+    }
     if (s.storey) return;
     if (
       this.target &&

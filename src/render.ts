@@ -6,7 +6,7 @@ import { finished } from "./undertakings";
 import { countries, district } from "./regions";
 import { companions } from "./frontier";
 import { drawFrame, piece } from "./carpentry";
-import { buildingRules, deck, parts } from "./architecture";
+import { buildingRules, deck, parts, stairPose } from "./architecture";
 import { type Brush, slotOf } from "./assembly";
 import { landmarks } from "./chapter";
 import * as T from "three";
@@ -446,7 +446,7 @@ export class View {
     const v = ray.ray.intersectPlane(ground, new T.Vector3())!;
     return { x: v.x, z: v.z };
   }
-  ghost(id?: string, p?: Point, ok?: boolean) {
+  ghost(id?: string, p?: Point, ok?: boolean, level = 1) {
     dispose(this.preview);
     this.ghostKey = "";
     if (!id || !p || !this.sim || !this.sim.s.seen.has(key(p))) return;
@@ -460,7 +460,7 @@ export class View {
       0.15,
       buildings[id].radius * 2,
     );
-    batch.house(buildings[id].model, 1, id);
+    batch.house(buildings[id].model, level, id);
     this.preview = batch.finish();
     this.scene.add(this.preview);
   }
@@ -474,7 +474,8 @@ export class View {
       w = h * aspect;
     const here = s?.frames[key(s.hero)];
     const indoor = !!here && (deck(here) || !!here["0roof"]);
-    const cut = this.edit?.level ?? (indoor ? s!.storey : 2);
+    const cut =
+      this.edit?.level ?? (indoor ? (s!.stairJourney ? 1 : s!.storey) : 2);
     const roofs =
       cut === 2 || !!(this.edit && parts[this.edit.id].slot === "roof");
     if (this.cut !== cut || this.roofs !== roofs) {
@@ -483,7 +484,9 @@ export class View {
       if (this.sim)
         for (const k of Object.keys(this.sim.s.frames)) this.sim.changed.add(k);
     }
-    const lift = (s?.storey ?? 0) * buildingRules.height;
+    const lift = s
+      ? (stairPose(s)?.elevation ?? s.storey * buildingRules.height)
+      : 0;
     const cam = this.camera;
     Object.assign(cam, {
       left: -w / 2,

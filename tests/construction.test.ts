@@ -60,6 +60,7 @@ test("two playable levels, connected floors, cutouts, stairs and safe removal", 
   const sim = new Simulation(s);
   assert(sim.climb());
   assert(!send(s, { x: 8, z: 2 }));
+  while (s.stairJourney) sim.tick(0.05, idle);
   sim.select(b);
   for (let i = 0; i < 15; i++) sim.tick(0.05, idle);
   assert.deepEqual(s.hero, b);
@@ -72,6 +73,7 @@ test("two playable levels, connected floors, cutouts, stairs and safe removal", 
   again.select(a);
   for (let i = 0; i < 20; i++) again.tick(0.05, idle);
   assert(again.climb());
+  while (restored.stairJourney) again.tick(0.05, idle);
   assert.equal(restored.storey, 0);
   for (const [id, p, level, turn] of [
     ["roof", b, 1, 0],
@@ -209,7 +211,9 @@ test("field interactions respect walls and floor level", () => {
   const sim = new Simulation(s);
   assert(sim.climb());
   assert(!placeWork(s, "fruit", b));
+  while (s.stairJourney) sim.tick(0.05, idle);
   assert(sim.climb());
+  while (s.stairJourney) sim.tick(0.05, idle);
   assert(placeWork(s, "fruit", b));
   assert.deepEqual(reload(s), s);
 });
@@ -263,12 +267,16 @@ test("permanent placement cannot strand a worker beyond a narrow approach", () =
   s.seen.add("4,0");
   assert(valid(s, "shed", lot));
   s.seen.add("4,-4");
+  s.seen.add("3,0"); // The southern entrance remains accessible from home.
   // A larger footprint closes both side passages.
   s.effort = 5000;
   s.sites.push({ id: "shed", x: -4, z: -2, level: 1 });
   assert(!valid(s, "hall", lot));
   hand.x = 0;
   hand.z = 2;
+  s.seen.delete("3,0");
+  assert(!valid(s, "hall", lot), "The entrance needs a surveyed approach");
+  s.seen.add("3,0");
   assert(valid(s, "hall", lot));
 });
 

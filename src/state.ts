@@ -6,7 +6,13 @@ import { emptyFrontier } from "./frontier";
 import { Point, Goods, resources, startingNodes } from "./content";
 import type { Deposit } from "./ecology";
 import { reveal, Trip } from "./exploration";
-export type Site = Point & { id: string; level: number };
+export type Site = Point & { id: string; level: number; paid?: Goods };
+export type StairJourney = {
+  tile: string;
+  from: number;
+  start: Point;
+  elapsed: number;
+};
 export type Hand = Point & {
   id: string;
   level: number;
@@ -41,6 +47,9 @@ export function create(seed: number, difficulty = "standard") {
     trades: 0,
     plants: { ...startingNodes },
     nodes: {} as Record<string, Deposit>,
+    clearedNodes: {} as Record<string, true>,
+    buildRecord: { buildings: 0, improvements: 0 },
+    stairJourney: null as StairJourney | null,
     scout: 0,
     trip: null as Trip | null,
     difficulty,

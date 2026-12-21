@@ -1,3 +1,5 @@
+import { key } from "./world";
+import { price } from "./economy";
 import { emptyChronicle } from "./undertakings";
 import { validateChronicle } from "./civilization";
 import { emptyIndustry, validateIndustry } from "./industry";
@@ -22,7 +24,7 @@ import { accepts } from "./workers";
 import { Game } from "./state";
 import { emptyBuild } from "./architecture";
 import { validateFrames } from "./assembly";
-export const saveVersion = 13;
+export const saveVersion = 14;
 export const slots = [1, 2, 3];
 type Save = Omit<Game, "seen"> & { seen: string[]; version: number };
 export function decode(raw: string): Game {
@@ -89,6 +91,26 @@ export function decode(raw: string): Game {
   if (data.version === 12)
     Object.assign(data, emptyChronicle(), { version: 13 });
   if (data.version === 13) {
+    data.clearedNodes ??= {};
+    data.buildRecord ??= { buildings: 0, improvements: 0 };
+    data.stairJourney ??= null;
+    data.lastCompanion ??= data.history.some(
+      (id) =>
+        landmarks[id] &&
+        Object.values(landmarks[id].choices).some((o) => o.meet),
+    )
+      ? data.expeditions
+      : -2;
+    for (const [k, id] of Object.entries(data.finds))
+      if (
+        landmarks[id] &&
+        Object.values(landmarks[id].choices).some((o) => o.meet) &&
+        !data.specialPlaces.includes(k)
+      )
+        data.specialPlaces.push(k);
+    data.version = 14;
+  }
+  if (data.version === 14) {
     if (
       !data.waiting ||
       typeof data.waiting !== "object" ||
@@ -110,6 +132,8 @@ export function decode(raw: string): Game {
       !Array.isArray(data.history) ||
       !Array.isArray(data.recent) ||
       !Number.isSafeInteger(data.lastSpecial) ||
+      !Number.isSafeInteger(data.lastCompanion) ||
+      data.lastCompanion > data.expeditions ||
       !Number.isSafeInteger(data.records) ||
       data.records < 0
     )
@@ -243,10 +267,56 @@ export function decode(raw: string): Game {
     if (resources[id].start !== undefined) data.stock[id] ??= 0;
   const { version, ...state } = data;
   const game = { ...state, seen: new Set(data.seen) };
+  for (const site of game.sites)
+    if (site.paid) {
+      const def = buildings[site.id];
+      const base = price(game, def.price),
+        upgrade = site.level > 1 ? price(game, def.upgrade.price) : {};
+      if (
+        typeof site.paid !== "object" ||
+        Array.isArray(site.paid) ||
+        Object.entries(site.paid).some(
+          ([id, n]) =>
+            !resources[id] ||
+            !Number.isSafeInteger(n) ||
+            n < 0 ||
+            n > (base[id] ?? 0) + (upgrade[id] ?? 0),
+        )
+      )
+        throw Error("Invalid building payment");
+    }
   validateRegions(game);
   validateChronicle(game);
   validateIndustry(game);
   validateFrames(game);
+  if (
+    !game.clearedNodes ||
+    typeof game.clearedNodes !== "object" ||
+    Array.isArray(game.clearedNodes) ||
+    Object.entries(game.clearedNodes).some(
+      ([k, v]) =>
+        !game.seen.has(k) || v !== true || !!game.plants[k] || !!game.nodes[k],
+    ) ||
+    !game.buildRecord ||
+    ![game.buildRecord.buildings, game.buildRecord.improvements].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    )
+  )
+    throw Error("Invalid settlement records");
+  if (game.stairJourney) {
+    const t = game.stairJourney;
+    if (
+      t.from !== game.storey ||
+      !game.seen.has(t.tile) ||
+      game.frames[t.tile]?.["0prop"]?.id !== "stairs" ||
+      !Number.isFinite(t.start?.x + t.start?.z + t.elapsed) ||
+      t.elapsed < 0 ||
+      t.elapsed > 3 ||
+      key(t.start) !== t.tile ||
+      key(game.hero) !== t.tile
+    )
+      throw Error("Invalid stair journey");
+  }
   return game;
 }
 export class Saves {

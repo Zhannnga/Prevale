@@ -5,7 +5,9 @@ import { create, type Game } from "../src/state";
 import { contract, enlist, available, placeWork } from "../src/company";
 import { resolve, siteChoice } from "../src/settlement";
 import { open } from "../src/navigation";
-import { expandedEncounter } from "../src/distribution";
+import { encounter, expandedEncounter } from "../src/distribution";
+import { frontier } from "../src/frontier";
+import { landmarks } from "../src/chapter";
 import { frontierRules } from "../src/regions";
 import { decode, saveVersion } from "../src/persistence";
 import { drawer } from "../src/ui";
@@ -82,7 +84,7 @@ function prepared(seed = 32) {
 test("new introductions have deterministic geographic bias, bounded misses and no duplicate meetings", () => {
   const first = new Set<string>();
   for (let seed = 1; seed <= 20; seed++) {
-    const run = () => {
+    const run = (saveMid: boolean) => {
       let s = prepared(seed);
       const log = [];
       for (let i = 0; i < 40; i++) {
@@ -90,7 +92,8 @@ test("new introductions have deterministic geographic bias, bounded misses and n
         s.seen.add(key(p));
         const found = expandedEncounter(s, [p], new Set(), i % 2 === 0);
         if (found) log.push(found.id);
-        if (i === 19) s = reload(s);
+        s.expeditions++;
+        if (i === 19 && saveMid) s = reload(s);
       }
       assert.equal(new Set(log).size, log.length);
       for (const [id, def] of Object.entries(expansionSites)) {
@@ -99,8 +102,8 @@ test("new introductions have deterministic geographic bias, bounded misses and n
       }
       return log;
     };
-    const a = run();
-    assert.deepEqual(a, run());
+    const a = run(false);
+    assert.deepEqual(a, run(true));
     first.add(a[0]);
   }
   assert(first.size >= 3);
@@ -189,4 +192,55 @@ test("regional specialists make new actions available while keeping trust gates"
   s.hero = { x: 0, z: -12 };
   assert(offers(s, "fen").host.ready);
   assert.deepEqual(offers(s, "fen").host.cost, frontierRules.lodging);
+});
+
+test("legacy and expanded companion encounters share spacing and stable save/resume odds", () => {
+  const intervals: number[] = [];
+  for (let seed = 1; seed <= 20; seed++) {
+    const run = (reloadEach: boolean) => {
+      let s = prepared(seed);
+      const log: { id: string; trip: number; position: string }[] = [];
+      for (let trip = 0; trip < 50; trip++) {
+        const p = { x: (trip % 3) - 1, z: -15 - trip };
+        const q = { x: p.x + 1, z: p.z };
+        s.seen.add(key(p));
+        s.seen.add(key(q));
+        if (reloadEach) s = reload(s);
+        const prior = encounter(s, p, true, [p, q], new Set());
+        if (prior) s.finds[key(prior.position)] = prior.id;
+        const expanded = expandedEncounter(
+          s,
+          [p, q].filter((v) => !s.finds[key(v)]),
+          new Set(),
+          true,
+        );
+        if (expanded) s.finds[key(expanded.position)] = expanded.id;
+        for (const found of [prior, expanded])
+          if (
+            found &&
+            Object.values(landmarks[found.id].choices).some((o) => o.meet)
+          )
+            log.push({ id: found.id, trip, position: key(found.position) });
+        s.expeditions++;
+      }
+      return log;
+    };
+    const continuous = run(false),
+      resumed = run(true);
+    assert.deepEqual(continuous, resumed);
+    assert(continuous.length > 1);
+    for (let i = 1; i < continuous.length; i++) {
+      const gap = continuous[i].trip - continuous[i - 1].trip;
+      assert(gap >= frontier.companionSpacing);
+      intervals.push(gap);
+    }
+    assert.equal(new Set(continuous.map((x) => x.id)).size, continuous.length);
+  }
+  assert(intervals.length > 60);
+  console.log(
+    "Discovery spacing: seeds 20, consecutive introduction gaps",
+    Math.min(...intervals),
+    Math.max(...intervals),
+    "surveys, deterministic save/resume.",
+  );
 });

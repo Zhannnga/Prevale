@@ -263,6 +263,7 @@ export const frontier = {
   chance: 0.62,
   recent: 3,
   spacing: 3,
+  companionSpacing: 2,
   region: 6,
   separation: 4,
   affinity: 0.28,
@@ -473,5 +474,6 @@ export const emptyFrontier = () => ({
   history: [] as string[],
   recent: [] as string[],
   lastSpecial: -frontier.spacing,
+  lastCompanion: -frontier.companionSpacing,
   records: 0,
 });

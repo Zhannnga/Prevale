@@ -32,10 +32,23 @@ import { field } from "./chapter";
 import { key, point, distance } from "./world";
 
 import { recruit, send, equip, surveySelectable } from "./exploration";
-import { patch, quantity } from "./ecology";
+import {
+  patch,
+  quantity,
+  clearResource,
+  clearingBlock,
+  resource,
+} from "./ecology";
 
 import { harvest, balance, buildings, difficulties, Point } from "./content";
-import { build, improve, valid } from "./construction";
+import {
+  build,
+  improve,
+  valid,
+  relocate,
+  demolish,
+  demolitionBlock,
+} from "./construction";
 import { amount, price } from "./economy";
 import { Input } from "./input";
 import { Saves } from "./persistence";
@@ -44,7 +57,18 @@ import { View } from "./render";
 import { Simulation } from "./simulation";
 import { create, Game } from "./state";
 import { button, counters, drawer, hud, menu, title, message } from "./ui";
-import { hire, hiringBlock, source, train, outfit } from "./workers";
+import {
+  hire,
+  hiringBlock,
+  source,
+  train,
+  outfit,
+  reassign,
+  reassignmentBlock,
+} from "./workers";
+let clearing = false,
+  clearSelection = "",
+  movingSite = -1;
 let method = "",
   ordering = false,
   crossing = false,
@@ -116,6 +140,9 @@ function home(picker = false) {
   audio.scene(false);
   paused = false;
   page = placing = "";
+  clearing = false;
+  clearSelection = "";
+  movingSite = -1;
   view.reset();
   main.innerHTML = picker ? menu(saves) : title(saves);
   dirty = true;
@@ -223,6 +250,16 @@ function update() {
   if (book)
     book.querySelector("span")!.textContent = updates ? "Journal •" : "Journal";
   if (view.edit) return;
+  if (s.stairJourney) {
+    hint.textContent = "Walking the stairs…";
+    return;
+  }
+  if (clearing) {
+    hint.textContent = clearSelection
+      ? "Click the same resource again to permanently clear it · Esc to cancel"
+      : "Choose nearby timber, food or stone to clear · Esc to cancel";
+    return;
+  }
   if (!placing && !ordering && !crossing && !method && stairsAt(s)) {
     hint.textContent = s.storey
       ? "Space · Go downstairs"
@@ -240,7 +277,9 @@ function update() {
       : ordering
         ? "Amber outlines mark the frontier · Hover to check a tile · Esc to cancel"
         : placing
-          ? "Click to build · Esc to cancel"
+          ? movingSite >= 0
+            ? "Choose a new location · Esc to cancel"
+            : "Click to build · Esc to cancel"
           : sim.path.length
             ? "Walking · WASD to take control"
             : sim.target
@@ -301,6 +340,11 @@ function show(name = "", member = "", place = "") {
   audio.scene(true);
   page = name;
   placing = "";
+  clearing = false;
+  clearSelection = "";
+  movingSite = -1;
+  lastGhost = undefined;
+  previewCell = "";
   view.ghost();
   panelHTML = page ? drawer(sim!.s, page, undefined, profile, place) : "";
   main.innerHTML = hud(sim!.s) + panelHTML;
@@ -324,6 +368,9 @@ function pause() {
   input.keys.clear();
   view.ghost();
   placing = page = "";
+  clearing = false;
+  clearSelection = "";
+  movingSite = -1;
   main.innerHTML = message(
     "<h2>Paused</h2>" +
       button("close", "Resume") +
@@ -400,6 +447,27 @@ const input = new Input(
   () => !!sim && !paused && !suspended,
   (p) => {
     const s = sim!.s;
+    if (s.stairJourney) return;
+    if (clearing) {
+      const reason = clearingBlock(s, p);
+      if (reason) return reject(reason);
+      const id = key(p);
+      if (clearSelection !== id) {
+        clearSelection = id;
+        update();
+        return;
+      }
+      if (!clearResource(s, p))
+        return reject("This resource cannot be cleared");
+      sim!.stop();
+      sim!.changed.add(id);
+      clearSelection = "";
+      save();
+      update();
+      void audio.play("demolish", 0.75);
+      notify("Land cleared");
+      return;
+    }
     if (view.edit) {
       const reason = assemble(s, view.edit, p);
       if (reason) return reject(reason);
@@ -445,11 +513,18 @@ const input = new Input(
       return;
     }
     if (placing) {
-      if (!valid(s, placing, p)) return reject("Choose clear, explored ground");
-      if (!build(s, placing, p)) return reject("Insufficient stored resources");
+      if (!valid(s, placing, p, movingSite >= 0 ? movingSite : undefined))
+        return reject("Choose clear, explored ground with safe access");
+      const moving = movingSite >= 0;
+      if (moving ? !relocate(s, movingSite, p) : !build(s, placing, p))
+        return reject(
+          moving
+            ? "Check relocation supplies and choose a new clear position"
+            : "Insufficient stored resources",
+        );
       show();
       void audio.play("build", 0.85);
-      notify("Construction complete");
+      notify(moving ? "Building relocated" : "Construction complete");
       save();
       return;
     }
@@ -478,6 +553,7 @@ const input = new Input(
         placing ||
         ordering ||
         crossing ||
+        clearing ||
         method ||
         visiting
       )
@@ -505,6 +581,7 @@ const input = new Input(
       !ordering &&
       !method &&
       !crossing &&
+      !clearing &&
       sim.climb()
     ) {
       show();
@@ -517,7 +594,8 @@ const input = new Input(
       sim.nearest();
     }
   },
-  () => !view.edit && !placing && !ordering && !crossing && !method,
+  () =>
+    !view.edit && !placing && !ordering && !crossing && !method && !clearing,
 );
 function visit(id: string) {
   if (!sim) return;
@@ -681,6 +759,62 @@ main.onclick = (e) => {
     ].includes(id)
   )
     return show(id === page && !target.closest("nav") ? "" : id);
+  if (s.stairJourney) return reject("Finish walking the stairs first");
+  if (id === "clearLand") {
+    if (s.storey) return reject("Go downstairs first");
+    show();
+    sim.stop();
+    clearing = true;
+    update();
+    return;
+  }
+  if (id === "relocate") {
+    const site = s.sites[+arg];
+    if (!site || site.id === "home" || s.storey)
+      return reject("Choose another building from ground level");
+    show();
+    sim.stop();
+    movingSite = +arg;
+    placing = site.id;
+    update();
+    return;
+  }
+  if (id === "demolish") {
+    const reason = demolitionBlock(s, +arg);
+    if (reason) return reject(reason);
+    show(page, "demolish:" + arg);
+    main
+      .querySelector('[data-site="' + arg + '"]')
+      ?.scrollIntoView({ block: "center" });
+    return;
+  }
+  if (id === "cancelDemolish") return show(page);
+  if (id === "demolishConfirm") {
+    if (profile !== "demolish:" + arg || !demolish(s, +arg))
+      return reject("Cannot demolish this building");
+    sim.stop();
+    show(page);
+    save();
+    void audio.play("demolish", 0.8);
+    notify("Building removed");
+    return;
+  }
+  if (id === "workerProfile" && s.hands[+arg])
+    return show("crew", "worker:" + arg);
+  if (id === "workerList") return show("crew");
+  if (id === "locateWorker" && s.hands[+arg]) {
+    input.focusOn(s.hands[+arg]);
+    return show();
+  }
+  if (id === "reassign") {
+    const reason = reassignmentBlock(s, +arg, +n);
+    if (reason) return reject(reason);
+    if (!reassign(s, +arg, +n)) return reject("Cannot reassign worker");
+    show("crew", "worker:" + arg);
+    save();
+    notify("Worker reassigned");
+    return;
+  }
   if (
     page === "book" &&
     ["undertake", "decree", "signal", "found"].includes(id)
@@ -939,7 +1073,7 @@ main.onclick = (e) => {
       0.75,
     );
     const scroll = main.querySelector(".drawer")?.scrollTop ?? 0;
-    show(page);
+    show(page, page === "crew" ? profile : "");
     const panel = main.querySelector(".drawer");
     if (panel) panel.scrollTop = scroll;
     if (id === "craft" || id === "buy")
@@ -987,7 +1121,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) suspend();
   else resume();
 });
-let lastGhost: (Point & { id: string }) | undefined;
+let lastGhost:
+  (Point & { id: string; ok: boolean; checked: number }) | undefined;
 let surveyHover = "",
   surveyAt = -Infinity,
   surveyOK = false;
@@ -1014,7 +1149,12 @@ function frame(now: number) {
     if (dir.x || dir.z) visiting = "";
     sim.s.played += dt;
     const before = { ...sim.s.hero };
+    const climbing = !!sim.s.stairJourney;
     sim.tick(dt, dir);
+    if (climbing && !sim.s.stairJourney) {
+      save();
+      update();
+    }
     if (sim.moving) {
       footDistance += distance(before, sim.s.hero);
       if (footDistance >= 0.65) {
@@ -1045,7 +1185,7 @@ function frame(now: number) {
     sim && !paused
       ? ordering
         ? "survey"
-        : view.edit || placing || crossing || method
+        : view.edit || placing || crossing || method || clearing
           ? "build"
           : ""
       : "";
@@ -1090,16 +1230,51 @@ function frame(now: number) {
       !lastGhost ||
       lastGhost.id !== placing ||
       key(lastGhost) !== key(p) ||
-      Math.hypot(lastGhost.x - p.x, lastGhost.z - p.z) > 0.02
+      Math.hypot(lastGhost.x - p.x, lastGhost.z - p.z) > 0.02 ||
+      now - lastGhost.checked > 200
     ) {
-      const ok = valid(sim.s, placing, p);
-      view.ghost(placing, p, ok);
+      const ok = valid(
+        sim.s,
+        placing,
+        p,
+        movingSite >= 0 ? movingSite : undefined,
+      );
+      if (
+        !lastGhost ||
+        lastGhost.id !== placing ||
+        lastGhost.ok !== ok ||
+        distance(lastGhost, p) > 0.02
+      )
+        view.ghost(
+          placing,
+          p,
+          ok,
+          movingSite >= 0 ? sim.s.sites[movingSite].level : 1,
+        );
       view.gridTarget = { p, ok };
-      lastGhost = { ...p, id: placing };
+      lastGhost = { ...p, id: placing, ok, checked: now };
     }
   } else {
     if (lastGhost && placing) view.ghost();
     lastGhost = undefined;
+  }
+  if (clearing && sim && !paused && overMap) {
+    const p = point(key(view.pick(input.pointer.x, input.pointer.y)));
+    if (previewCell !== key(p) || now - previewAt > 180) {
+      previewCell = key(p);
+      previewAt = now;
+      const reason = clearingBlock(sim.s, p);
+      view.gridTarget = { p, ok: !reason };
+      main.querySelector(".hint")!.textContent =
+        reason ||
+        (clearSelection === key(p)
+          ? "Click again to permanently clear " +
+            resources[resource(sim.s, p)].label +
+            " · No salvage"
+          : "Click to select " +
+            resources[resource(sim.s, p)].label +
+            " for clearing");
+    }
   }
   view.draw(now / 1000);
   dirty = false;

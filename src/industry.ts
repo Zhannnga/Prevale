@@ -53,6 +53,7 @@ export function atWorkplace(s: Game, base: number) {
   return (
     !!site &&
     !s.storey &&
+    !s.stairJourney &&
     distance(site, s.hero) <= buildings[site.id].radius + balance.deposit &&
     !crosses(s, s.hero, site)
   );
@@ -133,16 +134,52 @@ export function productionTime(s: Game, h: Hand) {
     ? recipe.seconds / (1 + (h.level - 1) * balance.trainedRate)
     : 1;
 }
-export function process(s: Game, h: Hand, dt: number, limit: number) {
-  const site = s.sites[h.base],
-    door = { x: site.x, z: site.z + harvest.door };
+const productionRoutes = new WeakMap<
+  Hand,
+  {
+    frames: Game["frames"];
+    sites: Game["sites"];
+    count: number;
+    base: number;
+    path: Point[];
+    retry: number;
+  }
+>();
+export function process(
+  s: Game,
+  h: Hand,
+  dt: number,
+  limit: number,
+  canPlan = () => true,
+) {
+  const site = s.sites[h.base];
+  const door = { x: site.x, z: site.z + harvest.door };
   if (distance(h, door) > 0.04) {
-    if (distance(h, door) > 0.25) {
-      const path = route(s, h, door, 0, 20);
-      if (path) follow(h, path, dt * balance.workerSpeed);
-    } else Object.assign(h, door);
+    let plan = productionRoutes.get(h);
+    if (
+      !plan ||
+      plan.frames !== s.frames ||
+      plan.sites !== s.sites ||
+      plan.count !== s.sites.length ||
+      plan.base !== h.base
+    ) {
+      if (!canPlan()) return;
+      const path = route(s, h, door, 0, balance.workerRouteLimit);
+      plan = {
+        frames: s.frames,
+        sites: s.sites,
+        count: s.sites.length,
+        base: h.base,
+        path: path ?? [],
+        retry: path ? 0 : harvest.retry,
+      };
+      productionRoutes.set(h, plan);
+    }
+    if (plan.path.length) follow(h, plan.path, dt * balance.workerSpeed);
+    else if ((plan.retry -= dt) <= 0) productionRoutes.delete(h);
     return;
   }
+  productionRoutes.delete(h);
   const id = h.recipe;
   if (
     !id ||

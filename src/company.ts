@@ -100,14 +100,23 @@ export function placeWork(s: Game, id: string, p: Point) {
     !spend(s, t.cost)
   )
     return false;
-  if (t.plant) s.plants[k] = t.plant;
-  else s.posts.push(k);
+  if (t.plant) {
+    s.plants[k] = t.plant;
+    delete s.clearedNodes[k];
+  } else s.posts.push(k);
   s.company[t.owner].uses++;
   return true;
 }
 export function escort(s: Game, id: string) {
   const t = available(s, id);
-  if (s.storey || t?.kind !== "return" || s.trip || amount(s.bag) || atHome(s))
+  if (
+    s.storey ||
+    s.stairJourney ||
+    t?.kind !== "return" ||
+    s.trip ||
+    amount(s.bag) ||
+    atHome(s)
+  )
     return false;
   const p = landing(s);
   if (!p || !spend(s, t.cost)) return false;

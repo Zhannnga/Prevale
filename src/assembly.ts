@@ -108,6 +108,7 @@ export function plan(s: Game, b: Brush, pos: Point) {
     d = parts[id];
   if (
     s.storey ||
+    s.stairJourney ||
     !Object.hasOwn(parts, id) ||
     ![0, 1].includes(h) ||
     !Number.isInteger(i) ||

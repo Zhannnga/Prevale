@@ -70,8 +70,16 @@ export const metrics = {
     Object.keys(lines).filter((k) => k !== "pack" && tier(s, k) > 0).length,
   kit: (s: Game) => Object.keys(lines).reduce((n, k) => n + tier(s, k), 0),
   skills: (s: Game) => s.owned.filter((k) => skills[k]).length,
-  buildings: (s: Game) => new Set(s.sites.map((t) => t.id)).size - 1,
-  improvements: (s: Game) => s.sites.filter((t) => t.level > 1).length,
+  buildings: (s: Game) =>
+    Math.max(
+      s.buildRecord.buildings,
+      new Set(s.sites.map((t) => t.id)).size - 1,
+    ),
+  improvements: (s: Game) =>
+    Math.max(
+      s.buildRecord.improvements,
+      s.sites.filter((t) => t.level > 1).length,
+    ),
   projects: (s: Game) => s.plans.length,
   workers: (s: Game) => s.hands.length,
   service: (s: Game) => s.deliveries,
