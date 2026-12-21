@@ -2,8 +2,153 @@ import type { companions } from "./frontier";
 import type { Landmark } from "./chapter";
 import { finishes, hides } from "./content";
 import * as T from "three";
+// A chamfered cross section with deliberately broad front and side planes.
+type Vertex = [number, number, number];
+type Contour = [
+  y: number,
+  width: number,
+  depth: number,
+  x?: number,
+  z?: number,
+];
+function contour([y, width, depth, x = 0, z = 0]: Contour): Vertex[] {
+  return [
+    [-0.65, 1],
+    [0.65, 1],
+    [1, 0.58],
+    [1, -0.58],
+    [0.65, -1],
+    [-0.65, -1],
+    [-1, -0.58],
+    [-1, 0.58],
+  ].map(([u, v]) => [x + u * width, y, z + v * depth]);
+}
+
+function facetedVolume(rings: Vertex[][]) {
+  const vertices: number[] = [];
+  const face = (a: Vertex, b: Vertex, c: Vertex) =>
+    vertices.push(...a, ...b, ...c);
+  for (let row = 0; row < rings.length - 1; row++) {
+    const lower = rings[row],
+      upper = rings[row + 1];
+    for (let i = 0; i < lower.length; i++) {
+      const next = (i + 1) % lower.length;
+      face(lower[i], lower[next], upper[next]);
+      face(lower[i], upper[next], upper[i]);
+    }
+  }
+  const bottom = rings[0],
+    top = rings[rings.length - 1];
+  for (let i = 1; i < bottom.length - 1; i++) {
+    face(bottom[0], bottom[i + 1], bottom[i]);
+    face(top[0], top[i], top[i + 1]);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+const loft = (profiles: Contour[]) => facetedVolume(profiles.map(contour));
+
+// The swept fringe and taper at the nape are part of one coherent hair volume.
+function heroHair() {
+  // Custom contours give the front a pointed swept fringe and an uninterrupted
+  // rear silhouette, with angular planes across the crown.
+  const fringe: Vertex[] = [
+    [-0.129, 0.986, 0.165],
+    [-0.068, 0.957, 0.178],
+    [0.032, 0.908, 0.19],
+    [0.114, 0.974, 0.17],
+    [0.18, 0.923, 0.096],
+    [0.18, 0.875, -0.096],
+    [0.118, 0.86, -0.166],
+    [-0.118, 0.867, -0.166],
+    [-0.18, 0.895, -0.096],
+    [-0.18, 0.95, 0.096],
+  ];
+  const ridge: Vertex[] = [
+    [-0.15, 1.064, 0.158],
+    [-0.098, 1.093, 0.193],
+    [0.023, 1.063, 0.198],
+    [0.114, 1.034, 0.158],
+    [0.184, 1.025, 0.096],
+    [0.185, 1.045, -0.092],
+    [0.115, 1.055, -0.164],
+    [-0.13, 1.056, -0.16],
+    [-0.19, 1.07, -0.1],
+    [-0.194, 1.084, 0.08],
+  ];
+  const crown: Vertex[] = [
+    [-0.145, 1.159, 0.084],
+    [-0.108, 1.187, 0.106],
+    [-0.015, 1.145, 0.094],
+    [0.057, 1.112, 0.071],
+    [0.099, 1.105, 0.04],
+    [0.094, 1.105, -0.045],
+    [0.045, 1.114, -0.12],
+    [-0.125, 1.12, -0.125],
+    [-0.17, 1.137, -0.066],
+    [-0.18, 1.151, 0.02],
+  ];
+  return facetedVolume([fringe, ridge, crown]);
+}
+
 const shapes = {
   box: new T.BoxGeometry(),
+  // Hero-only shapes share the same matte material and batching as the world.
+  heroCoat: loft([
+    [0.225, 0.198, 0.145],
+    [0.259, 0.201, 0.145],
+    [0.455, 0.145, 0.116],
+    [0.493, 0.142, 0.116],
+    [0.61, 0.185, 0.135],
+    [0.668, 0.18, 0.125],
+    [0.72, 0.094, 0.081],
+  ]),
+  heroHead: loft([
+    [0.74, 0.108, 0.096, 0, 0.019],
+    [0.787, 0.149, 0.143, 0, 0.012],
+    [0.845, 0.169, 0.154, 0, 0.004],
+    [0.96, 0.163, 0.153, 0, 0.004],
+    [1.027, 0.143, 0.13],
+  ]),
+  heroHair: heroHair(),
+  heroLeg: loft([
+    [0.11, 0.055, 0.067],
+    [0.23, 0.067, 0.073],
+    [0.375, 0.078, 0.091],
+  ]),
+  heroBoot: loft([
+    [0, 0.066, 0.102, 0, 0.029],
+    [0.038, 0.071, 0.114, 0, 0.031],
+    [0.095, 0.065, 0.096, 0, 0.015],
+    [0.157, 0.061, 0.069],
+  ]),
+  heroSleeve: loft([
+    [-0.214, 0.052, 0.057],
+    [-0.115, 0.062, 0.067],
+    [-0.035, 0.069, 0.074],
+    [0.015, 0.064, 0.066],
+    [0.046, 0.045, 0.052],
+  ]),
+  heroHand: loft([
+    [-0.335, 0.044, 0.046, 0, 0.005],
+    [-0.3, 0.055, 0.06],
+    [-0.229, 0.047, 0.049],
+  ]),
+  heroScarf: loft([
+    [0.59, 0.028, 0.013, 0.035, 0.144],
+    [0.65, 0.095, 0.022, 0, 0.132],
+    [0.697, 0.086, 0.025, 0, 0.092],
+  ]),
+  heroPack: loft([
+    [-0.5, 0.42, 0.38],
+    [-0.37, 0.5, 0.5],
+    [0.3, 0.5, 0.48],
+    [0.5, 0.39, 0.37],
+  ]),
+
   pine: new T.ConeGeometry(1, 1, 6),
   rock: new T.IcosahedronGeometry(1),
   gable: new T.CylinderGeometry(1, 1, 1, 3)
@@ -657,36 +802,85 @@ export function blades() {
   b.box(beam, 0, 0, 0.1, 0.3, 0.3, 0.25);
   return b.finish();
 }
-export function actor(color: number, role = "hero") {
-  const b = new Batch();
-  b.figure(color, brown, role === "hero" ? 0xf7ac31 : cream);
-  if (role === "hero") {
-    b.part("rock", beam, 0.061, 1.008, -0.022, 0.154, 0.093, 0.165, 0.42);
-    b.box(0xd4642e, -0.13, 0.532, -0.184, 0.105, 0.288, 0.033, -0.34);
-  } else {
-    const brim = role === "food" || role === "scout";
-    b.part(
-      "cylinder",
-      brim ? 0xd6a24b : color,
-      0,
-      0.965,
-      0,
-      brim ? 0.296 : 0.213,
-      0.073,
-      brim ? 0.288 : 0.214,
+function protagonist(color: number) {
+  const g = new T.Group();
+  const body = new Batch();
+  const leather = 0x68412e;
+  const gold = 0xdca139;
+  const kerchief = 0xc45731;
+  const skin = 0xe9ab76;
+  body.part("heroCoat", color, 0, 0, 0, 1, 1, 1);
+  body.part("cylinder", skin, 0, 0.722, 0, 0.074, 0.089, 0.072);
+  body.part("heroHead", skin, 0, 0, 0, 1, 1, 1);
+  body.part("heroHair", 0x81492c, 0, 0, 0, 1, 1, 1);
+  body.part("cylinder", kerchief, 0, 0.713, 0, 0.096, 0.045, 0.088);
+  body.part("heroScarf", kerchief, 0, 0, 0, 1, 1, 1);
+  body.part("heroPack", leather, 0, 0.475, 0, 0.316, 0.054, 0.25);
+  body.part("heroPack", 0xe2ae54, 0, 0.475, 0.132, 0.064, 0.055, 0.022);
+  for (const side of [-1, 1]) {
+    body.part("heroLeg", 0x263e64, side * 0.09, 0, 0, 1, 1, 1);
+    body.part("heroBoot", 0x59382b, side * 0.09, 0, 0, 1, 1, 1);
+    // Shoulder straps travel with the body. Keep the chest colour visible.
+    body.box(
+      leather,
+      side * 0.112,
+      0.581,
+      0.132,
+      0.037,
+      0.158,
+      0.022,
+      -side * 0.13,
     );
-    b.part(
-      "tunic",
-      role === "stone" ? slate : color,
-      0,
-      1.043,
-      0,
-      0.35,
-      0.134,
-      0.343,
-    );
-    if (role === "stone") b.box(0xffc558, 0, 0.984, 0.2, 0.095, 0.071, 0.045);
+    body.box(leather, side * 0.113, 0.652, 0, 0.039, 0.035, 0.224);
   }
+  g.add(body.finish());
+  for (const side of [-1, 1]) {
+    const arm = new Batch();
+    arm.part("heroSleeve", color, 0, 0, 0, 1, 1, 1);
+    arm.part("heroPack", gold, 0, -0.216, 0, 0.111, 0.043, 0.119);
+    arm.part("heroHand", skin, 0, 0, 0, 1, 1, 1);
+    const pivot = arm.finish();
+    pivot.position.set(side * 0.216, 0.64, 0);
+    if (side === 1) {
+      const socket = new T.Group();
+      socket.name = "tool";
+      socket.position.set(0, -0.3, 0.025);
+      pivot.add(socket);
+    }
+    g.add(pivot);
+  }
+  const cargo = new T.Group();
+  cargo.name = "cargo";
+  g.add(cargo);
+  return g;
+}
+
+export function actor(color: number, role = "hero") {
+  if (role === "hero") return protagonist(color);
+  const b = new Batch();
+  b.figure(color, brown, cream);
+  const brim = role === "food" || role === "scout";
+  b.part(
+    "cylinder",
+    brim ? 0xd6a24b : color,
+    0,
+    0.965,
+    0,
+    brim ? 0.296 : 0.213,
+    0.073,
+    brim ? 0.288 : 0.214,
+  );
+  b.part(
+    "tunic",
+    role === "stone" ? slate : color,
+    0,
+    1.043,
+    0,
+    0.35,
+    0.134,
+    0.343,
+  );
+  if (role === "stone") b.box(0xffc558, 0, 0.984, 0.2, 0.095, 0.071, 0.045);
   // Preserve the body, left arm and right arm pivots for Motion.
   const g = new T.Group();
   g.add(b.finish());
@@ -709,6 +903,114 @@ export function actor(color: number, role = "hero") {
   cargo.name = "cargo";
   g.add(cargo);
   return g;
+}
+// Keep the largest bag below the head and inside the shoulder silhouette.
+export function heroPackModel(level: number) {
+  const b = new Batch();
+  const color = hides[level];
+  const width = 0.275 + 0.014 * level;
+  const height = 0.265 + 0.008 * level;
+  const depth = 0.19 + 0.012 * level;
+  const y = 0.51,
+    z = -0.14 - depth / 2;
+  b.part("heroPack", color, 0, y, z, width, height, depth);
+  b.part(
+    "heroPack",
+    level === 1 ? 0xc68b42 : 0x785139,
+    0,
+    y + height * 0.3,
+    z - 0.017,
+    width * 0.99,
+    height * 0.37,
+    depth * 1.05,
+  );
+  b.part(
+    "heroPack",
+    0xe2b15f,
+    0,
+    y + 0.018,
+    z - depth / 2 - 0.005,
+    0.055,
+    0.061,
+    0.022,
+  );
+  if (level === 1) {
+    for (const offset of [-0.064, 0.004, 0.072])
+      b.box(0xf1c17b, 0, y + offset, z - depth / 2, width * 0.82, 0.016, 0.015);
+  }
+  if (level >= 2) {
+    for (const side of [-1, 1]) {
+      b.part(
+        "heroPack",
+        0x795139,
+        side * width * 0.23,
+        y,
+        z - depth / 2,
+        0.031,
+        height * 0.92,
+        0.024,
+      );
+      if (level === 5) {
+        b.part(
+          "heroPack",
+          color,
+          side * (width / 2 - 0.036),
+          y - 0.022,
+          z - 0.017,
+          0.1,
+          0.19,
+          depth * 0.9,
+        );
+        b.part(
+          "heroPack",
+          0xb88b52,
+          side * (width / 2 - 0.036),
+          y + 0.039,
+          z - depth * 0.43,
+          0.103,
+          0.059,
+          0.09,
+        );
+      }
+    }
+  }
+  if (level === 3 || level === 5) {
+    b.part(
+      "heroPack",
+      level === 3 ? 0xb6b982 : 0xc99d64,
+      0,
+      y + height / 2 - 0.013,
+      z,
+      width + 0.022,
+      0.081,
+      depth * 0.94,
+    );
+    for (const side of [-1, 1])
+      b.part(
+        "heroPack",
+        0x68412e,
+        side * width * 0.28,
+        y + height / 2 - 0.013,
+        z,
+        0.034,
+        0.093,
+        depth,
+      );
+  }
+  if (level >= 4) {
+    for (const side of [-1, 1])
+      b.part(
+        "heroPack",
+        0x4f382d,
+        side * width * 0.41,
+        y,
+        z - depth / 2,
+        0.031,
+        height * 1.04,
+        0.025,
+      );
+  }
+  return b.finish();
 }
 export function packModel(level: number) {
   const b = new Batch(),

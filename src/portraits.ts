@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Batch, dispose, toolModel, packModel } from "./art";
+import { Batch, dispose, toolModel, heroPackModel } from "./art";
 import { companions } from "./frontier";
 import type { Game } from "./state";
 
@@ -81,7 +81,8 @@ export function portraits(
       tier = Number(img.dataset.tier),
       key = slot + "/" + tier;
     if (!cache.has(key)) {
-      const model = slot === "pack" ? packModel(tier) : toolModel(slot, tier);
+      const model =
+        slot === "pack" ? heroPackModel(tier) : toolModel(slot, tier);
       if (slot === "pack") model.rotation.y = Math.PI;
       else {
         model.rotation.set(-Math.PI / 2, 0, -0.58, "ZXY");

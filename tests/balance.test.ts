@@ -387,7 +387,7 @@ test("warehouse limits stop accumulation, then release workers without losing go
   assert(s.stock.wood > before);
 });
 
-import { packModel, toolModel, dispose } from "../src/art";
+import { heroPackModel, toolModel, dispose } from "../src/art";
 test("all tiers improve effective stats, have distinct models and persist by ID", () => {
   const s = funded();
   assert(
@@ -409,7 +409,8 @@ test("all tiers improve effective stats, have distinct models and persist by ID"
       for (const later of line.slice(Math.max(rank, 1) + 1))
         assert(!html.includes(equipment[later].name));
       if (rank) assert(craft(s, slot, id));
-      const model = slot === "pack" ? packModel(rank) : toolModel(slot, rank);
+      const model =
+        slot === "pack" ? heroPackModel(rank) : toolModel(slot, rank);
       models.add(
         JSON.stringify(
           model.children.map((m) => (m as InstancedMesh).instanceMatrix.array),

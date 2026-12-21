@@ -11,7 +11,15 @@ import { type Brush, slotOf } from "./assembly";
 import { landmarks } from "./chapter";
 import * as T from "three";
 import { tier } from "./progression";
-import { packModel, toolModel, actor, Batch, blades, dispose } from "./art";
+import {
+  heroPackModel,
+  packModel,
+  toolModel,
+  actor,
+  Batch,
+  blades,
+  dispose,
+} from "./art";
 import {
   balance as b,
   buildings,
@@ -763,12 +771,10 @@ export class View {
         const pack = i ? (s.hands[i - 1].kit ? 3 : 0) : tier(s, "pack");
         if (cargo.userData.rank !== pack) {
           if (cargo.children.length) dispose(cargo.children[0] as T.Group);
-          cargo.add(packModel(pack));
+          cargo.add(i ? packModel(pack) : heroPackModel(pack));
           cargo.userData.rank = pack;
         }
-        cargo.visible = i
-          ? s.hands[i - 1].load > 0
-          : pack > 0 || Object.keys(s.bag).length > 0;
+        cargo.visible = i ? s.hands[i - 1].load > 0 : true;
         if (active && slot && tool.userData.model !== slot + rank) {
           if (tool.children.length) dispose(tool.children[0] as T.Group);
           tool.add(toolModel(slot, rank));
